@@ -118,6 +118,15 @@ The decision is now `MenuBarRules.mainWindowStep`: bring forward ANY main window
 app launched less than 2 s ago, asking again every 0.4 s; only then open one. The launch backstop
 (`LaunchWindowBackstop`) still guarantees a window either way.
 
+## A close that closes (#149, 2026-11-28)
+
+The main window's close button is `MacMenuBar`'s (`takeCloseButton`), and on a close that should really close it
+— the menu bar setting off, a second main window open, or a quit under way — `closePressed` called
+`performClose`. `performClose` closes a window by clicking its close button, which was `closePressed` again: the
+two called each other until the stack overflowed, so every such close crashed the app, ⌘W included. Now the
+button gets its own target and action back (kept when it was taken; AppKit's are the window and `_close:`) before
+`performClose`, and is taken again if the window stays open.
+
 ## What must be checked on a real Mac (none of it can run unsigned)
 
 - Closing the window leaves the menu bar icon and no Dock icon; a click brings the window back where it was,
@@ -127,6 +136,8 @@ app launched less than 2 s ago, asking again every 0.4 s; only then open one. Th
 - A message while the window is closed shows a banner; clicking it opens the window on that chat.
 - Clicking several banners quickly — with the window open, hidden in the menu bar, and with the app quit — leaves
   exactly ONE main window, showing the chat that was clicked (#93).
+- With Keep Running in the Menu Bar off, the close button and ⌘W close the main window and the app runs on in
+  the Dock; with it on and two main windows, closing one closes it (#149).
 - ⌃⌥⌘F from another app opens the window; again, hides it.
 - Open at Login: log out and in — the icon is there, no window, and a message still arrives.
 - The unread count beside the icon matches the chat list.
