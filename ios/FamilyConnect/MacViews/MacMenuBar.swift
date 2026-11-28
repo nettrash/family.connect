@@ -45,6 +45,9 @@ final class MacMenuBar: NSObject {
     /// A bring-forward waiting for a window that is on its way.
     private var showRetryQueued = false
     private var quitting = false
+    /// The close buttons taken over (takeCloseButton), each with the target
+    /// and action it came with.
+    private var stockCloseActions: [ObjectIdentifier: StockAction] = [:]
     private var keyMonitor: Any?
     private var observers: [NSObjectProtocol] = []
     private var recomputeQueued = false
@@ -368,6 +371,7 @@ final class MacMenuBar: NSObject {
         guard Self.isMain(window), let button = window.standardWindowButton(.closeButton),
             button.target !== self
         else { return }
+        stockCloseActions[ObjectIdentifier(button)] = StockAction(target: button.target, action: button.action)
         button.target = self
         button.action = #selector(closePressed(_:))
     }
@@ -379,9 +383,28 @@ final class MacMenuBar: NSObject {
             anotherMainOpen: anotherMain(than: window))
         {
             hide(window)
-        } else {
-            window.performClose(sender)
+            return
         }
+        // performClose closes a window by clicking this very button — which,
+        // while it is taken, is this method again, without end: the stack
+        // overflowed on every close that really closed (#149). The button gets
+        // its own target and action back first, so AppKit closes the window as
+        // it always did, and is taken again if the window stays open.
+        guard let stock = stockCloseActions.removeValue(forKey: ObjectIdentifier(sender)) else {
+            window.close()
+            return
+        }
+        sender.target = stock.target
+        sender.action = stock.action
+        window.performClose(sender)
+        if window.isVisible { takeCloseButton(of: window) }
+    }
+
+    /// What a close button did before takeCloseButton: AppKit's own close
+    /// (the window, `_close:`, measured on macOS 27.2).
+    private struct StockAction {
+        weak var target: AnyObject?
+        let action: Selector?
     }
 
     // MARK: - The Dock icon
