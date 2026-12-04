@@ -27,6 +27,9 @@ internal sealed class Connection : IAsyncDisposable
         Session = new AppSession(Api, Tokens, Cache, new AwaitingJoinFile(server), new CurrentFamilyFile(server));
         RecentReactions = new RecentReactions(Cache, server, () =>
             Tokens.Token is not null && Session.State is { CanChat: true, Me.Id: > 0 and var id } ? id : 0);
+        // The habits the React menu offers (#135) are the same person's as the picker's recents: the same guard.
+        ReactionUsage = new ReactionUsage(Cache, server, () =>
+            Tokens.Token is not null && Session.State is { CanChat: true, Me.Id: > 0 and var id } ? id : 0);
         // The reader is whoever `GET /me` last said: read when asked, never captured, because a
         // sign-in as somebody else must not be drawn as the previous person's "You". The family shown, the same way: the
         // chat list, the roster, the wall and the stickers are the shown family's (docs/protocol.md, "Several families").
@@ -121,6 +124,8 @@ internal sealed class Connection : IAsyncDisposable
     public Database Cache { get; }
 
     public RecentReactions RecentReactions { get; }
+
+    public ReactionUsage ReactionUsage { get; }
 
     public ChatStore Chats { get; }
 

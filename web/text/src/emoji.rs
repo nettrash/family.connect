@@ -294,14 +294,21 @@ pub const QUICK_REACTIONS: [&str; 6] = [
 /// selected afterwards. Same value on every client.
 pub const DOUBLE_TAP_REACTION: &str = "\u{2764}\u{FE0F}";
 
-/// The capsule's items: the quick set, plus the reader's current reaction
-/// appended when it is not one of them — so their own reaction is always on
-/// show and can be tapped off.
+/// The capsule's items: the quick set, then the reader's own habits (#135:
+/// the emoji they used last and the ones they use most, as
+/// [`crate::emoji_search::quick_extras`] names them), then their current
+/// reaction when it is none of those — so their own reaction is always on
+/// show and can be tapped off. The quick set never shifts.
 ///
-/// Swift: `ConversationView.capsuleEmojis(mine:)`; Android builds the same
-/// list in `ReactionCapsule`.
-pub fn capsule_emojis(mine: Option<&str>) -> Vec<&str> {
+/// Swift: `MessagePresentation.capsuleEmojis(mine:extras:)`; Kotlin:
+/// `ReactionUsage.capsule`; C#: `Reactions.Capsule`.
+pub fn capsule_emojis<'a>(mine: Option<&'a str>, extras: &'a [String]) -> Vec<&'a str> {
     let mut emojis: Vec<&str> = QUICK_REACTIONS.to_vec();
+    for extra in extras {
+        if !emojis.contains(&extra.as_str()) {
+            emojis.push(extra);
+        }
+    }
     if let Some(mine) = mine {
         if !emojis.contains(&mine) {
             emojis.push(mine);
@@ -744,17 +751,40 @@ mod tests {
 
     #[test]
     fn capsule_is_the_quick_set_plus_my_other_reaction() {
-        assert_eq!(capsule_emojis(None), QUICK_REACTIONS.to_vec());
+        assert_eq!(capsule_emojis(None, &[]), QUICK_REACTIONS.to_vec());
         // Mine is already offered: not twice.
-        assert_eq!(capsule_emojis(Some("\u{1F44D}")), QUICK_REACTIONS.to_vec());
+        assert_eq!(
+            capsule_emojis(Some("\u{1F44D}"), &[]),
+            QUICK_REACTIONS.to_vec()
+        );
         // Mine is not: appended LAST, so the quick set never shifts.
-        let with_party = capsule_emojis(Some("🎉"));
+        let with_party = capsule_emojis(Some("🎉"), &[]);
         assert_eq!(with_party.len(), 7);
         assert_eq!(&with_party[..6], &QUICK_REACTIONS[..]);
         assert_eq!(with_party[6], "🎉");
         // A bare U+2764 is not the quick heart: it is its own reaction, so
         // it gets its own slot to be tapped off from.
-        assert_eq!(capsule_emojis(Some("\u{2764}")).last(), Some(&"\u{2764}"));
+        assert_eq!(
+            capsule_emojis(Some("\u{2764}"), &[]).last(),
+            Some(&"\u{2764}")
+        );
+    }
+
+    #[test]
+    fn capsule_puts_my_habits_between_the_quick_set_and_my_reaction() {
+        let extras = vec!["🔥".to_string(), "🎉".to_string()];
+        // The quick set first and unmoved, then the habits in their order.
+        let plain = capsule_emojis(None, &extras);
+        assert_eq!(&plain[..6], &QUICK_REACTIONS[..]);
+        assert_eq!(&plain[6..], ["🔥", "🎉"]);
+        // Mine is one of the habits: not twice.
+        assert_eq!(capsule_emojis(Some("🎉"), &extras), plain);
+        // Mine is neither: still last.
+        let with_robot = capsule_emojis(Some("🤖"), &extras);
+        assert_eq!(&with_robot[6..], ["🔥", "🎉", "🤖"]);
+        // A habit that is already in the quick set is not offered twice.
+        let doubled = vec![QUICK_REACTIONS[1].to_string(), "🔥".to_string()];
+        assert_eq!(&capsule_emojis(None, &doubled)[6..], ["🔥"]);
     }
 
     // MARK: - Beyond the Swift suite: the grammar

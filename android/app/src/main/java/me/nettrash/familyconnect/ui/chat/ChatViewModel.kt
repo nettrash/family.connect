@@ -3655,6 +3655,19 @@ class ChatViewModel @Inject constructor(
         }
     }
 
+    internal val reactionUsage = settings.reactionUsage
+
+    /**
+     * One more use of [emoji], for the capsule's habits (#135). Not tied to
+     * the server's answer: the reader chose it, which is the habit.
+     */
+    internal fun recordReactionUse(owner: ReactionRecents.Scope, emoji: String) {
+        val startedAt = sessionEpoch.current()
+        viewModelScope.launch {
+            sessionEpoch.whileCurrent(startedAt) { settings.recordReactionUse(owner, emoji) }
+        }
+    }
+
     /**
      * Tap on a chip or a quick-set emoji. The repository decides set vs
      * remove from the row's current state; only acked messages

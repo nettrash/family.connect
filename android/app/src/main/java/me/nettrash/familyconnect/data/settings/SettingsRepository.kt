@@ -41,6 +41,7 @@ import kotlinx.coroutines.flow.map
 import me.nettrash.familyconnect.data.repo.FamilyStatus
 import me.nettrash.familyconnect.data.repo.ParkedRecording
 import me.nettrash.familyconnect.data.repo.RoundVideoLimits
+import me.nettrash.familyconnect.ui.chat.ReactionUsage
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -462,6 +463,16 @@ interface SettingsRepository {
 
     suspend fun recordRecentReaction(scope: ReactionRecents.Scope, emoji: String)
 
+    /**
+     * What the reader reacts with, for the quick capsule (#135): most recent
+     * first, each emoji with how often. For the same server and account as
+     * [reactionRecents], and cleared with it.
+     */
+    val reactionUsage: Flow<List<ReactionUse>>
+
+    /** Count one more use of [emoji], if [scope] is still who is signed in. */
+    suspend fun recordReactionUse(scope: ReactionRecents.Scope, emoji: String)
+
     suspend fun setServerUrl(url: String)
     suspend fun setFamilyStatus(status: FamilyStatus)
     suspend fun setProfile(userId: Long, username: String, displayName: String, avatarVersion: Long)
@@ -765,6 +776,9 @@ class DataStoreSettingsRepository @Inject constructor(
         // whole meaning of "recent", and a set has none.
         val PACK_RECENTS = stringPreferencesKey("pack_recents")
         val REACTION_RECENTS = stringPreferencesKey("reaction_recents")
+        // ReactionUse's own text (#135): pairs, which no key type can hold.
+        // Removed wherever REACTION_RECENTS is — it is the same person's.
+        val REACTION_USAGE = stringPreferencesKey("reaction_usage")
         // Stored inverted so a missing key reads as "on", like the link
         // preview key above.
         val MAP_PREVIEWS_DISABLED = booleanPreferencesKey("map_previews_disabled")
@@ -920,9 +934,30 @@ class DataStoreSettingsRepository @Inject constructor(
         }
     }
 
+    override val reactionUsage: Flow<List<ReactionUse>> = dataStore.data
+        .map { prefs -> ReactionUse.decode(prefs[Keys.REACTION_USAGE]) }
+        .distinctUntilChanged()
+
+    override suspend fun recordReactionUse(scope: ReactionRecents.Scope, emoji: String) {
+        try {
+            dataStore.edit { prefs ->
+                if (prefs.reactionScope() != scope) return@edit
+                val stored = ReactionUse.decode(prefs[Keys.REACTION_USAGE])
+                val usage = ReactionUsage.with(stored, emoji)
+                // A pick the rule does not count (the quick set) is not a write.
+                if (usage != stored) prefs[Keys.REACTION_USAGE] = ReactionUse.encode(usage)
+            }
+        } catch (_: IOException) {
+            // Local habits must not interfere with sending the reaction.
+        }
+    }
+
     override suspend fun setServerUrl(url: String) {
         dataStore.edit {
-            if (it[Keys.SERVER_URL] != url) it.remove(Keys.REACTION_RECENTS)
+            if (it[Keys.SERVER_URL] != url) {
+                it.remove(Keys.REACTION_RECENTS)
+                it.remove(Keys.REACTION_USAGE)
+            }
             it[Keys.SERVER_URL] = url
         }
     }
@@ -938,7 +973,10 @@ class DataStoreSettingsRepository @Inject constructor(
         avatarVersion: Long,
     ) {
         dataStore.edit {
-            if (it[Keys.MY_USER_ID] != userId) it.remove(Keys.REACTION_RECENTS)
+            if (it[Keys.MY_USER_ID] != userId) {
+                it.remove(Keys.REACTION_RECENTS)
+                it.remove(Keys.REACTION_USAGE)
+            }
             it[Keys.MY_USER_ID] = userId
             it[Keys.MY_USERNAME] = username
             it[Keys.MY_DISPLAY_NAME] = displayName

@@ -20,7 +20,8 @@ nonisolated struct ReactionRecents {
             return Self(server: server, userID: userID)
         }
 
-        fileprivate var storageKey: String { "\(userID):\(server.absoluteString)" }
+        /// Shared with `ReactionUsage`, which scopes its record the same way.
+        var storageKey: String { "\(userID):\(server.absoluteString)" }
     }
 
     private static let key = "v1.reactionRecents"

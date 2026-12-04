@@ -123,6 +123,7 @@ class ReactionPickerTranscriptTest {
                     transcripts = transcripts,
                     onOpenFullScreen = onOpenFullScreen,
                     myUserId = ME,
+                    reactionExtras = emptyList(),
                     onPick = {},
                     onMore = {},
                     onReply = {},

@@ -506,15 +506,17 @@ public class ChatOracleTests
         }
     }
 
+    /// <summary>The quick set, then the reader's habits (#135), then their own reaction — each once.</summary>
     [Fact]
     public void TheCapsuleOffersWhatTheOriginalOffers()
     {
+        Assert.NotEmpty(Section("capsule").EnumerateArray());
         foreach (var row in Section("capsule").EnumerateArray())
         {
             var mine = row.GetProperty("mine").ValueKind == JsonValueKind.Null ? null : row.GetProperty("mine").GetString();
             Assert.Equal(
                 row.GetProperty("emojis").EnumerateArray().Select(emoji => emoji.GetString()!),
-                Reactions.Capsule(mine));
+                Reactions.Capsule(mine, [.. row.GetProperty("extras").EnumerateArray().Select(emoji => emoji.GetString()!)]));
         }
     }
 

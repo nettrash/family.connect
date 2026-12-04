@@ -661,9 +661,41 @@ fn a_toggle_rewrites_the_list_as_the_original_does() {
 fn the_capsule_offers_what_the_original_offers() {
     for row in section("capsule") {
         let mine = optional_string(row, "mine");
+        let extras = strings(row, "extras");
         assert_eq!(
             strings(row, "emojis"),
-            emoji::capsule_emojis(mine.as_deref()),
+            emoji::capsule_emojis(mine.as_deref(), &extras),
+            "{row}"
+        );
+    }
+}
+
+/// #135: what one more use does to the usage record, and what the quick row adds from it.
+#[test]
+fn the_usage_record_and_the_quick_extras_match_the_original() {
+    fn usage(value: &Value) -> Vec<(String, u32)> {
+        value
+            .as_array()
+            .expect("a usage list")
+            .iter()
+            .map(|pair| {
+                (
+                    pair[0].as_str().expect("an emoji").to_string(),
+                    u32::try_from(pair[1].as_u64().expect("a count")).expect("a u32 count"),
+                )
+            })
+            .collect()
+    }
+    for row in section("reaction_usage") {
+        let stored = usage(&row["usage"]);
+        assert_eq!(
+            usage(&row["after"]),
+            fc_text::emoji_search::usage_with(&stored, &string(row, "picked")),
+            "{row}"
+        );
+        assert_eq!(
+            strings(row, "extras"),
+            fc_text::emoji_search::quick_extras(&stored),
             "{row}"
         );
     }

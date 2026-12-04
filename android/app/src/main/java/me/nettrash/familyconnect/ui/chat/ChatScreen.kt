@@ -446,6 +446,7 @@ fun ChatScreen(
     val typingUser by viewModel.typingUser.collectAsStateWithLifecycle()
     val myUserId by viewModel.myUserId.collectAsStateWithLifecycle()
     val recentReactions by viewModel.recentReactions.collectAsStateWithLifecycle(ReactionRecents())
+    val reactionUsage by viewModel.reactionUsage.collectAsStateWithLifecycle(emptyList())
     val memberNames by viewModel.memberNames.collectAsStateWithLifecycle()
     val memberAvatars by viewModel.memberAvatars.collectAsStateWithLifecycle()
     val callsEnabled by viewModel.callsEnabled.collectAsStateWithLifecycle()
@@ -1031,6 +1032,12 @@ fun ChatScreen(
     val applyToggle: (Long, String) -> Unit = { serverId, emoji ->
         haptics.performHapticFeedback(HapticFeedbackType.Confirm)
         viewModel.toggleReaction(serverId, emoji)
+    }
+    // A pick from the capsule or the full picker is a habit (#135) when it
+    // SETS the reaction: taking one's own reaction off is not using it.
+    // Chips and the double-tap do not come through here.
+    val recordReactionUse: (String?, String) -> Unit = { mine, emoji ->
+        if (emoji != mine) recentReactions.scope?.let { viewModel.recordReactionUse(it, emoji) }
     }
 
     // The screen counts as "reading" only while RESUMED — this also
@@ -2060,8 +2067,12 @@ fun ChatScreen(
             target = target,
             transcripts = viewModel.transcripts,
             myUserId = myUserId,
+            reactionExtras = remember(reactionUsage) { ReactionUsage.quickExtras(reactionUsage) },
             onPick = { emoji ->
-                target.item.entity.serverId?.let { applyToggle(it, emoji) }
+                target.item.entity.serverId?.let {
+                    applyToggle(it, emoji)
+                    recordReactionUse(target.item.myReaction, emoji)
+                }
             },
             onMore = {
                 pickerTarget = null
@@ -2222,6 +2233,7 @@ fun ChatScreen(
                 target.entity.serverId?.let { serverId ->
                     applyToggle(serverId, emoji)
                     recentReactions.scope?.let { viewModel.recordRecentReaction(it, emoji) }
+                    recordReactionUse(target.myReaction, emoji)
                 }
                 fullPickerTarget = null
             },
@@ -2325,6 +2337,8 @@ internal fun ReactionPickerPopup(
      */
     transcripts: Transcripts?,
     myUserId: Long?,
+    /** The reader's habits, as [ReactionUsage.quickExtras] names them (#135). */
+    reactionExtras: List<String>,
     onPick: (String) -> Unit,
     onMore: () -> Unit,
     onReply: () -> Unit,
@@ -2469,6 +2483,7 @@ internal fun ReactionPickerPopup(
             ) {
                 ReactionCapsule(
                     myReaction = target.item.myReaction,
+                    extras = reactionExtras,
                     onPick = { emoji ->
                         // Apply the toggle immediately — the optimistic chip
                         // update must not wait for the capsule's exit — and
@@ -2923,23 +2938,22 @@ private fun MessageContextMenuItem(
 }
 
 /**
- * The capsule itself: the quick set, plus my current reaction as an
- * extra trailing item when it is not in the quick set (so it can always
- * be seen and un-toggled), plus the "+" into the full picker. The row
- * scrolls horizontally as a safety valve on very narrow screens.
+ * The capsule itself: the quick set, then the reader's habits (#135: the
+ * emoji they used last and the ones they use most), plus my current
+ * reaction as an extra trailing item when it is none of those (so it can
+ * always be seen and un-toggled), plus the "+" into the full picker. The
+ * order is [ReactionUsage.capsule]'s. The row scrolls horizontally, which
+ * is what lets up to five more cells fit a narrow screen.
  */
 @Composable
 private fun ReactionCapsule(
     myReaction: String?,
+    extras: List<String>,
     onPick: (String) -> Unit,
     onMore: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val emojis = if (myReaction != null && myReaction !in QUICK_REACTIONS) {
-        QUICK_REACTIONS + myReaction
-    } else {
-        QUICK_REACTIONS
-    }
+    val emojis = remember(myReaction, extras) { ReactionUsage.capsule(myReaction, extras) }
     Surface(
         shape = RoundedCornerShape(28.dp),
         color = MaterialTheme.colorScheme.surface,
@@ -2956,7 +2970,8 @@ private fun ReactionCapsule(
         ) {
             emojis.forEach { emoji ->
                 // key so each cell's press state stays with its emoji when
-                // the trailing off-list reaction slides in and out.
+                // the habits and the trailing off-list reaction slide in
+                // and out.
                 key(emoji) {
                     val selected = emoji == myReaction
                     val pressSource = remember { MutableInteractionSource() }

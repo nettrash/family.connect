@@ -373,6 +373,28 @@ struct AppSessionTransitionTests {
         #expect(ReactionRecents().choices(for: other).isEmpty)
     }
 
+    @Test("Reaction usage survives leaving a family and is cleared at sign-out")
+    func reactionUsageClearedAtSignOut() throws {
+        resetGlobals()
+        defer { resetGlobals() }
+        let server = try #require(URL(string: "https://family.example"))
+        AppSettings.serverURL = server
+        let (session, _) = makeSession()
+        session.apply(me: MeResponse(user: Self.user, family: Self.family, role: "member", pendingJoinRequest: nil))
+        let account = try #require(ReactionRecents.Account.current)
+        let other = ReactionRecents.Account(server: server, userID: account.userID + 1)
+        ReactionUsage().record("🔥", for: account)
+        ReactionUsage().record("🚀", for: other)
+
+        session.apply(me: MeResponse(user: Self.user, family: nil, role: nil, pendingJoinRequest: nil))
+        #expect(ReactionUsage().quickExtras(for: account) == ["🔥"])
+        #expect(ReactionUsage().quickExtras(for: other) == ["🚀"])
+
+        session.handleUnauthorized()
+        #expect(ReactionUsage().entries(for: account).isEmpty)
+        #expect(ReactionUsage().entries(for: other).isEmpty)
+    }
+
     @Test("handleUnauthorized: token gone, server kept, chat data purged, → needsAuth")
     func unauthorizedTransition() throws {
         resetGlobals()

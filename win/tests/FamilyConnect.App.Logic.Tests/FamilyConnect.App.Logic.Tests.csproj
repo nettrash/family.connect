@@ -40,6 +40,14 @@
     <None Include="..\FamilyConnect.Core.Tests\Fixtures\reaction-search-vectors.json" Link="Fixtures\reaction-search-vectors.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <!--
+    The chat vectors, printed by tools/board-oracle (its chat command), for ReactionUsageTests: their reaction_usage section
+    (issue #135) is a rule that needs the reaction catalogue, which is App.Logic's. LINKED from beside the Core tests, where
+    CI compares them with a fresh print and ChatOracleTests reads every other section, like the record vectors.
+  -->
+  <ItemGroup>
+    <None Include="..\FamilyConnect.Core.Tests\Fixtures\chat-vectors.json" Link="Fixtures\chat-vectors.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <!--
     The animation-plan vectors (issue #96), printed by tools/board-oracle (its animation-plan command), for
     AnimationTimingTests, LINKED from beside the Core tests, where CI compares them with a fresh print, like the record vectors.
   -->

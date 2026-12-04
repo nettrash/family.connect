@@ -42,6 +42,7 @@ import org.junit.rules.TemporaryFolder
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import me.nettrash.familyconnect.data.settings.DataStoreSettingsRepository
 import me.nettrash.familyconnect.data.settings.ReactionRecents
+import me.nettrash.familyconnect.data.settings.ReactionUse
 import me.nettrash.familyconnect.data.settings.SettingsRepository
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -256,6 +257,9 @@ class SessionRepositoryTest {
         tokenStore.save("tok")
         settings.recordRecentReaction(owner, "🔥")
         assertThat(settings.reactionRecents.first().choices).containsExactly("🔥")
+        // The usage record (#135) is the same person's, and goes the same way.
+        settings.recordReactionUse(owner, "🔥")
+        assertThat(settings.reactionUsage.first()).containsExactly(ReactionUse("🔥", 1))
 
         if (expire) {
             val expired = async { repository.sessionEvents.first() }
@@ -268,8 +272,11 @@ class SessionRepositoryTest {
 
         settings.recordRecentReaction(owner, "👍")
         assertThat(settings.reactionRecents.first()).isEqualTo(ReactionRecents())
+        settings.recordReactionUse(owner, "🚀")
+        assertThat(settings.reactionUsage.first()).isEmpty()
         settings.setProfile(7, "anna", "Anna", 0)
         assertThat(settings.reactionRecents.first()).isEqualTo(ReactionRecents(owner))
+        assertThat(settings.reactionUsage.first()).isEmpty()
     }
 
     // -- Auth flow ------------------------------------------------------------------------

@@ -360,7 +360,8 @@ struct MacMessageRow: View {
                     reactionTarget = nil
                     Task {
                         guard target.account == ReactionRecents.Account.current else { return }
-                        await coordinator.toggleReaction(localID: target.id, emoji: emoji)
+                        await coordinator.toggleReaction(
+                            localID: target.id, emoji: emoji, countsUse: true)
                     }
                 }
                 Divider()
@@ -513,14 +514,7 @@ struct MacMessageRow: View {
         if !isHidden {
         if acked {
             Menu("React") {
-                ForEach(MessagePresentation.quickReactions, id: \.self) { emoji in
-                    Button(emoji) {
-                        Task {
-                            await coordinator.toggleReaction(
-                                localID: message.localID, emoji: emoji)
-                        }
-                    }
-                }
+                QuickReactionItems(coordinator: coordinator, localID: message.localID)
                 Divider()
                 Button("More reactions…", action: showReactionPicker)
             }
@@ -1286,6 +1280,37 @@ private struct DoubleCheckmark: View {
         }
         .font(.caption2)
         .padding(.trailing, 4)
+    }
+}
+
+/// The emoji at the top of the "React" submenu: the quick set, then the
+/// reader's own habits (#135) — the emoji they used last and the ones they
+/// use most. The same list as the phone's capsule, without the reader's
+/// current reaction: the menu has never marked or added it.
+///
+/// A view of its own, and not a loop in `rowMenu`, for two reasons. The
+/// record is read from UserDefaults, and a row's body runs far more often
+/// than its menu opens. And the menu must follow the record: reading the
+/// coordinator's revision here is what rebuilds a menu made before the
+/// last reaction was counted.
+private struct QuickReactionItems: View {
+    /// Handed in, not read from the environment: the row already holds it,
+    /// and a menu is not a place to find out what the environment reaches.
+    let coordinator: ChatSyncCoordinator
+    let localID: String
+
+    var body: some View {
+        let _ = coordinator.reactionUsageRevision
+        let extras = ReactionRecents.Account.current
+            .map { ReactionUsage().quickExtras(for: $0) } ?? []
+        ForEach(MessagePresentation.capsuleEmojis(mine: nil, extras: extras), id: \.self) { emoji in
+            Button(emoji) {
+                Task {
+                    await coordinator.toggleReaction(
+                        localID: localID, emoji: emoji, countsUse: true)
+                }
+            }
+        }
     }
 }
 
