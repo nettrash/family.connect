@@ -443,6 +443,49 @@ pub fn remember_reaction(user_id: i64, emoji: &str) {
     }
 }
 
+const REACTION_USAGE_KEY: &str = "fc.reaction.usage.";
+
+/// How often this account set each emoji, most recent first (#135, #152):
+/// what the quick row adds to its six. Kept beside the recents and like
+/// them; malformed or unavailable storage is empty.
+fn reaction_usage(user_id: i64) -> Vec<fc_text::emoji_search::Usage> {
+    if user_id <= 0 {
+        return Vec::new();
+    }
+    let saved = lasting()
+        .and_then(|storage| {
+            storage
+                .get_item(&format!("{REACTION_USAGE_KEY}{user_id}"))
+                .ok()?
+        })
+        .and_then(|text| serde_json::from_str::<Vec<(String, u32)>>(&text).ok())
+        .unwrap_or_default();
+    fc_text::emoji_search::usage_with(&saved, "")
+}
+
+/// What the quick row adds for this account: the emoji used last, then the
+/// three used most.
+pub fn reaction_extras(user_id: i64) -> Vec<String> {
+    fc_text::emoji_search::quick_extras(&reaction_usage(user_id))
+}
+
+/// One more reaction SET from the quick row or the full picker. Taking one
+/// off, a chip and other members' reactions do not count; nor does one of
+/// the six, which the rule drops, and then nothing is written.
+pub fn count_reaction(user_id: i64, emoji: &str) {
+    if user_id <= 0 {
+        return;
+    }
+    let before = reaction_usage(user_id);
+    let after = fc_text::emoji_search::usage_with(&before, emoji);
+    if after == before {
+        return;
+    }
+    if let (Some(storage), Ok(json)) = (lasting(), serde_json::to_string(&after)) {
+        let _ = storage.set_item(&format!("{REACTION_USAGE_KEY}{user_id}"), &json);
+    }
+}
+
 pub fn clear() {
     if let Some(storage) = storage() {
         let _ = storage.remove_item(TOKEN_KEY);
@@ -456,7 +499,9 @@ pub fn clear() {
         let keys: Vec<String> = (0..storage.length().unwrap_or(0))
             .filter_map(|index| storage.key(index).ok().flatten())
             .filter(|key| {
-                key.starts_with(PACK_RECENTS_KEY) || key.starts_with(REACTION_RECENTS_KEY)
+                key.starts_with(PACK_RECENTS_KEY)
+                    || key.starts_with(REACTION_RECENTS_KEY)
+                    || key.starts_with(REACTION_USAGE_KEY)
             })
             .collect();
         for key in keys {

@@ -41,5 +41,6 @@ whenever they are: at sign-out, on a server change and for another account.
 | Android | DataStore | The long-press capsule, which already scrolled |
 | Windows | `meta` in the cache | The "React" submenu |
 | Linux | `meta` in the cache | The row at the top of the message menu |
+| Web | `localStorage`, per account | The row at the top of the message menu, which wraps |
 
-The web client follows in its own issue: its row does not use `capsule_emojis` yet.
+The web client was added in #152. Its origin is its server, so its record is kept per account only.
