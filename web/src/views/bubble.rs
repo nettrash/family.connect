@@ -17,7 +17,7 @@ use crate::views::avatar::Avatar;
 use crate::views::body::Body;
 use crate::views::poll::PollView;
 use crate::views::quiet::LiveRegion;
-use crate::views::reactions::{chips, details, EmojiPicker, QUICK_REACTIONS};
+use crate::views::reactions::{chips, details, EmojiPicker};
 use crate::views::round_tile::RoundVideoTile;
 use crate::views::stickers::StickerTile;
 
@@ -696,6 +696,9 @@ pub fn bubble(props: &BubbleProps) -> Html {
                 }
             })
         };
+        // The reader's habits join the six (#135, #152): read here, as the
+        // menu opens, so the row follows the last reaction counted.
+        let extras = crate::session::reaction_extras(me);
         let blocked_sender = props.blocked.contains(&message.sender_id);
         let failed = props.failed.is_some();
         let client_msg_id = message.client_msg_id.clone().unwrap_or_default();
@@ -703,12 +706,24 @@ pub fn bubble(props: &BubbleProps) -> Html {
             <div class="menu" role="menu" onmouseleave={close_menu}>
                 if acked {
                     <div class="menu-reactions">
-                        { for QUICK_REACTIONS.iter().map(|emoji| html! {
-                            <button role="menuitem"
-                                class={classes!("menu-emoji", (my_reaction.as_deref() == Some(*emoji)).then_some("is-mine"))}
-                                onclick={act(toggle(emoji.to_string()))}>
-                                { *emoji }
-                            </button>
+                        { for fc_text::emoji::capsule_emojis(my_reaction.as_deref(), &extras).into_iter().map(|emoji| {
+                            let mine = my_reaction.as_deref() == Some(emoji);
+                            let choose = act(toggle(emoji.to_string()));
+                            let chosen = emoji.to_string();
+                            // Setting it is a use (#152); taking mine off is not.
+                            let onclick = Callback::from(move |event: MouseEvent| {
+                                if !mine {
+                                    crate::session::count_reaction(me, &chosen);
+                                }
+                                choose.emit(event);
+                            });
+                            html! {
+                                <button role="menuitem"
+                                    class={classes!("menu-emoji", mine.then_some("is-mine"))}
+                                    {onclick}>
+                                    { emoji }
+                                </button>
+                            }
                         }) }
                         <button role="menuitem" class="link" onclick={more}>{ t("More reactions…") }</button>
                     </div>
@@ -779,6 +794,7 @@ pub fn bubble(props: &BubbleProps) -> Html {
                         message_id: id,
                     }
                 } else {
+                    crate::session::count_reaction(me, &emoji);
                     Action::React {
                         chat_id,
                         message_id: id,
@@ -1018,6 +1034,7 @@ mod tests {
     }
 
     use crate::model::Reaction;
+    use fc_text::emoji::QUICK_REACTIONS;
     use std::cell::RefCell;
     use std::rc::Rc;
     use wasm_bindgen::JsCast;
@@ -1391,6 +1408,76 @@ mod tests {
 
     async fn settle() {
         gloo_timers::future::TimeoutFuture::new(20).await;
+    }
+
+    /// The quick row adds the reader's habits to the six (#135, #152): the
+    /// emoji used last, then the most used, then my reaction when it is
+    /// none of those. Setting one from the row counts; taking mine off and
+    /// one of the six do not.
+    #[wasm_bindgen_test]
+    async fn the_quick_row_adds_my_habits_and_counts_what_i_set() {
+        let storage = web_sys::window().unwrap().local_storage().unwrap().unwrap();
+        let key = format!("fc.reaction.usage.{ME}");
+        storage
+            .set_item(&key, r#"[["🔥",1],["🎉",5],["🚀",2]]"#)
+            .unwrap();
+        let actions = Rc::new(RefCell::new(Vec::new()));
+        let mut reacted = message(101, ANNA, "Dinner?");
+        reacted.reactions = Some(vec![Reaction {
+            user_id: ME,
+            emoji: "👀".into(),
+        }]);
+        let (root, handle) = render(props(reacted, actions.clone())).await;
+
+        click(&root, ".more");
+        settle().await;
+        let mut wanted: Vec<String> = QUICK_REACTIONS.iter().map(|e| e.to_string()).collect();
+        wanted.extend(["🔥", "🎉", "🚀", "👀"].map(String::from));
+        assert_eq!(labels(&root, ".menu-emoji"), wanted);
+        assert_eq!(labels(&root, ".menu-emoji.is-mine"), vec!["👀"]);
+
+        // Taking mine off is not a use, and neither is one of the six.
+        click(&root, ".menu-emoji.is-mine");
+        settle().await;
+        click(&root, ".more");
+        settle().await;
+        click_text(&root, ".menu-emoji", QUICK_REACTIONS[0]);
+        settle().await;
+        assert_eq!(
+            storage.get_item(&key).unwrap().as_deref(),
+            Some(r#"[["🔥",1],["🎉",5],["🚀",2]]"#),
+            "nothing was counted, so nothing was written"
+        );
+
+        // Setting one is: it moves to the front with one more.
+        click(&root, ".more");
+        settle().await;
+        click_text(&root, ".menu-emoji", "🚀");
+        settle().await;
+        assert_eq!(
+            storage.get_item(&key).unwrap().as_deref(),
+            Some(r#"[["🚀",3],["🔥",1],["🎉",5]]"#)
+        );
+        assert_eq!(
+            crate::session::reaction_extras(ME),
+            vec!["🚀", "🎉", "🔥"],
+            "the last used, then the most used"
+        );
+        assert_eq!(
+            actions.borrow().last(),
+            Some(&Action::React {
+                chat_id: 42,
+                message_id: 101,
+                emoji: "🚀".into()
+            })
+        );
+
+        // Sign-out takes the record with the recents.
+        crate::session::clear();
+        assert_eq!(storage.get_item(&key).unwrap(), None);
+        assert!(crate::session::reaction_extras(ME).is_empty());
+        handle.destroy();
+        root.remove();
     }
 
     /// The menu and the picker TOGGLE — choosing the emoji that is already

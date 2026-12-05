@@ -8,7 +8,6 @@ use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
 use fc_text::emoji::EMOJI_CATALOG;
-pub use fc_text::emoji::QUICK_REACTIONS;
 use fc_text::emoji_search::{self, Annotations};
 use fc_text::i18n::{t, Lang};
 use fc_text::reactions::{self as rules, ReactionDetail};
