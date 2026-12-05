@@ -127,6 +127,15 @@ class FakeSettingsRepository(initial: SettingsState = SettingsState()) : Setting
         emoji: String,
     ) = Unit
 
+    override val reactionUsage = kotlinx.coroutines.flow.flowOf(
+        emptyList<me.nettrash.familyconnect.data.settings.ReactionUse>(),
+    )
+
+    override suspend fun recordReactionUse(
+        scope: me.nettrash.familyconnect.data.settings.ReactionRecents.Scope,
+        emoji: String,
+    ) = Unit
+
     val current: SettingsState get() = _state.value
 
     override suspend fun setServerUrl(url: String) {

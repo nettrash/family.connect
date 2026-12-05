@@ -94,12 +94,21 @@ public static class Reactions
     }
 
     /// <summary>
-    /// The capsule's items: the quick set, plus the reader's own reaction when it is not one of
-    /// them — so their reaction is always on show and can be taken off.
+    /// The capsule's items: the quick set, then the reader's own habits (#135: the emoji they used
+    /// last and the ones they use most, as App.Logic's <c>ReactionUsage.QuickExtras</c> names them),
+    /// then their current reaction when it is none of those — so their reaction is always on show
+    /// and can be taken off. The quick set never shifts.
     /// </summary>
-    public static IReadOnlyList<string> Capsule(string? mine)
+    public static IReadOnlyList<string> Capsule(string? mine, IReadOnlyList<string> extras)
     {
         var emojis = Quick.ToList();
+        foreach (var extra in extras)
+        {
+            if (!emojis.Contains(extra, StringComparer.Ordinal))
+            {
+                emojis.Add(extra);
+            }
+        }
         if (mine is not null && !emojis.Contains(mine, StringComparer.Ordinal))
         {
             emojis.Add(mine);

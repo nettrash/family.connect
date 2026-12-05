@@ -5,12 +5,18 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::OnceLock;
 
-use crate::emoji::EMOJI_CATALOG;
+use crate::emoji::{EMOJI_CATALOG, QUICK_REACTIONS};
 use crate::i18n::Lang;
 
 const ENGLISH: &str = include_str!("../data/emoji-search/en.tsv");
 const ALIASES: &str = include_str!("../data/emoji-names.tsv");
 pub const RECENT_LIMIT: usize = 24;
+/// How many emoji the usage record keeps (#135). More than the quick row can
+/// ever show, so an emoji that was used a lot is still counted after a run of
+/// others.
+pub const USAGE_LIMIT: usize = 32;
+/// How many "most used" emoji the quick row adds after the last used one.
+pub const QUICK_FREQUENT: usize = 3;
 
 struct Entry {
     emoji: &'static str,
@@ -209,6 +215,68 @@ pub fn recent_with(recent: &[String], picked: &str) -> Vec<String> {
         .collect()
 }
 
+/// One emoji the reader has reacted with, and how many times (#135).
+pub type Usage = (String, u32);
+
+fn quick(entry: &Entry) -> bool {
+    QUICK_REACTIONS.iter().any(|emoji| key(emoji) == entry.key)
+}
+
+/// The usage record after `picked` was used once more (#135): most recent
+/// first, each emoji once with its count.
+///
+/// Only what the quick row could ADD is kept: an emoji in the catalogue that
+/// is not one of [`QUICK_REACTIONS`], which are offered anyway. Anything else
+/// in the stored list is dropped, and such a pick changes nothing — so
+/// `picked = ""` only cleans. Variants resolve to the exact catalogue bytes,
+/// a repeated entry keeps its first (most recent) count, and a count never
+/// wraps.
+pub fn usage_with(usage: &[Usage], picked: &str) -> Vec<Usage> {
+    let picked = known(picked).filter(|entry| !quick(entry));
+    let mut seen = HashSet::new();
+    let mut cleaned: Vec<Usage> = Vec::new();
+    let mut before = 0u32;
+    for (emoji, times) in usage {
+        let Some(entry) = known(emoji).filter(|entry| !quick(entry)) else {
+            continue;
+        };
+        if *times == 0 || !seen.insert(entry.emoji) {
+            continue;
+        }
+        if picked.is_some_and(|picked| picked.emoji == entry.emoji) {
+            before = *times;
+        } else {
+            cleaned.push((entry.emoji.to_string(), *times));
+        }
+    }
+    if let Some(picked) = picked {
+        cleaned.insert(0, (picked.emoji.to_string(), before.saturating_add(1)));
+    }
+    cleaned.truncate(USAGE_LIMIT);
+    cleaned
+}
+
+/// What the quick row adds to [`QUICK_REACTIONS`] (#135): the emoji used
+/// last, then up to [`QUICK_FREQUENT`] others, the most used first. Between
+/// two used equally often, the one used more recently comes first.
+pub fn quick_extras(usage: &[Usage]) -> Vec<String> {
+    let mut cleaned = usage_with(usage, "").into_iter();
+    let Some((last, _)) = cleaned.next() else {
+        return Vec::new();
+    };
+    let mut others: Vec<Usage> = cleaned.collect();
+    // Stable, so the stored order (most recent first) settles a tie.
+    others.sort_by_key(|other| std::cmp::Reverse(other.1));
+    std::iter::once(last)
+        .chain(
+            others
+                .into_iter()
+                .take(QUICK_FREQUENT)
+                .map(|(emoji, _)| emoji),
+        )
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -398,5 +466,62 @@ mod tests {
         assert_eq!(&result[0], picked);
         assert_eq!(result[1], many[0]);
         assert!(!result.contains(&many[RECENT_LIMIT - 1]));
+    }
+
+    fn usage(pairs: &[(&str, u32)]) -> Vec<Usage> {
+        pairs
+            .iter()
+            .map(|(emoji, times)| (emoji.to_string(), *times))
+            .collect()
+    }
+
+    #[test]
+    fn usage_counts_moves_to_front_validates_and_is_bounded() {
+        assert_eq!(usage_with(&[], "🔥"), usage(&[("🔥", 1)]));
+        let stored = usage(&[("🎉", 2), ("🔥", 5), ("🚀", 1)]);
+        assert_eq!(
+            usage_with(&stored, "🔥"),
+            usage(&[("🔥", 6), ("🎉", 2), ("🚀", 1)])
+        );
+        // The quick set is offered anyway, so it is never counted.
+        assert_eq!(usage_with(&stored, "👍"), stored);
+        assert_eq!(usage_with(&stored, "❤"), stored);
+        assert_eq!(usage_with(&stored, "not emoji"), stored);
+        // Stored junk is dropped: unknown, quick, zero, and a second entry.
+        let dirty = usage(&[("☀", 3), ("x", 9), ("👍", 4), ("🚀", 0), ("☀️", 7)]);
+        assert_eq!(usage_with(&dirty, ""), usage(&[("☀️", 3)]));
+        assert_eq!(usage_with(&dirty, "☀"), usage(&[("☀️", 4)]));
+        assert_eq!(
+            usage_with(&usage(&[("🔥", u32::MAX)]), "🔥"),
+            usage(&[("🔥", u32::MAX)])
+        );
+        let many: Vec<Usage> = entries()
+            .iter()
+            .filter(|entry| !quick(entry))
+            .take(USAGE_LIMIT + 1)
+            .map(|entry| (entry.emoji.to_string(), 2))
+            .collect();
+        let picked = many.last().unwrap().0.clone();
+        let result = usage_with(&many, &picked);
+        assert_eq!(result.len(), USAGE_LIMIT);
+        assert_eq!(result[0], (picked, 3));
+        assert_eq!(result[1], many[0]);
+        assert!(!result.contains(&many[USAGE_LIMIT - 1]));
+    }
+
+    #[test]
+    fn the_quick_row_adds_the_last_used_then_the_three_most_used() {
+        assert_eq!(quick_extras(&[]), Vec::<String>::new());
+        assert_eq!(quick_extras(&usage(&[("🔥", 1)])), vec!["🔥"]);
+        // Last used first whatever its count, then by count.
+        let stored = usage(&[("🚀", 1), ("🎉", 2), ("🔥", 9), ("🤖", 4), ("🌈", 3)]);
+        assert_eq!(quick_extras(&stored), vec!["🚀", "🔥", "🤖", "🌈"]);
+        // A tie goes to the one used more recently.
+        let tied = usage(&[("🚀", 1), ("🎉", 2), ("🔥", 2), ("🤖", 2), ("🌈", 2)]);
+        assert_eq!(quick_extras(&tied), vec!["🚀", "🎉", "🔥", "🤖"]);
+        // Never the quick set, and never more than four.
+        let quick_first = usage(&[("👍", 50), ("🚀", 1)]);
+        assert_eq!(quick_extras(&quick_first), vec!["🚀"]);
+        assert!(quick_extras(&stored).len() <= 1 + QUICK_FREQUENT);
     }
 }

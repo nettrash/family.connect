@@ -358,6 +358,56 @@ fn remember(cache: &Database, key: &str, emoji: &str) {
     }
 }
 
+fn usage_key(server: &str, account: i64) -> Option<String> {
+    // Beside the recents and wiped with them, and keyed the same way for the same reason.
+    (account > 0).then(|| format!("reaction-usage:{account}:{server}"))
+}
+
+/// How often the reader used each emoji, most recent first (#135). Unlike the recents this
+/// counts a reaction set from the quick row as well, and never one of the quick six.
+fn usage(cache: &Database, key: &str) -> Vec<emoji_search::Usage> {
+    let stored = cache.meta_text(key).ok().flatten().unwrap_or_default();
+    let stored = serde_json::from_str::<Vec<emoji_search::Usage>>(&stored).unwrap_or_default();
+    emoji_search::usage_with(&stored, "")
+}
+
+fn count_use(cache: &Database, key: &str, emoji: &str) {
+    let before = usage(cache, key);
+    let after = emoji_search::usage_with(&before, emoji);
+    if after == before {
+        // One of the quick six, or not an emoji the picker offers: nothing to keep.
+        return;
+    }
+    if let Ok(value) = serde_json::to_string(&after)
+        && let Err(error) = cache.set_meta_text(key, &value)
+    {
+        crate::fc_warn!(
+            "saving reaction usage: {}",
+            crate::services::log::store_error(&error)
+        );
+    }
+}
+
+/// The signed-in reader's usage record, if somebody is signed in.
+fn with_usage<T>(read: impl FnOnce(&Database, &str) -> T) -> Option<T> {
+    let connection = Shell::get().connection()?;
+    let id = connection.session.state().me?.id;
+    let key = usage_key(&connection.server.to_string(), id)?;
+    Some(read(&connection.cache, &key))
+}
+
+/// What the quick row adds to the six for this reader: the emoji used last, then the three
+/// used most (#135).
+pub(super) fn quick_extras() -> Vec<String> {
+    with_usage(|cache, key| emoji_search::quick_extras(&usage(cache, key))).unwrap_or_default()
+}
+
+/// The reader set `emoji` as a reaction, from the quick row or the picker (#135). Taking a
+/// reaction off is not a use, so the caller does not report it.
+pub(super) fn used(emoji: &str) {
+    with_usage(|cache, key| count_use(cache, key, emoji));
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -468,5 +518,38 @@ mod tests {
         assert!(recents_key("https://chat.example/", 0).is_none());
         cache.wipe_all().unwrap();
         assert!(recents(&cache, &alice).is_empty());
+    }
+
+    #[test]
+    fn reaction_usage_is_counted_per_account_and_server_and_wiped_with_the_session() {
+        let cache = Database::open_in_memory().unwrap();
+        let alice = usage_key("https://chat.example/", 1).unwrap();
+        let bob = usage_key("https://chat.example/", 2).unwrap();
+        let other_server = usage_key("https://elsewhere.example/", 1).unwrap();
+        assert_ne!(alice, recents_key("https://chat.example/", 1).unwrap());
+        cache.set_meta_text(&alice, "not json").unwrap();
+        assert!(usage(&cache, &alice).is_empty());
+        count_use(&cache, &alice, "🔥");
+        count_use(&cache, &alice, "🎉");
+        count_use(&cache, &alice, "🔥");
+        // The quick six are offered anyway, and a stranger is not an emoji: neither is kept.
+        count_use(&cache, &alice, "👍");
+        count_use(&cache, &alice, "❤");
+        count_use(&cache, &alice, "not emoji");
+        assert_eq!(
+            usage(&cache, &alice),
+            [("🔥".to_string(), 2), ("🎉".to_string(), 1)]
+        );
+        assert_eq!(
+            emoji_search::quick_extras(&usage(&cache, &alice)),
+            ["🔥", "🎉"]
+        );
+        assert!(usage(&cache, &bob).is_empty());
+        assert!(usage(&cache, &other_server).is_empty());
+        assert!(usage_key("https://chat.example/", 0).is_none());
+        // The recents are a different list and are not touched by a count.
+        assert!(recents(&cache, &recents_key("https://chat.example/", 1).unwrap()).is_empty());
+        cache.wipe_all().unwrap();
+        assert!(usage(&cache, &alice).is_empty());
     }
 }

@@ -758,10 +758,40 @@ fn chat() {
                 }
             }
         }
-        let capsule_rows: Vec<serde_json::Value> = [None, Some(heart.clone()), Some(robot.clone())]
-            .iter()
-            .map(|mine| serde_json::json!({"mine": mine, "emojis": emoji::capsule_emojis(mine.as_deref())}))
-            .collect();
+        // #135: the quick row also offers the reader's habits. `usage` is most recent first.
+        let scalar = |code: u32| char::from_u32(code).unwrap().to_string();
+        let (fire, party, rocket, rainbow) = (scalar(0x1F525), scalar(0x1F389), scalar(0x1F680), scalar(0x1F308));
+        let bare_sun = scalar(0x2600);
+        let bare_heart = scalar(0x2764);
+        let habits = vec![fire.clone(), party.clone()];
+        let mut capsule_rows: Vec<serde_json::Value> = Vec::new();
+        for extras in [Vec::new(), habits.clone(), vec![up.clone(), fire.clone()]] {
+            for mine in [None, Some(heart.clone()), Some(robot.clone()), Some(party.clone())] {
+                capsule_rows.push(serde_json::json!({
+                    "mine": mine, "extras": extras,
+                    "emojis": emoji::capsule_emojis(mine.as_deref(), &extras)}));
+            }
+        }
+        let usages: Vec<Vec<(String, u32)>> = vec![
+            vec![],
+            vec![(fire.clone(), 1)],
+            vec![(rocket.clone(), 1), (party.clone(), 2), (fire.clone(), 9), (robot.clone(), 4), (rainbow.clone(), 3)],
+            vec![(rocket.clone(), 1), (party.clone(), 2), (fire.clone(), 2), (robot.clone(), 2), (rainbow.clone(), 2)],
+            vec![(up.clone(), 50), (rocket.clone(), 1)],
+            vec![(bare_sun.clone(), 3), ("x".to_string(), 9), (up.clone(), 4), (rocket.clone(), 0),
+                 (format!("{}{}", bare_sun, scalar(0xFE0F)), 7)],
+            vec![(fire.clone(), u32::MAX)],
+        ];
+        let mut usage_rows: Vec<serde_json::Value> = Vec::new();
+        for usage in &usages {
+            for picked in [String::new(), fire.clone(), rocket.clone(), bare_sun.clone(), up.clone(),
+                           bare_heart.clone(), "not emoji".to_string()] {
+                usage_rows.push(serde_json::json!({
+                    "usage": usage, "picked": picked,
+                    "after": fc_text::emoji_search::usage_with(usage, &picked),
+                    "extras": fc_text::emoji_search::quick_extras(usage)}));
+            }
+        }
         let family: String = [0x1F468u32, 0x200D, 0x1F469, 0x200D, 0x1F467, 0x200D, 0x1F466]
             .iter()
             .map(|c| char::from_u32(*c).unwrap())
@@ -785,6 +815,7 @@ fn chat() {
             ("reaction_details", detail_rows),
             ("reaction_toggle", toggle_rows),
             ("capsule", capsule_rows),
+            ("reaction_usage", usage_rows),
             ("excerpt", excerpt_rows),
         ] {
             out.push_str(&format!("  \"{}\": [\n", name));

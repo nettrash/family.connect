@@ -1024,7 +1024,8 @@ struct ConversationView: View {
                 fullPickerTarget = nil
                 Task {
                     guard target.account == ReactionRecents.Account.current else { return }
-                    await coordinator.toggleReaction(localID: target.localID, emoji: emoji)
+                    await coordinator.toggleReaction(
+                        localID: target.localID, emoji: emoji, countsUse: true)
                 }
             }
             .presentationDetents([.medium, .large], selection: $fullPickerDetent)
@@ -3562,14 +3563,25 @@ struct ConversationView: View {
                     } else if message.serverID != nil {
                         // Reacting needs a server message id to PUT against.
                         let mine = message.reactionList.first { $0.userID == currentUserID }?.emoji
-                        let emojis = capsuleEmojis(mine: mine)
-                        let capsuleSize = ReactionCapsule.size(emojiCount: emojis.count)
+                        // The reader's habits join the quick set (#135).
+                        // Read here, as the capsule opens: it is drawn only
+                        // while one bubble is pressed.
+                        let extras = ReactionRecents.Account.current
+                            .map { ReactionUsage().quickExtras(for: $0) } ?? []
+                        let emojis = MessagePresentation.capsuleEmojis(mine: mine, extras: extras)
+                        // Up to eleven emoji no longer fit a phone, so the
+                        // capsule is as wide as the screen allows and
+                        // scrolls inside that (see ReactionCapsule).
+                        let capsuleWidth = proxy.size.width - Self.floatingMenuMargin * 2
+                        let capsuleSize = ReactionCapsule.size(
+                            emojiCount: emojis.count, maxWidth: capsuleWidth)
                         floatingMenu(size: capsuleSize, over: rect, in: proxy) {
                             ReactionCapsule(
                                 emojis: emojis,
                                 selected: mine,
+                                maxWidth: capsuleWidth,
                                 onPick: { emoji in
-                                    toggleReaction(localID: localID, emoji: emoji)
+                                    toggleReaction(localID: localID, emoji: emoji, countsUse: true)
                                     dismissReactionPicker()
                                 },
                                 onMore: {
@@ -3758,6 +3770,12 @@ struct ConversationView: View {
         }
     }
 
+    /// The gap a floating menu keeps from the screen's edges. Named
+    /// because the capsule's width is limited by it BEFORE `floatingMenu`
+    /// places it (#135) — the horizontal clamp there assumes a menu that
+    /// fits between the two margins.
+    private static let floatingMenuMargin: CGFloat = 8
+
     /// Places one floating menu of a known size against the pressed
     /// bubble's rect: above it (below when the bubble hugs the top
     /// edge), centered on it but clamped inside the horizontal bounds,
@@ -3771,7 +3789,7 @@ struct ConversationView: View {
         atCenterY explicitY: CGFloat? = nil,
         @ViewBuilder content: () -> Content
     ) -> some View {
-        let margin: CGFloat = 8
+        let margin = Self.floatingMenuMargin
         let placeBelow = explicitY != nil
             ? explicitY! > rect.midY
             : rect.minY - size.height - margin < proxy.safeAreaInsets.top + margin
@@ -3826,17 +3844,6 @@ struct ConversationView: View {
             return capsuleBottom + gap + menu.height / 2
         }
         return max(margin + menu.height / 2, capsuleTop - gap - menu.height / 2)
-    }
-
-    /// The capsule's items: the quick set, plus the user's current
-    /// reaction appended when it is not a quick one — so it is always
-    /// visible and can be tapped off.
-    private func capsuleEmojis(mine: String?) -> [String] {
-        var emojis = MessagePresentation.quickReactions
-        if let mine, !emojis.contains(mine) {
-            emojis.append(mine)
-        }
-        return emojis
     }
 
     /// Apply an edit. The field is cleared only once the server has taken
@@ -4031,8 +4038,10 @@ struct ConversationView: View {
         replyStartedFromHistory = false
     }
 
-    private func toggleReaction(localID: String, emoji: String) {
-        Task { await coordinator.toggleReaction(localID: localID, emoji: emoji) }
+    private func toggleReaction(localID: String, emoji: String, countsUse: Bool = false) {
+        Task {
+            await coordinator.toggleReaction(localID: localID, emoji: emoji, countsUse: countsUse)
+        }
     }
 
     private func loadOlder(proxy: ScrollViewProxy) {

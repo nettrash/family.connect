@@ -99,6 +99,9 @@ internal object ReactionSearch {
         }
     }
 
+    /** The catalogue's own spelling of [emoji], whichever variant was given (#135). */
+    fun known(emoji: String): String? = canonical[reactionEmojiKey(emoji)]
+
     fun recents(choices: List<String>): List<String> =
         choices.mapNotNull { canonical[reactionEmojiKey(it)] }.distinct()
 }

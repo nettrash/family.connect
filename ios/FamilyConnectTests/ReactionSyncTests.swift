@@ -282,6 +282,51 @@ struct ReactionSyncTests {
         #expect(harness.message(localID: localID)?.reactionsJSON == nil)
     }
 
+    @Test("a chosen reaction is counted when it SETS one — at once, and never for a chip or a removal (#135)")
+    func chosenReactionIsCounted() async throws {
+        // Every request fails: the habit is the reader's whatever the
+        // server says, and each toggle below is reverted, so every one of
+        // them starts from the same row.
+        let harness = try makeHarness(host: "reaction-usage.test", handler: { _ in
+            .json(500, #"{"error": {"code": "internal", "message": "boom"}}"#)
+        })
+        defer { harness.tearDown() }
+        let domain = "ReactionSyncTests.\(UUID())"
+        let defaults = try #require(UserDefaults(suiteName: domain))
+        defer { defaults.removePersistentDomain(forName: domain) }
+        let account = ReactionRecents.Account(
+            server: try #require(URL(string: "https://reaction-usage.test")), userID: 7)
+        let usage = ReactionUsage(defaults: defaults)
+        harness.coordinator.reactionUsageOverride = (usage, account)
+
+        _ = harness.coordinator.upsert(
+            dto(id: 100, reactions: [ReactionDTO(userID: 7, emoji: "🎉")], reactionSeq: 5),
+            bumpUnread: false)
+
+        // A chip or a double-tap: the default, and not a choice.
+        await harness.coordinator.toggleReaction(localID: "s:100", emoji: "🔥")
+        #expect(usage.entries(for: account).isEmpty)
+        #expect(harness.coordinator.reactionUsageRevision == 0)
+
+        // Chosen from a list, and it replaces 🎉: counted.
+        await harness.coordinator.toggleReaction(localID: "s:100", emoji: "🔥", countsUse: true)
+        #expect(usage.quickExtras(for: account) == ["🔥"])
+        #expect(harness.coordinator.reactionUsageRevision == 1)
+
+        // Chosen, but it is my current reaction: that takes it off.
+        await harness.coordinator.toggleReaction(localID: "s:100", emoji: "🎉", countsUse: true)
+        #expect(usage.entries(for: account) == [ReactionUsage.Entry(emoji: "🔥", count: 1)])
+
+        // A quick reaction is offered anyway and is never counted.
+        await harness.coordinator.toggleReaction(localID: "s:100", emoji: "👍", countsUse: true)
+        #expect(usage.entries(for: account) == [ReactionUsage.Entry(emoji: "🔥", count: 1)])
+
+        // A message the server does not know cannot be reacted to at all.
+        let pending = try #require(harness.coordinator.enqueue(body: "pending", in: 42))
+        await harness.coordinator.toggleReaction(localID: pending, emoji: "🚀", countsUse: true)
+        #expect(usage.entries(for: account) == [ReactionUsage.Entry(emoji: "🔥", count: 1)])
+    }
+
     // MARK: - Resync catch-up
 
     @Test("resync repairs a missed reaction and advances the cursor past unknown messages")

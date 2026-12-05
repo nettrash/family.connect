@@ -17,7 +17,9 @@
 //
 //  Both expose their exact size as statics (fixed per-item frames, no
 //  measurement pass) so the overlay can place and clamp them before the
-//  first layout — a measured size would land a frame late and jump.
+//  first layout — a measured size would land a frame late and jump. The
+//  capsule's width is also limited to the screen's (#135), and its emoji
+//  scroll inside it when there are more than fit.
 //
 
 // iOS only — the Mac has its own views (MacViews/).
@@ -36,15 +38,19 @@ nonisolated struct BubbleAnchorKey: PreferenceKey {
     }
 }
 
-/// The floating quick-reaction capsule: the quick set (plus the user's
-/// current off-set reaction as an extra item, so it can be tapped off),
-/// then "+" for the full picker. The parent owns dismissal.
+/// The floating quick-reaction capsule: the quick set, the reader's
+/// habits and their current reaction when it is none of those, so it can
+/// be tapped off (`MessagePresentation.capsuleEmojis`), then "+" for the
+/// full picker. The parent owns dismissal.
 struct ReactionCapsule: View {
-    /// The emoji to offer, in order — quick set, plus my non-quick
-    /// current reaction appended by the parent when there is one.
+    /// The emoji to offer, in order.
     let emojis: [String]
     /// My current reaction, highlighted (tap = remove).
     let selected: String?
+    /// The widest the capsule may be: the screen less its margins. The
+    /// SAME value the parent gave `size(emojiCount:maxWidth:)`, so the
+    /// capsule is drawn at the size it was placed for.
+    var maxWidth: CGFloat = .infinity
     let onPick: (String) -> Void
     let onMore: () -> Void
 
@@ -52,16 +58,78 @@ struct ReactionCapsule: View {
     private static let itemSpacing: CGFloat = 2
     private static let capsulePadding: CGFloat = 6
 
-    /// Exact rendered size for `emojiCount` emoji plus the "+" item —
+    /// The width `emojiCount` emoji and the "+" item take side by side —
     /// every item has a fixed frame, so this is arithmetic, not layout.
-    static func size(emojiCount: Int) -> CGSize {
+    private static func naturalWidth(emojiCount: Int) -> CGFloat {
         let items = CGFloat(emojiCount + 1)
-        return CGSize(
-            width: items * itemSide + (items - 1) * itemSpacing + capsulePadding * 2,
+        return items * itemSide + (items - 1) * itemSpacing + capsulePadding * 2
+    }
+
+    /// Exact rendered size for `emojiCount` emoji plus the "+" item, no
+    /// wider than `maxWidth`.
+    ///
+    /// The quick set alone always fitted a phone; with the reader's habits
+    /// (#135) there can be eleven emoji, which do not. Past `maxWidth` the
+    /// capsule stops growing and its emoji scroll instead — but it never
+    /// shrinks below one emoji and the "+", so a degenerate width cannot
+    /// produce a capsule with nothing in it.
+    static func size(emojiCount: Int, maxWidth: CGFloat = .infinity) -> CGSize {
+        CGSize(
+            width: min(
+                naturalWidth(emojiCount: emojiCount),
+                max(maxWidth, naturalWidth(emojiCount: 1))),
             height: itemSide + capsulePadding * 2)
     }
 
+    /// Whether `emojiCount` emoji have to scroll at this width. When they
+    /// do not, the capsule is the plain row it always was.
+    static func scrolls(emojiCount: Int, maxWidth: CGFloat) -> Bool {
+        size(emojiCount: emojiCount, maxWidth: maxWidth).width < naturalWidth(emojiCount: emojiCount)
+    }
+
     var body: some View {
+        HStack(spacing: Self.itemSpacing) {
+            if Self.scrolls(emojiCount: emojis.count, maxWidth: maxWidth) {
+                // Only the emoji scroll. "+" stays at the trailing edge:
+                // it is the way to every other emoji, and must not be
+                // something to scroll to first.
+                ScrollViewReader { scroller in
+                    ScrollView(.horizontal) {
+                        emojiRow
+                    }
+                    .scrollIndicators(.hidden)
+                    // The row's own rounded ends, or a glyph passing under
+                    // the capsule's curve would be cut square.
+                    .clipShape(Capsule())
+                    .onAppear {
+                        // My reaction can be the LAST item; it is on show
+                        // so that it can be tapped off, so bring it in.
+                        if let selected, emojis.contains(selected) {
+                            scroller.scrollTo(selected, anchor: .trailing)
+                        }
+                    }
+                }
+            } else {
+                emojiRow
+            }
+            Button {
+                onMore()
+            } label: {
+                Image(systemName: "plus.circle.fill")
+                    .font(.system(size: 26))
+                    .foregroundStyle(.secondary)
+                    .frame(width: Self.itemSide, height: Self.itemSide)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("More reactions")
+        }
+        .padding(Self.capsulePadding)
+        .frame(width: Self.size(emojiCount: emojis.count, maxWidth: maxWidth).width)
+        .background(.regularMaterial, in: Capsule())
+        .shadow(color: .black.opacity(0.15), radius: 12, y: 4)
+    }
+
+    private var emojiRow: some View {
         HStack(spacing: Self.itemSpacing) {
             ForEach(emojis, id: \.self) { emoji in
                 Button {
@@ -78,21 +146,9 @@ struct ReactionCapsule: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(emoji)
+                .id(emoji)
             }
-            Button {
-                onMore()
-            } label: {
-                Image(systemName: "plus.circle.fill")
-                    .font(.system(size: 26))
-                    .foregroundStyle(.secondary)
-                    .frame(width: Self.itemSide, height: Self.itemSide)
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("More reactions")
         }
-        .padding(Self.capsulePadding)
-        .background(.regularMaterial, in: Capsule())
-        .shadow(color: .black.opacity(0.15), radius: 12, y: 4)
     }
 }
 

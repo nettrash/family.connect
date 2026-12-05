@@ -26,6 +26,7 @@ public class CacheConcurrencyTests : IDisposable
     private readonly PackStore pack;
     private readonly TranscriptStore transcripts;
     private readonly RecentReactionStore recentReactions;
+    private readonly ReactionUsageStore reactionUsage;
 
     public CacheConcurrencyTests()
     {
@@ -36,6 +37,7 @@ public class CacheConcurrencyTests : IDisposable
         pack = new PackStore(cache);
         transcripts = new TranscriptStore(cache);
         recentReactions = new RecentReactionStore(cache, new Uri("https://chat.example.test/"));
+        reactionUsage = new ReactionUsageStore(cache, new Uri("https://chat.example.test/"));
         transcripts.Keep(new KeptTranscript(34, "See you at six"), DateTimeOffset.UnixEpoch);
         pack.Replace([PackItem(1, 5)], 5);
         chats.Replace([new ChatRowDto(new ChatDto(42, "family", "The Smiths"))]);
@@ -137,6 +139,8 @@ public class CacheConcurrencyTests : IDisposable
         ["pack.Recents"] = () => pack.Recents(),
         ["recentReactions.Read"] = () => recentReactions.Read(7),
         ["recentReactions.Update"] = () => recentReactions.Update(7, _ => ["🔥"]),
+        ["reactionUsage.Read"] = () => reactionUsage.Read(7),
+        ["reactionUsage.Update"] = () => reactionUsage.Update(7, _ => [new ReactionUse("🔥", 1)]),
         ["transcripts.Find"] = () => transcripts.Find(34),
         ["transcripts.Keep"] = () => transcripts.Keep(new KeptTranscript(35, ""), DateTimeOffset.UnixEpoch),
         ["outbox.Queue"] = () => outbox.Queue(new OutboxRow("c-10", 42, "more", QueuedAt: DateTimeOffset.UnixEpoch)),
@@ -177,6 +181,7 @@ public class CacheConcurrencyTests : IDisposable
         "pack.Cursor", "pack.Reconnected", "pack.Connection", "pack.CaughtUp", "pack.IsCaughtUp", "pack.Limits", "pack.SetLimits",
         "pack.Used", "pack.Recents",
         "recentReactions.Read", "recentReactions.Update",
+        "reactionUsage.Read", "reactionUsage.Update",
         "transcripts.Find", "transcripts.Keep",
         "outbox.Queue", "outbox.All", "outbox.ForChat", "outbox.Due", "outbox.Find",
         "outbox.Delivered", "outbox.Failed", "outbox.Uploaded", "outbox.Refuse", "outbox.Reupload",
@@ -247,6 +252,7 @@ public class CacheConcurrencyTests : IDisposable
                      ("chats", typeof(ChatStore)), ("board", typeof(BoardStore)), ("outbox", typeof(OutboxStore)),
                      ("pack", typeof(PackStore)), ("transcripts", typeof(TranscriptStore)),
                      ("recentReactions", typeof(RecentReactionStore)),
+                     ("reactionUsage", typeof(ReactionUsageStore)),
                  })
         {
             var members = type

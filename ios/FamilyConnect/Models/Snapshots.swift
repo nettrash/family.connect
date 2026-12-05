@@ -469,6 +469,24 @@ nonisolated enum MessagePresentation {
     /// whatever arrives; this is just what WE offer to send.
     static let quickReactions = ["❤️", "👍", "👎", "😂", "😮", "😢"]
 
+    /// The quick row's items: the quick set, then the reader's own habits
+    /// (#135: the emoji they used last and the ones they use most, as
+    /// `ReactionUsage.quickExtras` names them), then their current reaction
+    /// when it is none of those — so their own reaction is always on show
+    /// and can be tapped off. The quick set never shifts.
+    ///
+    /// Rust: `capsule_emojis` in web/text/src/emoji.rs.
+    static func capsuleEmojis(mine: String?, extras: [String]) -> [String] {
+        var emojis = quickReactions
+        for extra in extras where !emojis.contains(extra) {
+            emojis.append(extra)
+        }
+        if let mine, !emojis.contains(mine) {
+            emojis.append(mine)
+        }
+        return emojis
+    }
+
     /// The reaction a bubble double-tap toggles (the Tapback-heart
     /// idiom). Kept inside the quick set so the capsule shows it
     /// selected. Same value on Android.

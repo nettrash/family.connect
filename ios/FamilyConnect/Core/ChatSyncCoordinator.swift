@@ -330,6 +330,16 @@ final class ChatSyncCoordinator {
     /// real UserDefaults. The app never sets it.
     var currentUserIDOverride: Int64?
 
+    /// Test seam: where a counted reaction is written (#135), so tests need
+    /// neither the app's real UserDefaults nor a signed-in account. The app
+    /// never sets it.
+    var reactionUsageOverride: (store: ReactionUsage, account: ReactionRecents.Account)?
+
+    /// Moves each time a reaction is counted (#135). The Mac's "React"
+    /// submenu reads it, so a menu built before the count is rebuilt with
+    /// the new quick row; the number itself means nothing.
+    private(set) var reactionUsageRevision = 0
+
     /// Test seam: `connectionState` is `private(set)` and every real path to
     /// it runs through the socket, which unit tests do not start. The app
     /// never calls this.
@@ -2823,6 +2833,14 @@ final class ChatSyncCoordinator {
         return true
     }
 
+    private func countReactionUse(_ emoji: String) {
+        guard let target = reactionUsageOverride
+            ?? ReactionRecents.Account.current.map({ (store: ReactionUsage(), account: $0) })
+        else { return }
+        target.store.record(emoji, for: target.account)
+        reactionUsageRevision &+= 1
+    }
+
     /// Toggle the current user's reaction from the UI: tapping the emoji
     /// they already set removes it (DELETE), anything else sets/replaces
     /// it (PUT — the server keeps one reaction per user per message).
@@ -2835,7 +2853,15 @@ final class ChatSyncCoordinator {
     /// landed meanwhile (the seq moved), which the revert must not
     /// clobber. No retry: reactions are cheap to re-tap, and APIClient
     /// deliberately auto-retries GETs only.
-    func toggleReaction(localID: String, emoji: String) async {
+    ///
+    /// `countsUse` is true where the reader CHOSE the emoji from a list —
+    /// the capsule, the Mac's "React" submenu, the full picker — and
+    /// feeds the quick row's habits (#135). It is counted here because
+    /// this is the one place that knows whether the tap sets or removes,
+    /// and at once, not when the server answers: the habit is the
+    /// reader's, whatever becomes of the request. A chip or a double-tap
+    /// repeats what is already on show and is not a choice.
+    func toggleReaction(localID: String, emoji: String, countsUse: Bool = false) async {
         guard let row = fetchMessage(localID: localID),
               let serverID = row.serverID else { return }
         let chatID = row.chatID
@@ -2845,6 +2871,7 @@ final class ChatSyncCoordinator {
 
         var list = row.reactionList
         let removing = list.first(where: { $0.userID == userID })?.emoji == emoji
+        if countsUse, !removing { countReactionUse(emoji) }
         list.removeAll { $0.userID == userID }
         if !removing { list.append(ReactionSnapshot(userID: userID, emoji: emoji)) }
         row.reactionList = list

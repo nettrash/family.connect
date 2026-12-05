@@ -267,7 +267,8 @@ pub fn popup(facts: &MenuFacts, prefix: &str, anchor: &gtk::Widget, x: f64, y: f
     popover.popup();
 }
 
-/// The quick reactions, the reader's own appended, and "More reactions…".
+/// The quick reactions, the emoji the reader used last and uses most (#135), the reader's own
+/// appended, and "More reactions…".
 fn reaction_row(facts: &MenuFacts, prefix: &str, popover: &gtk::PopoverMenu) -> gtk::Widget {
     let shell = Shell::get();
     let say = &shell.say;
@@ -275,7 +276,8 @@ fn reaction_row(facts: &MenuFacts, prefix: &str, popover: &gtk::PopoverMenu) -> 
     let row = gtk::Box::new(gtk::Orientation::Horizontal, 2);
     row.add_css_class("fc-chat-reaction-row");
     let react = format!("{prefix}.{}", actions::MESSAGE_REACT.name);
-    for emoji in capsule_emojis(facts.my_reaction.as_deref()) {
+    let extras = super::reaction_picker::quick_extras();
+    for emoji in capsule_emojis(facts.my_reaction.as_deref(), &extras) {
         let button = gtk::Button::builder()
             .label(emoji)
             .css_classes(["flat"])
@@ -287,7 +289,14 @@ fn reaction_row(facts: &MenuFacts, prefix: &str, popover: &gtk::PopoverMenu) -> 
             button.add_css_class("fc-chat-mine");
         }
         let popover = popover.clone();
-        button.connect_clicked(move |_| popover.popdown());
+        // Choosing the reaction one already has takes it off, which is not a use of it.
+        let sets = (facts.my_reaction.as_deref() != Some(emoji)).then(|| emoji.to_string());
+        button.connect_clicked(move |_| {
+            if let Some(emoji) = &sets {
+                super::reaction_picker::used(emoji);
+            }
+            popover.popdown();
+        });
         row.append(&button);
     }
     let more = gtk::Button::builder()
@@ -298,6 +307,7 @@ fn reaction_row(facts: &MenuFacts, prefix: &str, popover: &gtk::PopoverMenu) -> 
     more.update_property(&[gtk::accessible::Property::Label(say.get("More reactions…"))]);
     {
         let popover = popover.downgrade();
+        let mine = facts.my_reaction.clone();
         more.connect_clicked(move |_| {
             let Some(popover) = popover.upgrade() else {
                 return;
@@ -308,6 +318,7 @@ fn reaction_row(facts: &MenuFacts, prefix: &str, popover: &gtk::PopoverMenu) -> 
             let (_, point) = popover.pointing_to();
             let anchor = anchor.downgrade();
             let react = react.clone();
+            let mine = mine.clone();
             popover.popdown();
             // GTK must finish closing the menu before another popover takes focus.
             glib::idle_add_local_once(move || {
@@ -316,11 +327,15 @@ fn reaction_row(facts: &MenuFacts, prefix: &str, popover: &gtk::PopoverMenu) -> 
                 };
                 let target = anchor.downgrade();
                 super::reaction_picker::popup(&anchor, &point, move |emoji| {
-                    target.upgrade().is_some_and(|target| {
+                    let chosen = target.upgrade().is_some_and(|target| {
                         target
                             .activate_action(&react, Some(&(id, emoji.to_string()).to_variant()))
                             .is_ok()
-                    })
+                    });
+                    if chosen && mine.as_deref() != Some(emoji) {
+                        super::reaction_picker::used(emoji);
+                    }
+                    chosen
                 });
             });
         });

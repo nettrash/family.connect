@@ -2691,13 +2691,18 @@ public sealed partial class ChatsView : UserControl
         AddSafety(menu, message, assistantChat, assistantId, mayReport: inThread is null);
     }
 
-    /// <summary>React ▸: the capsule's emoji, the reader's own checked, and "More reactions…" for any other.</summary>
+    /// <summary>
+    /// React ▸: the capsule's emoji — the quick set, then the reader's habits (#135) — the reader's own checked, and
+    /// "More reactions…" for any other.
+    /// </summary>
     private MenuFlyoutSubItem ReactItem(MenuFlyout menu, ConversationModel chat, MessageDto message, FrameworkElement anchor, ThreadModel? inThread)
     {
         var say = services.Say;
         var react = new MenuFlyoutSubItem { Text = say.Get("React") };
-        var mine = Reactions.Mine(message.Reactions ?? [], Reader);
-        foreach (var emoji in Reactions.Capsule(mine))
+        var reader = Reader;
+        var mine = Reactions.Mine(message.Reactions ?? [], reader);
+        var usage = connection.ReactionUsage;
+        foreach (var emoji in Reactions.Capsule(mine, usage.Extras(reader)))
         {
             var item = new ToggleMenuFlyoutItem
             {
@@ -2705,7 +2710,16 @@ public sealed partial class ChatsView : UserControl
                 IsChecked = string.Equals(emoji, mine, StringComparison.Ordinal),
             };
             var choice = emoji;
-            item.Click += (_, _) => _ = ActAsync(() => React(chat, inThread, message.Id, choice));
+            item.Click += (_, _) =>
+            {
+                // A use counts when it SETS a reaction (#135): unchecking the one already held is taking it off. Counted
+                // before the request, like the picker's recents — a habit is what the reader chose, whatever the server says.
+                if (!string.Equals(choice, mine, StringComparison.Ordinal))
+                {
+                    usage.Record(reader, choice);
+                }
+                _ = ActAsync(() => React(chat, inThread, message.Id, choice));
+            };
             react.Items.Add(item);
         }
         react.Items.Add(new MenuFlyoutSeparator());
@@ -2713,7 +2727,7 @@ public sealed partial class ChatsView : UserControl
         more.Click += (_, _) =>
         {
             var accountId = Reader;
-            void OpenPicker() => DispatcherQueue.TryEnqueue(() => OpenReactionPicker(chat, message.Id, anchor, inThread, accountId));
+            void OpenPicker() => DispatcherQueue.TryEnqueue(() => OpenReactionPicker(chat, message, anchor, inThread, accountId));
             if (menu.IsOpen)
             {
                 void MenuClosed(object? sender, object args)
@@ -2733,9 +2747,10 @@ public sealed partial class ChatsView : UserControl
         return react;
     }
 
-    private void OpenReactionPicker(ConversationModel chat, long messageId, FrameworkElement anchor,
+    private void OpenReactionPicker(ConversationModel chat, MessageDto message, FrameworkElement anchor,
         ThreadModel? inThread, long accountId)
     {
+        var messageId = message.Id;
         var family = connection.Session.State.CurrentFamilyId;
         bool CanChoose() =>
             !gone && services.Current == connection && accountId > 0 && Reader == accountId
@@ -2765,6 +2780,7 @@ public sealed partial class ChatsView : UserControl
         }
 
         var recent = connection.RecentReactions;
+        var usage = connection.ReactionUsage;
         async Task PickAsync(string emoji)
         {
             if (!CanChoose())
@@ -2772,6 +2788,13 @@ public sealed partial class ChatsView : UserControl
                 return;
             }
             recent.Remember(accountId, emoji);
+            // The same rule as the React menu's (#135): picking the reaction already held takes it off, and is not a
+            // use. The cache's copy is the newest; a thread's row it does not hold is the one the menu was opened on.
+            var mine = Reactions.Mine((connection.Chats.Message(messageId) ?? message).Reactions ?? [], accountId);
+            if (!string.Equals(emoji, mine, StringComparison.Ordinal))
+            {
+                usage.Record(accountId, emoji);
+            }
             var keepFocus = false;
             await ActAsync(async () =>
             {
