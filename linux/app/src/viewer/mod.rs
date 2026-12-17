@@ -382,7 +382,9 @@ impl Viewer {
         w.next.set_visible(paging);
         w.previous.set_sensitive(album.has_previous());
         w.next.set_sensitive(album.has_next());
-        let photo = !album.is_video();
+        // Animations are videos on the wire; keep Copy aligned with the other clients' still-only
+        // rule even if a future media refactor presents an animation through the photo branch.
+        let photo = !album.is_video() && !album.is_animation();
         w.copy.set_visible(photo);
         w.copy.set_sensitive(false);
         w.title.set_subtitle(if photo {
@@ -703,8 +705,10 @@ impl Viewer {
         });
     }
 
-    /// Publish only the current page's held texture as PNG. Keeping one PNG representation avoids
-    /// a lower-priority format such as WebP winning Family Connect's general paste preference.
+    /// Publish only the current page's held texture as PNG. `set_texture` advertises several lazy
+    /// formats, and the shared paste chooser prefers WebP; WebP currently routes as a file. Changing
+    /// that chooser is shared cross-client scope. Encoding is therefore kept to this explicit user
+    /// action so our paste path receives PNG image pixels and other image-aware apps can read it.
     fn copy(self: &Rc<Self>) {
         if let Some(texture) = self.texture.borrow().as_ref() {
             let png = texture.save_to_png_bytes();

@@ -252,6 +252,7 @@ pub(super) async fn run(
 
     let video = AttachmentDto {
         mime: Some("video/mp4".into()),
+        animation: true,
         ..AttachmentDto::new(UNSUPPORTED_ID, "video")
     };
     let mut unsupported = MessageDto::new(8045, chat, author, None, "", "2026-11-28T09:00:00Z");
@@ -276,7 +277,7 @@ pub(super) async fn run(
             .await
             .is_some_and(|value| value.ok().flatten().as_deref() == Some(SENTINEL));
         h.check(
-            "copy_image_unsupported_video_preserves_clipboard",
+        "copy_image_animated_video_is_not_copyable",
             viewer_load
                 && copy_hidden
                 && key_delivered
