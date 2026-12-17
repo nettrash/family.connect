@@ -1275,6 +1275,31 @@ async fn conversation(
         h.check("poll_vote", false, "no poll card drawn");
     }
 
+    // Check the main composer before the thread photo scenario changes the active window.
+    if h.input()
+        && let Some(page) = chats.page()
+    {
+        h.click_middle(window, page.composer().field()).await;
+        let focused = h
+            .wait_until(SHORT, || page.composer().field().has_focus())
+            .await;
+        let off = h
+            .wait_until(SHORT, || !action_enabled(main, "paste-attachment"))
+            .await
+            && focused;
+        if let Some(row) = page.timeline().rows().first() {
+            row.grab_focus();
+        }
+        let on = h
+            .wait_until(SHORT, || action_enabled(main, "paste-attachment"))
+            .await;
+        h.check(
+            "paste_action_follows_focus",
+            off && on,
+            format!("focused: off {off}; elsewhere: on {on}"),
+        );
+    }
+
     // A thread: open it from the root, reply in it, close it.
     let root = world
         .messages
@@ -1335,31 +1360,6 @@ async fn conversation(
         switched && back && kept,
         format!("{:?}", chats.page().map(|p| p.composer().draft())),
     );
-
-    // win.paste-attachment follows the field's focus.
-    if h.input()
-        && let Some(page) = chats.page()
-    {
-        h.click_middle(window, page.composer().field()).await;
-        let focused = h
-            .wait_until(SHORT, || page.composer().field().has_focus())
-            .await;
-        let off = h
-            .wait_until(SHORT, || !action_enabled(main, "paste-attachment"))
-            .await
-            && focused;
-        if let Some(row) = page.timeline().rows().first() {
-            row.grab_focus();
-        }
-        let on = h
-            .wait_until(SHORT, || action_enabled(main, "paste-attachment"))
-            .await;
-        h.check(
-            "paste_action_follows_focus",
-            off && on,
-            format!("focused: off {off}; elsewhere: on {on}"),
-        );
-    }
 
     // A drop, staged the way a drop stages (Xvfb has no drag source).
     if let Some(page) = chats.page() {
