@@ -815,31 +815,42 @@ pub(super) async fn run(
             drop(window);
             drop(viewer);
             let copied_path = h.out().join("wiring-sent-copy.png");
-            let receiver = std::env::var("FC_SELFTEST_IMAGE_RECEIVER");
-            let (received, detail) = if let Ok(receiver) = receiver {
-                let copied_path = copied_path.to_string_lossy().into_owned();
-                h.with_timeout(WAIT, h.run(&[&receiver, &copied_path, "opaque"]))
-                    .await
-                    .unwrap_or((false, "external receiver timed out".into()))
-            } else {
-                (false, "FC_SELFTEST_IMAGE_RECEIVER is unset".into())
-            };
             h.check(
-                "sent_still_copy_pastes_offline_after_dismissal",
-                ready
-                    && image_id > 0
-                    && clicked
-                    && received
-                    && before_copy == world.fake.requests().len(),
+                "sent_still_photo_copy_offline_after_dismissal",
+                ready && image_id > 0 && clicked && before_copy == world.fake.requests().len(),
                 format!(
-                    "full viewer loads {:?}; receiver: {detail}; copy-window arrivals {:?}",
+                    "full viewer loads {:?}; copy-window arrivals {:?}",
                     normal_viewer_loads,
                     &world.fake.requests()[before_copy..]
                 ),
             );
+            if let Ok(receiver) = std::env::var("FC_SELFTEST_IMAGE_RECEIVER") {
+                let copied_path = copied_path.to_string_lossy().into_owned();
+                h.with_timeout(WAIT, h.run(&[&receiver, &copied_path, "opaque"]))
+                    .await
+                    .map(|(received, detail)| {
+                        let copy_window_arrivals = &world.fake.requests()[before_copy..];
+                        h.check(
+                            "sent_still_copy_external_receiver_after_dismissal",
+                            received && copy_window_arrivals.is_empty(),
+                            format!("{detail}; copy-window arrivals {copy_window_arrivals:?}"),
+                        );
+                    })
+                    .unwrap_or_else(|| {
+                        h.check(
+                            "sent_still_copy_external_receiver_after_dismissal",
+                            false,
+                            "external receiver timed out",
+                        );
+                    });
+            } else {
+                println!(
+                    "SKIP chat.sent_still_copy_external_receiver_after_dismissal — FC_SELFTEST_IMAGE_RECEIVER is unset"
+                );
+            }
         } else {
             h.check(
-                "sent_still_copy_pastes_offline_after_dismissal",
+                "sent_still_photo_copy_offline_after_dismissal",
                 false,
                 format!("sent photo viewer for message {} did not open", message.id),
             );
@@ -847,7 +858,7 @@ pub(super) async fn run(
         world.fake.set_down(false);
     } else {
         h.check(
-            "sent_still_copy_pastes_offline_after_dismissal",
+            "sent_still_photo_copy_offline_after_dismissal",
             false,
             "no acknowledged sent still photo to open",
         );

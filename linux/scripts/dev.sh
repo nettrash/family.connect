@@ -180,6 +180,7 @@ exec docker run --rm "${tty_flags[@]}" \
     -v "$OUT_HOST:/out" \
     -v fc-linux-cargo:/cargo \
     -v "fc-linux-target-$(basename "$REPO"):/target" \
-    -e FC_SHOT_AFTER -e FC_WEBKIT_SANDBOX -e FC_NO_DBUS -e GDK_SCALE -e ADW_DEBUG_COLOR_SCHEME \
+    -e FC_SHOT_AFTER -e FC_WEBKIT_SANDBOX -e FC_NO_DBUS -e FC_SELFTEST_IMAGE_RECEIVER \
+    -e GDK_SCALE -e ADW_DEBUG_COLOR_SCHEME \
     -w /repo/linux \
     "$IMAGE" /repo/linux/scripts/dev.sh "$@"

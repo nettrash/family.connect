@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-if [[ $# != 1 ]]; then
-    echo "usage: copy-image-receiver.sh OUTPUT.png" >&2
+if [[ $# < 1 || $# > 2 || ( $# == 2 && $2 != opaque ) ]]; then
+    echo "usage: copy-image-receiver.sh OUTPUT.png [opaque]" >&2
     exit 2
 fi
+opaque=${2:-}
 
 tmpdir=$(mktemp -d)
 trap 'rm -rf "$tmpdir"' EXIT
@@ -13,6 +14,7 @@ cat > "$tmpdir/receiver.c" <<'C'
 
 static GMainLoop *loop;
 static const char *output;
+static int opaque;
 static int status = 1;
 
 static void read_texture(GObject *clipboard, GAsyncResult *result, gpointer unused)
@@ -41,10 +43,12 @@ static void read_texture(GObject *clipboard, GAsyncResult *result, gpointer unus
     gdk_texture_downloader_free(downloader);
     const guint8 *rgba = g_bytes_get_data(pixels, NULL);
     g_autoptr(GBytes) png = gdk_texture_save_to_png_bytes(texture);
+    guint8 corner_alpha = rgba[17 * stride + 3];
     if (rgba[0] == 0x24 && rgba[1] == 0x5e && rgba[2] == 0xf0 && rgba[3] == 255 &&
-        rgba[17 * stride + 3] == 0 &&
+        corner_alpha == (opaque ? 255 : 0) &&
         g_file_set_contents(output, g_bytes_get_data(png, NULL), g_bytes_get_size(png), &error)) {
-        g_print("separate GTK receiver confirmed 30x18 RGB and transparent alpha\n");
+        g_print("separate GTK receiver confirmed 30x18 RGB and %s alpha\n",
+                opaque ? "opaque" : "transparent");
         status = 0;
     } else {
         g_printerr("clipboard pixels or output mismatch: %s\n",
@@ -69,8 +73,9 @@ static gboolean timed_out(gpointer unused)
 
 int main(int argc, char **argv)
 {
-    if (argc != 2) return 2;
+    if (argc < 2 || argc > 3) return 2;
     output = argv[1];
+    opaque = argc == 3 && g_str_equal(argv[2], "opaque");
     gtk_init();
     GdkDisplay *display = gdk_display_get_default();
     if (!display) return 2;
@@ -91,4 +96,4 @@ C
 "${CC:-cc}" -std=c11 -Wall -Wextra -Werror \
     $(pkg-config --cflags gtk4) "$tmpdir/receiver.c" \
     $(pkg-config --libs gtk4) -o "$tmpdir/receiver"
-"$tmpdir/receiver" "$1"
+"$tmpdir/receiver" "$1" ${opaque:+"$opaque"}
