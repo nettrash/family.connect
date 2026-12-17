@@ -698,6 +698,7 @@ pub(super) async fn run(
     composer.stage_files(vec![gio::File::for_path(&sent_photo)]);
     let staged = h.wait_until(WAIT, || composer.staging().len() == 1).await;
     let sends_before = world.sends.borrow().len();
+    let requests_before_send = world.fake.requests().len();
     composer.send();
     let sent_client_id = h
         .wait_until(WAIT, || {
@@ -729,6 +730,9 @@ pub(super) async fn run(
                 .map(str::to_owned)
         })
         .flatten();
+    // End the upload/send measurement when the outgoing message frame is observed. The server's
+    // acknowledgement and any timeline rendering are measured in the next window.
+    let upload_and_send_arrivals = world.fake.requests()[requests_before_send..].to_vec();
     let acknowledged = h
         .wait_until(WAIT, || {
             sent_client_id.as_deref().is_some_and(|client_id| {
@@ -760,11 +764,17 @@ pub(super) async fn run(
             })
             .cloned()
     });
+    let after_ack = world.fake.requests().len();
+    h.sleep(Duration::from_millis(300)).await;
+    let inline_timeline_arrivals = world.fake.requests()[after_ack..].to_vec();
     h.check(
         "sent_still_photo_uploaded_and_acknowledged",
         written && staged && acknowledged && sent_message.is_some(),
-        format!("file written {written}, staged {staged}, ACK matched {acknowledged}"),
+        format!(
+            "file written {written}, staged {staged}, ACK matched {acknowledged}; upload/send arrivals {upload_and_send_arrivals:?}; inline timeline arrivals {inline_timeline_arrivals:?}"
+        ),
     );
+    h.screenshot("wiring-sent-photo-acknowledged").await;
     if let Some(message) = sent_message {
         let image_id = message
             .attachments
