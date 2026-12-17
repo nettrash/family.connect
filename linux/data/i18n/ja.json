@@ -248,7 +248,7 @@
   "Food & Drink": "食べ物と飲み物",
   "Formulas and diagrams are shown as text because this system won't start their sandbox. Family Connect's AppArmor profile (/etc/apparmor.d/family-connect) allows it.": "このシステムではサンドボックスを起動できないため、数式と図はテキストで表示されます。Family Connect の AppArmor プロファイル（/etc/apparmor.d/family-connect）で許可できます。",
   "Full Screen": "フルスクリーン",
-  "Full image unavailable": "フルサイズの画像は利用できません",
+  "Full image unavailable": "フルサイズの画像を利用できません",
   "GIF": "GIF",
   "Gestures": "ジェスチャー",
   "Getting the text…": "テキストを取得中…",

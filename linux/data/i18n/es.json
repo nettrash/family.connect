@@ -244,7 +244,7 @@
   "Food & Drink": "Comida y bebida",
   "Formulas and diagrams are shown as text because this system won't start their sandbox. Family Connect's AppArmor profile (/etc/apparmor.d/family-connect) allows it.": "Las fórmulas y los diagramas se muestran como texto porque este sistema no inicia su entorno aislado. El perfil de AppArmor de Family Connect (/etc/apparmor.d/family-connect) lo permite.",
   "Full Screen": "Pantalla completa",
-  "Full image unavailable": "La imagen en tamaño completo no está disponible",
+  "Full image unavailable": "Imagen a tamaño completo no disponible",
   "GIF": "GIF",
   "Gestures": "Gestos",
   "Getting the text…": "Obteniendo el texto…",

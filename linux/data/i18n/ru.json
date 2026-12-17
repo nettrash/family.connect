@@ -247,7 +247,7 @@
   "Food & Drink": "Еда и напитки",
   "Formulas and diagrams are shown as text because this system won't start their sandbox. Family Connect's AppArmor profile (/etc/apparmor.d/family-connect) allows it.": "Формулы и диаграммы показаны текстом: эта система не запускает их песочницу. Профиль AppArmor для Family Connect (/etc/apparmor.d/family-connect) это разрешает.",
   "Full Screen": "Полноэкранный режим",
-  "Full image unavailable": "Полноразмерное изображение недоступно",
+  "Full image unavailable": "Изображение в полном размере недоступно",
   "GIF": "GIF",
   "Gestures": "Жесты",
   "Getting the text…": "Получаем текст…",
