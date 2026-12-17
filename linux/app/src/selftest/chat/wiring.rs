@@ -691,6 +691,158 @@ pub(super) async fn run(
     composer.staging().take_all();
     composer.refresh();
 
+    // ---- A6: send a real still through the composer, then copy the acknowledged sent bubble ----
+    let sent_photo = folder.join("sent-copy.jpg");
+    let sent_bytes = picture(30, 18, 0x245e_f0ff, "jpeg");
+    let written = std::fs::write(&sent_photo, sent_bytes).is_ok();
+    composer.stage_files(vec![gio::File::for_path(&sent_photo)]);
+    let staged = h.wait_until(WAIT, || composer.staging().len() == 1).await;
+    let sends_before = world.sends.borrow().len();
+    composer.send();
+    let sent_client_id = h
+        .wait_until(WAIT, || {
+            world.sends.borrow().iter().skip(sends_before).any(|send| {
+                send["chat_id"].as_i64() == Some(world.media_chat)
+                    && send["attachment_ids"]
+                        .as_array()
+                        .is_some_and(|ids| ids.len() == 1)
+                    && send["sticker"].as_bool() != Some(true)
+                    && send["round"].as_bool() != Some(true)
+            })
+        })
+        .await
+        .then(|| {
+            world
+                .sends
+                .borrow()
+                .iter()
+                .skip(sends_before)
+                .find(|send| {
+                    send["chat_id"].as_i64() == Some(world.media_chat)
+                        && send["attachment_ids"]
+                            .as_array()
+                            .is_some_and(|ids| ids.len() == 1)
+                        && send["sticker"].as_bool() != Some(true)
+                        && send["round"].as_bool() != Some(true)
+                })
+                .and_then(|send| send["client_msg_id"].as_str())
+                .map(str::to_owned)
+        })
+        .flatten();
+    let acknowledged = h
+        .wait_until(WAIT, || {
+            sent_client_id.as_deref().is_some_and(|client_id| {
+                world.messages.borrow().values().any(|message| {
+                    message.sender_id == world.dora
+                        && message.chat_id == world.media_chat
+                        && message.client_msg_id.as_deref() == Some(client_id)
+                        && message
+                            .attachments
+                            .as_ref()
+                            .is_some_and(|items| items.len() == 1 && items[0].kind == "photo")
+                })
+            })
+        })
+        .await;
+    let sent_message = sent_client_id.as_deref().and_then(|client_id| {
+        world
+            .messages
+            .borrow()
+            .values()
+            .find(|message| {
+                message.sender_id == world.dora
+                    && message.chat_id == world.media_chat
+                    && message.client_msg_id.as_deref() == Some(client_id)
+                    && message
+                        .attachments
+                        .as_ref()
+                        .is_some_and(|items| items.len() == 1 && items[0].kind == "photo")
+            })
+            .cloned()
+    });
+    h.check(
+        "sent_still_photo_uploaded_and_acknowledged",
+        written && staged && acknowledged && sent_message.is_some(),
+        format!("file written {written}, staged {staged}, ACK matched {acknowledged}"),
+    );
+    if let Some(message) = sent_message {
+        let image_id = message
+            .attachments
+            .as_ref()
+            .and_then(|items| items.first())
+            .map_or(0, |image| image.id);
+        let before_viewer = world.fake.requests().len();
+        act(
+            main,
+            "win.message-open-full-screen",
+            Some(&message.id.to_variant()),
+        );
+        let ready = h
+            .wait_until(WAIT, || {
+                crate::viewer::find((message.id, 0)).is_some_and(|viewer| {
+                    viewer.showing_picture() && viewer.window.copy.is_sensitive()
+                })
+            })
+            .await;
+        let normal_viewer_loads = world.fake.requests()[before_viewer..].to_vec();
+        if let Some(viewer) = crate::viewer::find((message.id, 0)) {
+            let window: gtk::Window = viewer.window.window.clone().upcast();
+            world.fake.set_down(true);
+            let before_copy = world.fake.requests().len();
+            let clicked = if h.input() {
+                h.click(
+                    &window,
+                    &viewer.window.copy,
+                    f64::from(viewer.window.copy.width()) / 2.0,
+                    f64::from(viewer.window.copy.height()) / 2.0,
+                )
+                .await
+            } else {
+                viewer.window.copy.emit_clicked();
+                true
+            };
+            viewer.window.window.close();
+            drop(window);
+            drop(viewer);
+            let copied_path = h.out().join("wiring-sent-copy.png");
+            let receiver = std::env::var("FC_SELFTEST_IMAGE_RECEIVER");
+            let (received, detail) = if let Ok(receiver) = receiver {
+                let copied_path = copied_path.to_string_lossy().into_owned();
+                h.with_timeout(WAIT, h.run(&[&receiver, &copied_path, "opaque"]))
+                    .await
+                    .unwrap_or((false, "external receiver timed out".into()))
+            } else {
+                (false, "FC_SELFTEST_IMAGE_RECEIVER is unset".into())
+            };
+            h.check(
+                "sent_still_copy_pastes_offline_after_dismissal",
+                ready
+                    && image_id > 0
+                    && clicked
+                    && received
+                    && before_copy == world.fake.requests().len(),
+                format!(
+                    "full viewer loads {:?}; receiver: {detail}; copy-window arrivals {:?}",
+                    normal_viewer_loads,
+                    &world.fake.requests()[before_copy..]
+                ),
+            );
+        } else {
+            h.check(
+                "sent_still_copy_pastes_offline_after_dismissal",
+                false,
+                format!("sent photo viewer for message {} did not open", message.id),
+            );
+        }
+        world.fake.set_down(false);
+    } else {
+        h.check(
+            "sent_still_copy_pastes_offline_after_dismissal",
+            false,
+            "no acknowledged sent still photo to open",
+        );
+    }
+
     // ---- B1: a picked video prepared by P3 before it is staged --------------------------------------
     composer.stage_files(vec![gio::File::for_path(&clip)]);
     let prepared = h
@@ -976,6 +1128,7 @@ fn routes(
         }),
     );
     let uploads = Rc::clone(&world.uploads);
+    let served_uploads = Rc::clone(blobs);
     let next = std::cell::Cell::new(FIRST_UPLOAD);
     fake.route(
         "POST",
@@ -992,6 +1145,12 @@ fn routes(
             attachment.latitude = query.get("latitude").and_then(|l| l.parse().ok());
             attachment.longitude = query.get("longitude").and_then(|l| l.parse().ok());
             attachment.size = i64::try_from(request.body.len()).ok();
+            // A successful upload is immediately available from the attachment endpoint. Keep
+            // the accepted bytes so opening the acknowledged sent photo exercises the real full
+            // image path rather than falling back to an absent-image state.
+            served_uploads
+                .borrow_mut()
+                .insert(id.to_string(), request.body.clone());
             uploads.borrow_mut().insert(id, attachment.clone());
             FakeResponse::json(201, &AttachmentResponse { attachment })
         }),
