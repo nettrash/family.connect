@@ -136,7 +136,8 @@ struct AttachmentViewer: View {
         }
         .overlay(alignment: .top) {
             // Only when there is somewhere to page: a lone photo needs no
-            // "1 of 1" over it.
+            // "1 of 1" over it. The separate line keeps the centred count
+            // clear of the growing Save/Share/Copy group on the right.
             if album.count > 1 {
                 Text(
                     "\(pageNumber) of \(album.count)",
@@ -147,35 +148,41 @@ struct AttachmentViewer: View {
                     .padding(.horizontal, 12)
                     .padding(.vertical, 8)
                     .background(.black.opacity(0.45), in: Capsule())
-                    .padding(16)
+                    .padding(.top, 60)
                     .accessibilityIdentifier("attachment-viewer-page")
             }
         }
         .overlay(alignment: .topTrailing) {
-            HStack(spacing: 12) {
-                // Save (#138): Photos where Photos takes it, Files always.
-                Menu {
-                    if AttachmentSaving.offersPhotos(current) {
-                        Button("Save to Photos", systemImage: "photo.badge.arrow.down") {
-                            save(current, to: .photos)
+            GeometryReader { geometry in
+                HStack(spacing: 12) {
+                    PhotoCopyControl(
+                        attachment: current,
+                        messageMaxWidth: max(0, geometry.size.width - 128))
+                    // Save (#138): Photos where Photos takes it, Files always.
+                    Menu {
+                        if AttachmentSaving.offersPhotos(current) {
+                            Button("Save to Photos", systemImage: "photo.badge.arrow.down") {
+                                save(current, to: .photos)
+                            }
                         }
+                        Button("Save to Files", systemImage: "folder") {
+                            save(current, to: .files)
+                        }
+                    } label: {
+                        circle("square.and.arrow.down")
                     }
-                    Button("Save to Files", systemImage: "folder") {
-                        save(current, to: .files)
+                    .accessibilityLabel("Save")
+                    Button {
+                        share(current)
+                    } label: {
+                        circle("square.and.arrow.up")
                     }
-                } label: {
-                    circle("square.and.arrow.down")
+                    .accessibilityLabel("Share")
                 }
-                .accessibilityLabel("Save")
-                Button {
-                    share(current)
-                } label: {
-                    circle("square.and.arrow.up")
-                }
-                .accessibilityLabel("Share")
+                .padding(16)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+                .disabled(isBusy)
             }
-            .padding(16)
-            .disabled(isBusy)
         }
         .overlay(alignment: .bottom) {
             if let status {
