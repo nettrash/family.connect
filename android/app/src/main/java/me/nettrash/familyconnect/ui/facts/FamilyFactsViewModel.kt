@@ -61,7 +61,16 @@ class FamilyFactsViewModel @Inject constructor(
         val busy: Boolean = false,
         /** A one-line answer to something that could not be done. */
         val notice: String? = null,
-    )
+        /**
+         * The last read got no list (#209). Nothing is then said to be
+         * empty — "No facts yet" under "Couldn't load" contradicted itself —
+         * and Retry is offered.
+         */
+        val loadFailed: Boolean = false,
+    ) {
+        /** "No facts yet": only when a read answered with none. */
+        val showsEmpty: Boolean get() = loaded && !loadFailed && facts.isEmpty()
+    }
 
     /** Who may do what here, from the mirrored settings. */
     data class Rules(
@@ -145,15 +154,26 @@ class FamilyFactsViewModel @Inject constructor(
                 is ApiResult.Ok -> s.copy(
                     facts = result.value.facts,
                     loaded = true,
+                    loadFailed = false,
                     // A failed read said so; this one answered.
                     notice = s.notice.takeUnless { it == loadFailure },
                 )
-                else -> s.copy(loaded = true, notice = noticeFor(result, FamilyFacts.Action.LOAD) ?: s.notice)
+                else -> s.copy(
+                    loaded = true,
+                    loadFailed = true,
+                    notice = noticeFor(result, FamilyFacts.Action.LOAD) ?: s.notice,
+                )
             }
         }
     }
 
     private val loadFailure: String get() = appContext.getString(R.string.e_facts_load_failed)
+
+    /** Retry after a failed read: the spinner, then the list or the failure again. */
+    fun retry() {
+        _state.update { it.copy(loaded = false) }
+        load()
+    }
 
     fun remove(fact: AssistantFactDto) {
         viewModelScope.launch {

@@ -372,6 +372,30 @@ class FamilyFactsViewModelTest {
         assertThat(viewModel.state.value.notice).isNull()
     }
 
+    /**
+     * A failed read is never "No facts yet" (#209): the two said opposite
+     * things at once. Retry reads again, and an empty answer then IS empty.
+     */
+    @Test
+    fun `a failed read shows no empty state, and Retry reads again`() = runTest(dispatcher) {
+        familyApi.factsResult = ApiResult.NetworkError(java.io.IOException("offline"))
+        val viewModel = factsViewModel()
+        viewModel.load()
+        runCurrent()
+        assertThat(viewModel.state.value.loadFailed).isTrue()
+        assertThat(viewModel.state.value.showsEmpty).isFalse()
+        val readsBefore = familyApi.factsReads
+
+        familyApi.factsResult = facts()
+        viewModel.retry()
+        assertThat(viewModel.state.value.loaded).isFalse()
+        runCurrent()
+
+        assertThat(familyApi.factsReads).isEqualTo(readsBefore + 1)
+        assertThat(viewModel.state.value.loadFailed).isFalse()
+        assertThat(viewModel.state.value.showsEmpty).isTrue()
+    }
+
     @Test
     fun `adding without the assistant consent asks first and sends nothing`() = runTest(dispatcher) {
         val viewModel = factsViewModel()

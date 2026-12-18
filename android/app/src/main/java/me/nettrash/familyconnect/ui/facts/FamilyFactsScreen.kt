@@ -201,7 +201,19 @@ fun FamilyFactsDialog(
                             )
                         }
                     }
-                    if (state.loaded && state.facts.isEmpty()) {
+                    // A failed read can be tried again from here (#209).
+                    if (state.loadFailed && state.loaded) {
+                        item(key = "retry") {
+                            TextButton(
+                                onClick = viewModel::retry,
+                                enabled = !state.busy,
+                                modifier = Modifier.padding(horizontal = 8.dp),
+                            ) {
+                                Text(stringResource(R.string.s_retry))
+                            }
+                        }
+                    }
+                    if (state.showsEmpty) {
                         item(key = "empty") {
                             EmptyState(
                                 icon = Icons.Outlined.Lightbulb,
