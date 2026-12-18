@@ -710,8 +710,13 @@ fun ChatScreen(
     // asked at the moment of use exactly like the microphone below, and
     // the grant continues the capture. The rule itself is CaptureGate's,
     // pinned on the JVM.
-    var pendingCapture by remember { mutableStateOf<Uri?>(null) }
-    var pendingCaptureIsVideo by remember { mutableStateOf(false) }
+    //
+    // Saveable (#209): the camera app is another activity, and Android may
+    // rebuild this one while it is open — a rotation inside the camera, or
+    // the system taking the memory back. A plain `remember` came back null
+    // and the photo taken was dropped without a word. A Uri is Parcelable.
+    var pendingCapture by rememberSaveable { mutableStateOf<Uri?>(null) }
+    var pendingCaptureIsVideo by rememberSaveable { mutableStateOf(false) }
     val takePicture = rememberLauncherForActivityResult(
         ActivityResultContracts.TakePicture(),
     ) { ok ->
