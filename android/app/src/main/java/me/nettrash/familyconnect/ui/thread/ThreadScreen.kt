@@ -28,6 +28,9 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.text.style.TextAlign
+import me.nettrash.familyconnect.ui.components.OfflineBanner
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -182,10 +185,33 @@ fun ThreadScreen(
     val hasRoot = items.any { it is ChatListItem.MessageItem && it.entity.serverId == rootId }
 
     LaunchedEffect(chatId, rootId) { viewModel.start(chatId, rootId) }
-    // New rows land at the end; follow them, as a chain reads downwards.
-    LaunchedEffect(items.size) {
-        if (items.isNotEmpty()) listState.animateScrollToItem(items.lastIndex)
+    // New replies land at the end. The thread opens there, and follows a new
+    // one down only when it is the reader's own or the reader is already at
+    // the bottom (#209, [threadFollowsNewest]) — the chat's rule. Before, every
+    // reply pulled the reader down from wherever they were reading.
+    val newestMessage by remember {
+        derivedStateOf { items.lastOrNull { it is ChatListItem.MessageItem } as? ChatListItem.MessageItem }
     }
+    var lastNewestKey by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(newestMessage?.key) {
+        val newest = newestMessage ?: return@LaunchedEffect
+        val previousKey = lastNewestKey
+        lastNewestKey = newest.key
+        if (previousKey == newest.key) return@LaunchedEffect
+        if (previousKey == null) {
+            listState.scrollToItem(items.lastIndex)
+            return@LaunchedEffect
+        }
+        val follows = threadFollowsNewest(
+            isMine = newest.entity.senderId == myUserId,
+            lastVisibleIndex = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index,
+            previousNewestIndex = items.indexOfFirst { it.key == previousKey },
+            newestIndex = items.indexOfFirst { it.key == newest.key },
+        )
+        if (follows) listState.animateScrollToItem(items.lastIndex)
+    }
+    val isOnline by viewModel.isOnline.collectAsStateWithLifecycle()
+    val socketState by viewModel.socketState.collectAsStateWithLifecycle()
 
     // Saving and sharing from the viewer, and opening a file (#138). A
     // thread has no strip under its composer, so every outcome is a toast:
@@ -371,7 +397,10 @@ fun ThreadScreen(
             }
         },
     ) { padding ->
-        BoxWithConstraints(modifier = Modifier.fillMaxSize().padding(padding)) {
+        Column(modifier = Modifier.fillMaxSize().padding(padding)) {
+        // The chat's banner (#209): offline, a failed read is explained.
+        OfflineBanner(isOnline = isOnline, socketState = socketState)
+        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
             // The chat's column (#106, ConversationColumn): the chain uses a
             // tablet's width, centred, its balloons capped at 560dp by the
             // bubble's own rule — the composer below is held to the same.
@@ -381,12 +410,22 @@ fun ThreadScreen(
                     CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
 
                 items.isEmpty() ->
-                    Text(
-                        text = stringResource(R.string.e_load_thread_failed),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    // Nothing cached and nothing read: say so, and offer to
+                    // read it again (#209) — it used to be a dead end.
+                    Column(
                         modifier = Modifier.align(Alignment.Center).padding(24.dp),
-                    )
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Text(
+                            text = stringResource(R.string.e_load_thread_failed),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
+                        )
+                        TextButton(onClick = viewModel::retry) {
+                            Text(stringResource(R.string.s_retry))
+                        }
+                    }
 
                 else -> Column(modifier = Modifier.fillMaxSize()) {
                     CompositionLocalProvider(LocalMotionHold provides motionHold) {
@@ -453,16 +492,25 @@ fun ThreadScreen(
                     if (state.failed) {
                         // What is cached is drawn; what could not be
                         // fetched is said, rather than an empty screen
-                        // over a real chain.
-                        Text(
-                            text = stringResource(R.string.s_thread_partial),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-                        )
+                        // over a real chain — with the way to read it again.
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = stringResource(R.string.s_thread_partial),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.weight(1f),
+                            )
+                            TextButton(onClick = viewModel::retry) {
+                                Text(stringResource(R.string.s_retry))
+                            }
+                        }
                     }
                 }
             }
+        }
         }
     }
     }

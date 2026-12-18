@@ -48,6 +48,9 @@ import me.nettrash.familyconnect.data.db.ChatEntity
 import me.nettrash.familyconnect.data.db.MemberDao
 import me.nettrash.familyconnect.data.db.MessageDao
 import me.nettrash.familyconnect.data.net.AttachmentApi
+import me.nettrash.familyconnect.data.net.ConnectivityObserver
+import me.nettrash.familyconnect.data.net.ws.ChatSocket
+import me.nettrash.familyconnect.data.net.ws.SocketState
 import me.nettrash.familyconnect.data.net.dto.AttachmentDto
 import me.nettrash.familyconnect.data.net.dto.ReplyToDto
 import me.nettrash.familyconnect.util.resolvedDisplayName
@@ -89,6 +92,8 @@ class ThreadViewModel @Inject constructor(
     private val settings: SettingsRepository,
     private val clock: Clock,
     transcriptRepository: TranscriptRepository,
+    socket: ChatSocket,
+    connectivity: ConnectivityObserver,
 ) : ViewModel() {
 
     data class State(
@@ -212,10 +217,23 @@ class ThreadViewModel @Inject constructor(
     fun start(chatId: Long, rootId: Long) {
         if (target.value == chatId to rootId) return
         target.value = chatId to rootId
-        viewModelScope.launch {
-            val completed = messageRepository.loadThread(chatId, rootId)
-            _state.update { it.copy(loading = false, failed = !completed) }
-        }
+        viewModelScope.launch { load(chatId, rootId) }
+    }
+
+    /**
+     * Read the chain from the server again after a failed read (#209) —
+     * before, "Couldn't load the thread." was a dead end.
+     */
+    fun retry() {
+        val (chatId, rootId) = target.value ?: return
+        if (_state.value.loading) return
+        _state.value = State(loading = true, failed = false)
+        viewModelScope.launch { load(chatId, rootId) }
+    }
+
+    private suspend fun load(chatId: Long, rootId: Long) {
+        val completed = messageRepository.loadThread(chatId, rootId)
+        _state.update { it.copy(loading = false, failed = !completed) }
     }
 
     /**
