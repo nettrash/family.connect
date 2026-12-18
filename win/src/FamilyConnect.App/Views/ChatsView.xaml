@@ -425,28 +425,36 @@
                 <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
             <Grid Padding="20,10,12,10" ColumnSpacing="12">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
                 <StackPanel VerticalAlignment="Center">
                     <TextBlock x:Name="ViewerTitle" Foreground="White" Style="{StaticResource BodyStrongTextBlockStyle}" TextTrimming="CharacterEllipsis" />
                     <TextBlock x:Name="ViewerPosition" Foreground="#B3FFFFFF" Style="{StaticResource CaptionTextBlockStyle}" />
                 </StackPanel>
-                <TextBlock x:Name="ViewerProblem" Grid.Column="1" VerticalAlignment="Center" MaxWidth="320" TextWrapping="Wrap" Foreground="#FFFFA8A8" Visibility="Collapsed" />
-                <!-- What an "Add to family stickers" came to, when it was not a problem. -->
-                <TextBlock x:Name="ViewerNotice" Grid.Column="1" VerticalAlignment="Center" MaxWidth="320" TextWrapping="Wrap" Foreground="#E6FFFFFF" Visibility="Collapsed" />
-                <StackPanel Grid.Column="2" VerticalAlignment="Center" Orientation="Horizontal" Spacing="8">
-                    <!-- On a sticker the family's pack does not hold. -->
-                    <Button x:Name="ViewerAddSticker" Visibility="Collapsed" />
-                    <Button x:Name="ViewerShare" />
-                    <Button x:Name="ViewerSave" />
-                </StackPanel>
-                <Button x:Name="ViewerClose" Grid.Column="3" VerticalAlignment="Center" Background="Transparent" BorderThickness="0" Padding="10" Foreground="White">
+                <Button x:Name="ViewerClose" Grid.Column="1" VerticalAlignment="Center" Background="Transparent" BorderThickness="0" Padding="10" Foreground="White">
                     <FontIcon Glyph="&#xE711;" FontSize="14" />
                 </Button>
+                <ScrollViewer Grid.Row="1" Grid.ColumnSpan="2" Margin="0,6,0,0"
+                              HorizontalScrollMode="Auto" HorizontalScrollBarVisibility="Auto"
+                              VerticalScrollMode="Disabled" VerticalScrollBarVisibility="Disabled">
+                    <StackPanel HorizontalAlignment="Right" Orientation="Horizontal" Spacing="8">
+                        <!-- On a sticker the family's pack does not hold. -->
+                        <Button x:Name="ViewerAddSticker" Visibility="Collapsed" />
+                        <Button x:Name="ViewerCopyImage" Visibility="Collapsed" IsEnabled="False" />
+                        <Button x:Name="ViewerShare" />
+                        <Button x:Name="ViewerSave" />
+                    </StackPanel>
+                </ScrollViewer>
+                <TextBlock x:Name="ViewerProblem" Grid.Row="2" Grid.ColumnSpan="2" Margin="0,6,0,0" TextWrapping="Wrap" Foreground="#FFFFA8A8" Visibility="Collapsed" />
+                <!-- What an "Add to family stickers" came to when it was not a problem, or the result of Copy Image. -->
+                <TextBlock x:Name="ViewerNotice" Grid.Row="2" Grid.ColumnSpan="2" Margin="0,6,0,0" TextWrapping="Wrap" Foreground="#E6FFFFFF" AutomationProperties.LiveSetting="Polite" Visibility="Collapsed" />
             </Grid>
             <ScrollViewer
                 x:Name="ViewerScroller"
