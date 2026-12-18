@@ -2,10 +2,11 @@
  * ShareNavigationTest.kt
  * Family Connect (Android)
  *
- * The share picker's navigation gate is the CURRENT session status run
- * through the same status → route rule the boot destination uses —
- * never the frozen boot route itself, which goes stale the moment
- * someone logs in or joins a family after boot.
+ * The share picker's navigation gate — and the call screen's, and a push
+ * tap's (#209) — is the CURRENT session status run through the same
+ * status → route rule the boot destination uses — never the frozen boot
+ * route itself, which goes stale the moment someone logs in or joins a
+ * family after boot.
  */
 
 package me.nettrash.familyconnect.navigation
@@ -19,19 +20,35 @@ class ShareNavigationTest {
 
     @Test
     fun `only a chat-capable current status navigates to the picked chat`() {
-        assertThat(shareNavigatesToChat(FamilyStatus.MEMBER)).isTrue()
-        assertThat(shareNavigatesToChat(FamilyStatus.OWNER)).isTrue()
+        assertThat(inFamilyUi(FamilyStatus.MEMBER)).isTrue()
+        assertThat(inFamilyUi(FamilyStatus.OWNER)).isTrue()
 
-        assertThat(shareNavigatesToChat(FamilyStatus.NO_SERVER)).isFalse()
-        assertThat(shareNavigatesToChat(FamilyStatus.NO_TOKEN)).isFalse()
-        assertThat(shareNavigatesToChat(FamilyStatus.NONE)).isFalse()
-        assertThat(shareNavigatesToChat(FamilyStatus.PENDING)).isFalse()
+        assertThat(inFamilyUi(FamilyStatus.NO_SERVER)).isFalse()
+        assertThat(inFamilyUi(FamilyStatus.NO_TOKEN)).isFalse()
+        assertThat(inFamilyUi(FamilyStatus.NONE)).isFalse()
+        assertThat(inFamilyUi(FamilyStatus.PENDING)).isFalse()
     }
 
     /** No emission yet (the live flow is still null) must not navigate. */
     @Test
     fun `an unknown status does not navigate`() {
-        assertThat(shareNavigatesToChat(null)).isFalse()
+        assertThat(inFamilyUi(null)).isFalse()
+    }
+
+    /**
+     * A push tap waits for the first status, is followed in a family, and
+     * is dropped anywhere else — by the session NOW, so a tap after an
+     * in-session sign-in, join or approval opens what it names (#209).
+     */
+    @Test
+    fun aPushTapIsGatedOnTheCurrentStatus() {
+        assertThat(pendingRouteGate(null)).isEqualTo(PendingRouteGate.WAIT)
+        assertThat(pendingRouteGate(FamilyStatus.MEMBER)).isEqualTo(PendingRouteGate.FOLLOW)
+        assertThat(pendingRouteGate(FamilyStatus.OWNER)).isEqualTo(PendingRouteGate.FOLLOW)
+        assertThat(pendingRouteGate(FamilyStatus.NO_SERVER)).isEqualTo(PendingRouteGate.DROP)
+        assertThat(pendingRouteGate(FamilyStatus.NO_TOKEN)).isEqualTo(PendingRouteGate.DROP)
+        assertThat(pendingRouteGate(FamilyStatus.NONE)).isEqualTo(PendingRouteGate.DROP)
+        assertThat(pendingRouteGate(FamilyStatus.PENDING)).isEqualTo(PendingRouteGate.DROP)
     }
 
     /**

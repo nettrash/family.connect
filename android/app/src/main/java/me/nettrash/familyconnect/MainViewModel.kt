@@ -86,12 +86,13 @@ class MainViewModel @Inject constructor(
     val sessionEvents: SharedFlow<SessionEvent> = sessionRepository.sessionEvents
 
     /**
-     * LIVE session status, for the decisions made long after boot — the
-     * share picker's navigation gate. [bootState] stays a one-shot on
-     * purpose (the NavHost's start destination must never be re-seeded);
-     * this flow is for rules that must see the CURRENT session instead,
-     * exactly as [onShared] reads a fresh snapshot rather than the boot
-     * one. Null until the first emission.
+     * LIVE session status, for the decisions made long after boot — whether
+     * a call shows its screen, a push tap is followed, a share opens its
+     * chat, and whether this is the owner (#209). [bootState] stays a
+     * one-shot on purpose (the NavHost's start destination must never be
+     * re-seeded); this flow is for rules that must see the CURRENT session
+     * instead, exactly as [onShared] reads a fresh snapshot rather than the
+     * boot one. Null until the first emission.
      */
     val sessionStatus: StateFlow<FamilyStatus?> = sessionRepository.sessionFlow
         .map { it.status }
