@@ -37,6 +37,34 @@ struct ThreadTarget: Identifiable, Hashable {
     var id: Int64 { rootID }
 }
 
+#if os(iOS)
+/// The message whose full emoji picker is open — the chat's own pair.
+private struct ThreadReactionTarget: Identifiable {
+    let localID: String
+    let account: ReactionRecents.Account
+    var id: String { localID }
+}
+
+/// Words or a file on their way to the share sheet.
+private struct ThreadShareItems: Identifiable {
+    let id = UUID()
+    let items: [Any]
+}
+
+/// A file on its way to the system's export picker (Save to Files).
+private struct ThreadExportFile: Identifiable {
+    let url: URL
+    var id: URL { url }
+}
+
+/// A reply being rewritten in the reply field, and what the field held
+/// before it was borrowed — the chat's own rule.
+private struct ThreadEditTarget {
+    let messageID: Int64
+    let original: String
+}
+#endif
+
 struct ThreadView: View {
     let chatID: Int64
     let rootID: Int64
@@ -82,6 +110,29 @@ struct ThreadView: View {
     @State private var showAssistantConsent = false
     @State private var afterAssistantConsent: (() -> Void)?
     @FocusState private var composerFocused: Bool
+    #if os(iOS)
+    /// The chat's message menu, here too (#211): the pressed row and the
+    /// page its menu is on. A long press in a thread used to do nothing —
+    /// not even Copy.
+    @State private var menuID: String?
+    @State private var menuPage: MessageContextMenu.Page = .main
+    @State private var fullPickerTarget: ThreadReactionTarget?
+    @State private var fullPickerDetent: PresentationDetent = .medium
+    @State private var shareItems: ThreadShareItems?
+    @State private var exportFile: ThreadExportFile?
+    @State private var reportTarget: ReportTarget?
+    @State private var assistantReportTarget: AssistantReportTarget?
+    @State private var addingFact: FamilyFactDraft?
+    @State private var editTarget: ThreadEditTarget?
+    @State private var editInFlight = false
+    /// The row a tapped quote jumped to, tinted for a moment.
+    @State private var highlightedID: String?
+    /// How something from the menu went when it went well — a save, a
+    /// report — in the line above the field, for a moment.
+    @State private var confirmation: String?
+    /// The transcripts a recording's menu asks about (#79).
+    @Environment(AttachmentStore.self) private var attachmentStore: AttachmentStore?
+    #endif
 
     init(chatID: Int64, rootID: Int64) {
         self.chatID = chatID
@@ -120,6 +171,61 @@ struct ThreadView: View {
             AttachmentViewer(album: album)
         }
         .quickLookPreview($previewedFile)
+        // What the message menu opens (#211) — the chat's own sheets.
+        .sheet(item: $fullPickerTarget) { target in
+            EmojiPickerView(account: target.account, onSearchFocus: { fullPickerDetent = .large }) { emoji in
+                fullPickerTarget = nil
+                Task {
+                    guard target.account == ReactionRecents.Account.current else { return }
+                    await coordinator.toggleReaction(
+                        localID: target.localID, emoji: emoji, countsUse: true)
+                }
+            }
+            .presentationDetents([.medium, .large], selection: $fullPickerDetent)
+            .presentationContentInteraction(.scrolls)
+            .presentationDragIndicator(.visible)
+        }
+        .sheet(item: $shareItems) { share in
+            ShareSheet(items: share.items)
+        }
+        .sheet(item: $exportFile) { file in
+            FileExportPicker(url: file.url, onExported: {
+                confirm(AttachmentExport.Outcome.savedToFiles.message)
+            })
+            .ignoresSafeArea()
+        }
+        .sheet(item: $addingFact) { draft in
+            FamilyFactAddSheet(draft: draft)
+        }
+        .sheet(item: $reportTarget) { target in
+            ReportSheet(
+                target: target,
+                onSubmit: { reason in
+                    reportTarget = nil
+                    Task {
+                        let sent = await coordinator.report(
+                            reportedUserID: target.senderID,
+                            // The RAW value: the untranslated wire string.
+                            reason: reason.rawValue,
+                            messageID: target.messageID)
+                        reportOutcome(sent: sent)
+                    }
+                },
+                onCancel: { reportTarget = nil })
+        }
+        .sheet(item: $assistantReportTarget) { target in
+            AssistantReportSheet(
+                target: target,
+                onSubmit: { reason, note in
+                    assistantReportTarget = nil
+                    Task {
+                        let sent = await coordinator.reportAssistant(
+                            messageID: target.messageID, reason: reason.rawValue, note: note)
+                        reportOutcome(sent: sent)
+                    }
+                },
+                onCancel: { assistantReportTarget = nil })
+        }
         #endif
         .sheet(item: $viewingSticker) { sticker in
             StickerViewer(attachment: sticker)
@@ -174,8 +280,19 @@ struct ThreadView: View {
                                 DayPill(day: section.day)
                                 #endif
                                 ForEach(section.messages) { message in
-                                    row(message)
+                                    row(message, proxy: proxy)
                                         .id(message.localID)
+                                        #if os(iOS)
+                                        // A quote's jump lands here, tinted
+                                        // so the eye finds it — the chat's
+                                        // own highlight.
+                                        .background(
+                                            RoundedRectangle(cornerRadius: 12)
+                                                .fill(Color.accentColor.opacity(
+                                                    highlightedID == message.localID ? 0.14 : 0))
+                                                .padding(.horizontal, -4))
+                                        .animation(.easeOut(duration: 0.25), value: highlightedID)
+                                        #endif
                                 }
                             }
                         }
@@ -201,6 +318,14 @@ struct ThreadView: View {
             Divider()
             composer
         }
+        #if os(iOS)
+        .overlayPreferenceValue(BubbleAnchorKey.self) { anchors in
+            menuOverlay(anchors: anchors)
+        }
+        .sensoryFeedback(.selection, trigger: menuID) { _, newValue in
+            newValue != nil
+        }
+        #endif
     }
 
     // MARK: - Rows, drawn as the chat draws them
@@ -212,7 +337,9 @@ struct ThreadView: View {
         // ...and one quoting an animation with no caption says "GIF" (#96).
         let animationIDs = MessagePresentation.animationMessageIDs(plain)
         return plain.map {
-            MessagePresentation.namingRoundQuotes($0, roundIDs: roundIDs, animationIDs: animationIDs)
+            MessagePresentation.namingRoundQuotes(
+                MessagePresentation.droppingRootQuote($0, rootID: rootID),
+                roundIDs: roundIDs, animationIDs: animationIDs)
         }
     }
 
@@ -285,7 +412,7 @@ struct ThreadView: View {
     #endif
 
     @ViewBuilder
-    private func row(_ message: MessageSnapshot) -> some View {
+    private func row(_ message: MessageSnapshot, proxy: ScrollViewProxy) -> some View {
         let isMine = message.senderID == currentUserID
         #if os(macOS)
         MacMessageRow(
@@ -350,6 +477,7 @@ struct ThreadView: View {
             avatarVersions: avatarVersions,
             memberNames: memberNames,
             currentUserID: currentUserID,
+            onTapQuote: { jump(to: $0, proxy: proxy) },
             onTapMention: { openMember($0) },
             onOpenAttachment: { open($0, of: message) },
             onVote: { optionID in
@@ -359,9 +487,14 @@ struct ThreadView: View {
                 Task { await coordinator.closePoll(localID: message.localID) }
             },
             memberCount: familyMemberCount,
+            // "Tap to retry" under a failed reply, which did nothing here.
+            onRetry: { coordinator.retry(localID: message.localID) },
+            onDelete: { coordinator.deleteLocalMessage(localID: message.localID) },
             onToggleReaction: { emoji in
                 Task { await coordinator.toggleReaction(localID: message.localID, emoji: emoji) }
             },
+            onLongPress: { openMenu(for: message) },
+            publishesAnchor: menuID == message.localID,
             blockedUserIDs: coordinator.blockedUserIDs,
             isHiddenByBlock: isHiddenByBlock(message),
             isRevealed: revealed.contains(message.localID),
@@ -452,8 +585,11 @@ struct ThreadView: View {
               !member.hasLeft, !member.accountDeleted
         else { return }
         Task {
-            if let chatID = try? await coordinator.openDirectChat(with: userID) {
+            do {
+                let chatID = try await coordinator.openDirectChat(with: userID)
                 session.pendingPushRoute = .chat(chatID)
+            } catch {
+                composerNotice = ChatSyncCoordinator.openChatFailure(error)
             }
         }
     }
@@ -482,6 +618,18 @@ struct ThreadView: View {
                     .padding(.horizontal, 12)
                     .padding(.top, 6)
             }
+            #if os(iOS)
+            if composerNotice == nil, let confirmation {
+                Label(confirmation, systemImage: "checkmark.circle")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal, 12)
+                    .padding(.top, 6)
+            }
+            if editTarget != nil {
+                editBanner
+            }
+            #endif
             #if os(macOS)
             if let savedFile {
                 MacSavedNotice(url: savedFile)
@@ -500,7 +648,13 @@ struct ThreadView: View {
     /// The chat's own rule (`StickerDoor`): wherever a message can be
     /// written, a thread in the assistant's chat included — and with a
     /// root to answer.
-    private var showsStickers: Bool { stickerDoor != .absent && root != nil }
+    private var showsStickers: Bool {
+        #if os(iOS)
+        // Not while a reply is being rewritten: a sticker is a new message.
+        if editTarget != nil { return false }
+        #endif
+        return stickerDoor != .absent && root != nil
+    }
 
     private var stickerDoor: StickerDoor {
         StickerDoor.of(
@@ -674,6 +828,12 @@ struct ThreadView: View {
     private func send() {
         guard let root, canSend else { return }
         let body = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+        #if os(iOS)
+        if let editTarget {
+            submitEdit(editTarget, body: body)
+            return
+        }
+        #endif
         guard coordinator.send(
             body: body, in: chatID, replyTo: rootQuote(root),
             mentions: resolvedMentions(in: body)) != nil
@@ -720,4 +880,394 @@ struct ThreadView: View {
             composerNotice = nil
         }
     }
+
+    #if os(iOS)
+    // MARK: - The message menu (#211)
+
+    /// Open a row's menu — on what the chat opens it on, and never on a
+    /// row hidden by a block: Copy and Share would hand over what the
+    /// placeholder is there to keep back. Reveal is a tap.
+    private func openMenu(for message: MessageSnapshot) {
+        guard message.serverID != nil || message.state == .failed else { return }
+        guard !isHiddenByBlock(message) || revealed.contains(message.localID) else { return }
+        withAnimation(.spring(duration: 0.3, bounce: 0.25)) {
+            menuID = message.localID
+        }
+    }
+
+    private func dismissMenu() {
+        withAnimation(.spring(duration: 0.3, bounce: 0.25)) {
+            menuID = nil
+        }
+        // Every menu opens on its first page.
+        menuPage = .main
+    }
+
+    /// The chat's floating panels over the pressed row: Retry and Delete
+    /// for a reply that failed, the reactions and the actions for any
+    /// other.
+    private func menuOverlay(anchors: [String: Anchor<CGRect>]) -> some View {
+        GeometryReader { proxy in
+            ZStack(alignment: .topLeading) {
+                if let localID = menuID,
+                   let message = rows.first(where: { $0.localID == localID }),
+                   let anchor = anchors[localID] {
+                    Color.black.opacity(0.2)
+                        .ignoresSafeArea()
+                        .onTapGesture { dismissMenu() }
+                        .transition(.opacity)
+                    let rect = proxy[anchor]
+                    if message.state == .failed {
+                        FloatingMenuLayout.place(size: FailedMessageMenu.size, over: rect, in: proxy) {
+                            FailedMessageMenu(
+                                onRetry: {
+                                    coordinator.retry(localID: localID)
+                                    dismissMenu()
+                                },
+                                onDelete: {
+                                    coordinator.deleteLocalMessage(localID: localID)
+                                    dismissMenu()
+                                })
+                        }
+                    } else if message.serverID != nil {
+                        menuPanels(for: message, over: rect, in: proxy)
+                    }
+                }
+            }
+        }
+    }
+
+    /// The capsule above the row and the actions under it — the chat's,
+    /// less what a thread has no use for: View Thread (this is it) and the
+    /// call-back row.
+    @ViewBuilder
+    private func menuPanels(
+        for message: MessageEntity, over rect: CGRect, in proxy: GeometryProxy
+    ) -> some View {
+        let localID = message.localID
+        let snapshot = MessageSnapshot(message)
+        let mine = message.reactionList.first { $0.userID == currentUserID }?.emoji
+        let extras = ReactionRecents.Account.current
+            .map { ReactionUsage().quickExtras(for: $0) } ?? []
+        let emojis = MessagePresentation.capsuleEmojis(mine: mine, extras: extras)
+        let capsuleWidth = proxy.size.width - FloatingMenuLayout.margin * 2
+        let capsuleSize = ReactionCapsule.size(emojiCount: emojis.count, maxWidth: capsuleWidth)
+        FloatingMenuLayout.place(size: capsuleSize, over: rect, in: proxy) {
+            ReactionCapsule(
+                emojis: emojis,
+                selected: mine,
+                maxWidth: capsuleWidth,
+                onPick: { emoji in
+                    Task {
+                        await coordinator.toggleReaction(localID: localID, emoji: emoji, countsUse: true)
+                    }
+                    dismissMenu()
+                },
+                onMore: {
+                    dismissMenu()
+                    if let account = ReactionRecents.Account.current {
+                        fullPickerDetent = .medium
+                        fullPickerTarget = ThreadReactionTarget(localID: localID, account: account)
+                    }
+                })
+        }
+        let isAssistantChat = chat?.kind == "ai"
+        let canEdit = MessagePresentation.offersEdit(snapshot, currentUserID: currentUserID)
+        let isRound = MessagePresentation.isRoundVideo(snapshot)
+        let canCopy = !message.body.isEmpty
+        let isOther = message.senderID != currentUserID
+        let isAssistantSender = isAssistantChat || message.senderID == AppSettings.assistantUserID
+        let canReportMember = SafetyRules.canReportMember(
+            senderID: message.senderID, currentUserID: currentUserID,
+            isAssistant: isAssistantSender, hasServerID: true)
+        let canReportAssistant = SafetyRules.canReportAssistant(
+            senderID: message.senderID, currentUserID: currentUserID,
+            isAssistant: isAssistantSender, hasServerID: true)
+        let canReport = canReportMember || canReportAssistant
+        let blockState: MessageContextMenu.BlockState? = (isOther && !isAssistantSender)
+            ? (coordinator.blockedUserIDs.contains(message.senderID) ? .blocked : .notBlocked)
+            : nil
+        let isRecording = MessagePresentation.isRecordingMessage(snapshot)
+        let isVoice = MessagePresentation.isVoiceMessage(snapshot)
+        let attachment = message.attachmentSnapshot
+        let transcriptRow: TranscriptStore.MenuRow? = isRecording
+            ? attachment.flatMap { recordingTranscriptRow(for: $0, message: message) }
+            : nil
+        let canAddFact = FamilyFacts.offers(
+            snapshot,
+            serverFacts: AppSettings.assistantFacts,
+            isOwner: session.isOwner,
+            editors: session.family?.aiFactsEditors ?? "owner")
+        let attachments = message.attachmentList
+        let photoChoices = isRecording ? [] : AttachmentSaving.choices(attachments, to: .photos)
+        let fileChoices = AttachmentSaving.choices(attachments, to: .files)
+        let canShare = !message.body.isEmpty || AttachmentSaving.shareTarget(attachments) != nil
+        // ONE set of values for the size call and the menu: out of step,
+        // the overlay places one menu and draws another.
+        let menuSize = MessageContextMenu.size(
+            canReply: true,
+            canViewThread: false,
+            canOpenFullScreen: isRound,
+            canEdit: canEdit,
+            canCopy: canCopy,
+            canReport: canReport,
+            blockState: blockState,
+            page: menuPage,
+            isRecording: isRecording,
+            transcriptRow: transcriptRow,
+            offersSpeed: isVoice,
+            canAddFact: canAddFact,
+            canShare: canShare,
+            photoTargets: photoChoices.count,
+            fileTargets: fileChoices.count)
+        FloatingMenuLayout.place(
+            size: menuSize,
+            over: rect,
+            in: proxy,
+            atCenterY: FloatingMenuLayout.menuCenterY(
+                menu: menuSize, capsule: capsuleSize, over: rect, in: proxy)
+        ) {
+            MessageContextMenu(
+                // Whatever the row, a reply from this sheet answers the
+                // root: Reply is the field below.
+                onReply: {
+                    dismissMenu()
+                    composerFocused = true
+                },
+                onEdit: {
+                    dismissMenu()
+                    beginEdit(serverID: message.serverID, body: message.body)
+                },
+                onCopy: {
+                    UIPasteboard.general.string = message.body
+                    dismissMenu()
+                },
+                onShare: {
+                    dismissMenu()
+                    share(message)
+                },
+                onOpenFullScreen: {
+                    dismissMenu()
+                    if let attachment { open(attachment, of: snapshot) }
+                },
+                canReply: true,
+                canViewThread: false,
+                canOpenFullScreen: isRound,
+                isRecording: isRecording,
+                transcriptRow: transcriptRow,
+                offersSpeed: isVoice,
+                speedLabel: VoicePlaybackSpeed.shared.label,
+                onTranscript: {
+                    dismissMenu()
+                    if let attachment, let transcriptRow {
+                        attachmentStore?.transcripts.performMenuRow(transcriptRow, for: attachment.id)
+                    }
+                },
+                onSpeed: { VoicePlaybackSpeed.shared.cycle() },
+                photoChoices: photoChoices,
+                fileChoices: fileChoices,
+                onSave: { choice, destination in
+                    dismissMenu()
+                    save(choice.attachment, to: destination, of: message)
+                },
+                canShare: canShare,
+                canEdit: canEdit,
+                canCopy: canCopy,
+                canAddFact: canAddFact,
+                onAddFact: {
+                    dismissMenu()
+                    addingFact = FamilyFactDraft(message: message.body)
+                },
+                canReport: canReport,
+                reportsAssistant: canReportAssistant,
+                blockState: blockState,
+                onReport: {
+                    dismissMenu()
+                    if canReportAssistant, let serverID = message.serverID {
+                        assistantReportTarget = AssistantReportTarget(
+                            messageID: serverID, isPrivateThread: isAssistantChat)
+                        return
+                    }
+                    reportTarget = ReportTarget(
+                        senderID: message.senderID,
+                        senderName: memberNames[message.senderID] ?? String(localized: "Someone"),
+                        messageID: message.serverID)
+                },
+                onBlock: {
+                    dismissMenu()
+                    let userID = message.senderID
+                    Task {
+                        if !(await coordinator.block(userID: userID)) {
+                            composerNotice = ConversationView.blockFailedNotice
+                        }
+                    }
+                },
+                onUnblock: {
+                    dismissMenu()
+                    let userID = message.senderID
+                    Task {
+                        if !(await coordinator.unblock(userID: userID)) {
+                            composerNotice = ConversationView.blockFailedNotice
+                        }
+                    }
+                },
+                page: menuPage,
+                onPage: { menuPage = $0 })
+        }
+    }
+
+    /// What the menu offers for a recording's text — the chat's door.
+    private func recordingTranscriptRow(
+        for attachment: AttachmentDTO, message: MessageEntity
+    ) -> TranscriptStore.MenuRow? {
+        guard let attachmentStore else { return nil }
+        let subject = TranscriptSubject(
+            chatID: message.chatID, messageID: message.serverID, senderID: message.senderID)
+        let door = TranscriptSection.door(
+            attachment: attachment, subject: subject, session: session, coordinator: coordinator)
+        return attachmentStore.transcripts.menuRow(for: attachment.id, door: door)
+    }
+
+    /// Scroll to the quoted row and tint it. Every row of a chain is drawn
+    /// here, so a quote of one is always reachable; a quote of something
+    /// outside the chain does nothing, its excerpt already on screen.
+    private func jump(to serverID: Int64, proxy: ScrollViewProxy) {
+        guard let target = rows.first(where: { $0.serverID == serverID }) else { return }
+        let localID = target.localID
+        withAnimation { proxy.scrollTo(localID, anchor: .center) }
+        highlightedID = localID
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(1.6))
+            if highlightedID == localID { highlightedID = nil }
+        }
+    }
+
+    /// Borrow the reply field to rewrite a reply — the chat's own way.
+    private func beginEdit(serverID: Int64?, body: String) {
+        guard let serverID else { return }
+        withAnimation(.spring(duration: 0.25)) {
+            editTarget = ThreadEditTarget(messageID: serverID, original: draft)
+        }
+        draft = body
+        composerNotice = nil
+        composerFocused = true
+    }
+
+    private func cancelEdit() {
+        let restored = editTarget?.original ?? ""
+        withAnimation(.spring(duration: 0.25)) {
+            editTarget = nil
+        }
+        draft = restored
+        composerNotice = nil
+    }
+
+    /// The field goes back to what it held only once the server has the
+    /// edit; a refusal is said, with the words left to fix.
+    private func submitEdit(_ target: ThreadEditTarget, body: String) {
+        guard !editInFlight else { return }
+        editInFlight = true
+        Task { @MainActor in
+            let refusal = await coordinator.edit(messageServerID: target.messageID, in: chatID, body: body)
+            editInFlight = false
+            if let refusal {
+                composerNotice = refusal.notice
+                return
+            }
+            composerNotice = nil
+            withAnimation(.spring(duration: 0.25)) {
+                editTarget = nil
+            }
+            draft = target.original
+        }
+    }
+
+    /// "Editing message" above the field, with the way out.
+    private var editBanner: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "pencil")
+                .font(.caption)
+                .foregroundStyle(.tint)
+            Text("Editing message")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.tint)
+            Spacer(minLength: 0)
+            Button {
+                cancelEdit()
+            } label: {
+                Image(systemName: "xmark.circle.fill")
+                    .foregroundStyle(.secondary)
+                    .contentShape(Rectangle().inset(by: -12))
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Cancel editing")
+        }
+        .padding(.horizontal, 12)
+        .padding(.top, 8)
+        .transition(.move(edge: .bottom).combined(with: .opacity))
+    }
+
+    /// Words alone, or the file with its caption — the chat's Share.
+    private func share(_ message: MessageEntity) {
+        guard let attachment = AttachmentSaving.shareTarget(message.attachmentList) else {
+            shareItems = ThreadShareItems(items: [message.body])
+            return
+        }
+        let caption = message.body
+        Task {
+            guard let url = await coordinator.localFileURL(for: attachment) else {
+                composerNotice = String(localized: "Couldn't download that to share.")
+                return
+            }
+            var items: [Any] = [url]
+            if !caption.isEmpty { items.append(caption) }
+            shareItems = ThreadShareItems(items: items)
+        }
+    }
+
+    /// Save one attachment from the menu, as the chat does (#138).
+    private func save(
+        _ attachment: AttachmentDTO, to destination: AttachmentSaving.Destination, of message: MessageEntity
+    ) {
+        let name = AttachmentSaving.fileName(
+            for: attachment, in: message.attachmentList, sentAt: message.createdAt)
+        Task {
+            guard let url = await coordinator.localFileURL(for: attachment, named: name) else {
+                composerNotice = AttachmentExport.Outcome.notDownloaded.message
+                return
+            }
+            switch destination {
+            case .photos:
+                let outcome = await AttachmentExport.saveToPhotos(fileAt: url, attachment: attachment)
+                switch outcome {
+                case .savedToPhotos, .savedToFiles:
+                    confirm(outcome.message)
+                case .photosDenied, .notDownloaded, .failed:
+                    composerNotice = outcome.message
+                }
+            case .files:
+                exportFile = ThreadExportFile(url: url)
+            }
+        }
+    }
+
+    /// A report closes its sheet at once; this says how it went.
+    private func reportOutcome(sent: Bool) {
+        if sent {
+            confirm(String(localized: "Report sent."))
+        } else {
+            composerNotice = String(localized: "Couldn't send the report. Try again.")
+        }
+    }
+
+    /// Something that worked, said for a moment.
+    private func confirm(_ message: String) {
+        composerNotice = nil
+        confirmation = message
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(3))
+            if confirmation == message { confirmation = nil }
+        }
+    }
+    #endif
 }
