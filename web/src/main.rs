@@ -486,12 +486,14 @@ fn app() -> Html {
         Html::default()
     };
 
+    // Board media is outside this chat-message copy action; its viewer keeps Save/Share only.
     let viewer = state.viewing.clone().map(|viewing| {
         html! {
             <Viewer
                 items={viewing.items}
                 index={viewing.index}
                 sent_at={viewing.sent_at}
+                copy_images={!state.board_open}
                 on_step={on_action.reform(Action::StepViewer)}
                 on_notice={on_action.reform(Action::Fail)}
                 on_close={on_action.reform(|_: ()| Action::CloseViewer)}

@@ -550,6 +550,16 @@
       "sr-Latn": "Povezano",
       "zh-Hans": "已连接"
     },
+    "Couldn't copy the image.": {
+      "de": "Bild konnte nicht kopiert werden.",
+      "es": "No se pudo copiar la imagen.",
+      "fr": "Impossible de copier l’image.",
+      "ja": "画像をコピーできませんでした",
+      "ru": "Не удалось скопировать изображение.",
+      "sr": "Копирање слике није успело.",
+      "sr-Latn": "Kopiranje slike nije uspelo.",
+      "zh-Hans": "无法复制图片"
+    },
     "Couldn't move the note.": {
       "de": "Die Notiz konnte nicht verschoben werden.",
       "es": "No se pudo mover la nota.",
@@ -722,6 +732,16 @@
       "sr": "Унеси најмање два одговора.",
       "sr-Latn": "Unesi najmanje dva odgovora.",
       "zh-Hans": "至少提供两个选项。"
+    },
+    "Image copied": {
+      "de": "Bild kopiert",
+      "es": "Imagen copiada",
+      "fr": "Image copiée",
+      "ja": "画像をコピーしました",
+      "ru": "Изображение скопировано",
+      "sr": "Слика је копирана",
+      "sr-Latn": "Slika je kopirana",
+      "zh-Hans": "图片已复制"
     },
     "Jump to the newest message": {
       "de": "Zur neuesten Nachricht springen",

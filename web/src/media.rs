@@ -327,8 +327,14 @@ impl MediaLoader {
     /// a sticker is SENT from: the pack's own bytes, as cached, uploaded
     /// again untouched (docs/protocol.md, "Sending one").
     pub fn held(&self, id: i64, variant: Variant) -> Option<Blob> {
-        if let Some(entry) = self.cache.borrow().entries.get(&(id, variant)) {
-            return Some(entry.blob.clone());
+        {
+            let cache = self.cache.borrow();
+            if cache.session != self.live.session() {
+                return None;
+            }
+            if let Some(entry) = cache.entries.get(&(id, variant)) {
+                return Some(entry.blob.clone());
+            }
         }
         self.live.read(|state| {
             state
@@ -448,8 +454,16 @@ pub const RETRY_MS: [u32; 3] = [2_000, 8_000, 30_000];
 /// is tried again, a few times, while the bubble is on screen.
 #[hook]
 pub fn use_media(id: i64, variant: Variant, wanted: bool) -> Option<String> {
+    use_media_result(id, variant, wanted).0
+}
+
+/// The current URL and whether its bounded fetch/retry sequence ended without
+/// one. A missing URL alone is not enough: it is also the ordinary loading state.
+#[hook]
+pub fn use_media_result(id: i64, variant: Variant, wanted: bool) -> (Option<String>, bool) {
     let loader = use_context::<MediaLoader>();
     let fetched = use_state(|| Option::<(i64, Variant, String)>::None);
+    let failed = use_state(|| Option::<(i64, Variant)>::None);
     let tries = use_state(|| 0usize);
     let current = (*fetched)
         .clone()
@@ -463,6 +477,7 @@ pub fn use_media(id: i64, variant: Variant, wanted: bool) -> Option<String> {
         });
     {
         let fetched = fetched.clone();
+        let failed = failed.clone();
         let tries = tries.clone();
         let have = current.is_some();
         let attempt = *tries;
@@ -481,7 +496,10 @@ pub fn use_media(id: i64, variant: Variant, wanted: bool) -> Option<String> {
                             id,
                             variant,
                             Callback::from(move |url: Option<String>| match url {
-                                Some(url) => fetched.set(Some((id, variant, url))),
+                                Some(url) => {
+                                    failed.set(None);
+                                    fetched.set(Some((id, variant, url)));
+                                }
                                 None => {
                                     if let Some(wait) = RETRY_MS.get(attempt) {
                                         let tries = tries.clone();
@@ -490,6 +508,8 @@ pub fn use_media(id: i64, variant: Variant, wanted: bool) -> Option<String> {
                                                 tries.set(attempt + 1)
                                             }),
                                         );
+                                    } else {
+                                        failed.set(Some((id, variant)));
                                     }
                                 }
                             }),
@@ -502,7 +522,8 @@ pub fn use_media(id: i64, variant: Variant, wanted: bool) -> Option<String> {
             },
         );
     }
-    current
+    let failed = current.is_none() && *failed == Some((id, variant));
+    (current, failed)
 }
 
 /// Hand the browser a download of `url` under `name` — Save, and a file
