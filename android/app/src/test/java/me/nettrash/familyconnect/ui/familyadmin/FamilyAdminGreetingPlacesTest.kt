@@ -53,6 +53,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import me.nettrash.familyconnect.R
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
@@ -332,7 +333,8 @@ class FamilyAdminGreetingPlacesTest {
         val state = viewModel.state.value
         assertThat(state.greetingPlaces).containsExactly("Moscow")
         assertThat(state.placeFields).containsExactly("Belgrade")
-        assertThat(state.error).isEqualTo("greeting place 1 is longer than 80 characters")
+        // The app's own sentence for the action, never the server's English (#209).
+        assertThat(state.error).isEqualTo(RuntimeEnvironment.getApplication().getString(R.string.e_change_assistant_greeting_failed))
         assertThat(state.busy).isFalse()
     }
 

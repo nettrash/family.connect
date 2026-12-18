@@ -20,6 +20,7 @@
 
 package me.nettrash.familyconnect.ui.familyadmin
 
+import me.nettrash.familyconnect.util.Refusals
 import android.content.Context
 import dagger.hilt.android.qualifiers.ApplicationContext
 import me.nettrash.familyconnect.ui.chat.AssistantLookups
@@ -443,7 +444,7 @@ class FamilyAdminViewModel @Inject constructor(
         when (val result = familyRepository.joinRequests()) {
             is ApiResult.Ok -> _state.update { it.copy(requests = result.value.requests) }
             is ApiResult.HttpError ->
-                _state.update { it.copy(error = result.message ?: appContext.getString(R.string.e_load_requests_failed)) }
+                _state.update { it.copy(error = Refusals.say(appContext, result, R.string.e_load_requests_failed)) }
             is ApiResult.NetworkError ->
                 _state.update { it.copy(error = appContext.getString(R.string.e_unreachable)) }
         }
@@ -462,7 +463,7 @@ class FamilyAdminViewModel @Inject constructor(
                 is ApiResult.Ok ->
                     _state.update { it.copy(busy = false, inviteCode = result.value.inviteCode) }
                 is ApiResult.HttpError ->
-                    _state.update { it.copy(busy = false, error = result.message ?: appContext.getString(R.string.e_rotate_failed)) }
+                    _state.update { it.copy(busy = false, error = Refusals.say(appContext, result, R.string.e_rotate_failed)) }
                 is ApiResult.NetworkError ->
                     _state.update { it.copy(busy = false, error = appContext.getString(R.string.e_unreachable)) }
             }
@@ -489,7 +490,7 @@ class FamilyAdminViewModel @Inject constructor(
                         )
                     }
                 is ApiResult.HttpError ->
-                    _state.update { it.copy(busy = false, error = result.message ?: appContext.getString(R.string.e_member_limit_failed)) }
+                    _state.update { it.copy(busy = false, error = Refusals.say(appContext, result, R.string.e_member_limit_failed)) }
                 is ApiResult.NetworkError ->
                     _state.update { it.copy(busy = false, error = appContext.getString(R.string.e_unreachable)) }
             }
@@ -512,7 +513,7 @@ class FamilyAdminViewModel @Inject constructor(
                 is ApiResult.Ok ->
                     _state.update { s -> s.copy(busy = false, reports = s.reports.filterNot { it.id == reportId }) }
                 is ApiResult.HttpError ->
-                    _state.update { it.copy(busy = false, error = result.message ?: appContext.getString(R.string.e_resolve_report_failed)) }
+                    _state.update { it.copy(busy = false, error = Refusals.say(appContext, result, R.string.e_resolve_report_failed)) }
                 is ApiResult.NetworkError ->
                     _state.update { it.copy(busy = false, error = appContext.getString(R.string.e_unreachable)) }
             }
@@ -573,7 +574,7 @@ class FamilyAdminViewModel @Inject constructor(
                 is ApiResult.Ok ->
                     _state.update { it.copy(busy = false, joinPolicy = result.value.family.joinPolicy) }
                 is ApiResult.HttpError ->
-                    _state.update { it.copy(busy = false, error = result.message ?: appContext.getString(R.string.e_change_policy_failed)) }
+                    _state.update { it.copy(busy = false, error = Refusals.say(appContext, result, R.string.e_change_policy_failed)) }
                 is ApiResult.NetworkError ->
                     _state.update { it.copy(busy = false, error = appContext.getString(R.string.e_unreachable)) }
             }
@@ -595,7 +596,7 @@ class FamilyAdminViewModel @Inject constructor(
                     _state.update {
                         it.copy(
                             busy = false,
-                            error = result.message ?: appContext.getString(R.string.e_change_language_failed),
+                            error = Refusals.say(appContext, result, R.string.e_change_language_failed),
                         )
                     }
                 is ApiResult.NetworkError ->
@@ -615,7 +616,7 @@ class FamilyAdminViewModel @Inject constructor(
                     _state.update {
                         it.copy(
                             busy = false,
-                            error = result.message ?: appContext.getString(R.string.e_change_assistant_history_failed),
+                            error = Refusals.say(appContext, result, R.string.e_change_assistant_history_failed),
                         )
                     }
                 is ApiResult.NetworkError ->
@@ -656,7 +657,7 @@ class FamilyAdminViewModel @Inject constructor(
                     _state.update {
                         it.copy(
                             busy = false,
-                            error = result.message ?: appContext.getString(R.string.e_change_assistant_vision_failed),
+                            error = Refusals.say(appContext, result, R.string.e_change_assistant_vision_failed),
                         )
                     }
                 is ApiResult.NetworkError ->
@@ -688,8 +689,7 @@ class FamilyAdminViewModel @Inject constructor(
                     _state.update {
                         it.copy(
                             busy = false,
-                            error = result.message
-                                ?: appContext.getString(R.string.e_change_assistant_faces_failed),
+                            error = Refusals.say(appContext, result, R.string.e_change_assistant_faces_failed),
                         )
                     }
                 is ApiResult.NetworkError ->
@@ -716,8 +716,7 @@ class FamilyAdminViewModel @Inject constructor(
                     _state.update {
                         it.copy(
                             busy = false,
-                            error = result.message
-                                ?: appContext.getString(R.string.e_change_assistant_greeting_failed),
+                            error = Refusals.say(appContext, result, R.string.e_change_assistant_greeting_failed),
                         )
                     }
                 is ApiResult.NetworkError ->
@@ -744,8 +743,7 @@ class FamilyAdminViewModel @Inject constructor(
                     _state.update {
                         it.copy(
                             busy = false,
-                            error = result.message
-                                ?: appContext.getString(R.string.e_change_assistant_transcripts_failed),
+                            error = Refusals.say(appContext, result, R.string.e_change_assistant_transcripts_failed),
                         )
                     }
                 is ApiResult.NetworkError ->
@@ -771,8 +769,7 @@ class FamilyAdminViewModel @Inject constructor(
                     _state.update {
                         it.copy(
                             busy = false,
-                            error = result.message
-                                ?: appContext.getString(R.string.e_change_assistant_lookups_failed),
+                            error = Refusals.say(appContext, result, R.string.e_change_assistant_lookups_failed),
                         )
                     }
                 is ApiResult.NetworkError ->
@@ -829,7 +826,7 @@ class FamilyAdminViewModel @Inject constructor(
     private fun instructionsRefusal(result: ApiResult.HttpError): String = when {
         result.isTransient -> appContext.getString(R.string.e_unreachable)
         result.code == "validation" -> appContext.getString(R.string.e_instructions_too_long)
-        else -> result.message ?: appContext.getString(R.string.e_server_refused)
+        else -> Refusals.say(appContext, result, R.string.e_server_refused)
     }
 
     // -- The greeting's weather places ------------------------------------------
@@ -890,8 +887,7 @@ class FamilyAdminViewModel @Inject constructor(
                     _state.update {
                         it.copy(
                             busy = false,
-                            error = result.message
-                                ?: appContext.getString(R.string.e_change_assistant_greeting_failed),
+                            error = Refusals.say(appContext, result, R.string.e_change_assistant_greeting_failed),
                         )
                     }
                 is ApiResult.NetworkError ->
@@ -912,8 +908,7 @@ class FamilyAdminViewModel @Inject constructor(
                     _state.update {
                         it.copy(
                             busy = false,
-                            error = result.message
-                                ?: appContext.getString(R.string.e_change_assistant_history_photos_failed),
+                            error = Refusals.say(appContext, result, R.string.e_change_assistant_history_photos_failed),
                         )
                     }
                 is ApiResult.NetworkError ->
@@ -952,7 +947,7 @@ class FamilyAdminViewModel @Inject constructor(
                 is ApiResult.Ok -> onSuccess()
                 is ApiResult.HttpError ->
                     _state.update {
-                        it.copy(error = result.message ?: appContext.getString(R.string.e_birthday_failed))
+                        it.copy(error = Refusals.say(appContext, result, R.string.e_birthday_failed))
                     }
                 is ApiResult.NetworkError ->
                     _state.update { it.copy(error = appContext.getString(R.string.e_unreachable)) }
@@ -995,7 +990,7 @@ class FamilyAdminViewModel @Inject constructor(
                                 // (docs/protocol.md, "Several families").
                                 FamilyErrors.MEMBER_IN_OTHER_FAMILIES ->
                                     appContext.getString(R.string.e_member_in_other_families)
-                                else -> result.message ?: appContext.getString(R.string.e_action_failed)
+                                else -> Refusals.say(appContext, result, R.string.e_action_failed)
                             },
                         )
                     }

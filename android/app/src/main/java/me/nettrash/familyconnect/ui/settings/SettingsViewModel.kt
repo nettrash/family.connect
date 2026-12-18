@@ -16,6 +16,7 @@
 
 package me.nettrash.familyconnect.ui.settings
 
+import me.nettrash.familyconnect.util.Refusals
 import android.content.Context
 import dagger.hilt.android.qualifiers.ApplicationContext
 import me.nettrash.familyconnect.R
@@ -412,15 +413,15 @@ class SettingsViewModel @Inject constructor(
      * Same wording as iOS.
      */
     private fun uploadFailure(result: ApiResult.HttpError): String = when {
-        result.code == "avatar_too_large" -> "That photo is too large."
-        result.code == "invalid_image" -> "That file isn't a photo we can use."
+        result.code == "avatar_too_large" -> appContext.getString(R.string.e_avatar_too_large)
+        result.code == "invalid_image" -> appContext.getString(R.string.e_avatar_not_a_photo)
         // The endpoint itself is missing: a server built before profile
         // pictures existed. The handler answers 404 only for GETs of
         // someone else's picture, so on PUT/DELETE this is always the
         // route being absent.
-        result.status == 404 -> "This server doesn't support profile pictures yet — it needs updating."
-        result.status >= 500 -> "The server had a problem (${result.status}). Try again."
-        else -> result.message ?: "Couldn't upload the photo."
+        result.status == 404 -> appContext.getString(R.string.e_avatar_unsupported)
+        result.status >= 500 -> appContext.getString(R.string.e_server_problem_status, result.status)
+        else -> Refusals.say(appContext, result, R.string.e_avatar_upload_failed)
     }
 
     fun dismissAvatarError() {
@@ -444,7 +445,7 @@ class SettingsViewModel @Inject constructor(
                     onSuccess()
                 }
                 is ApiResult.HttpError -> _state.update {
-                    it.copy(error = result.message ?: appContext.getString(R.string.e_birthday_failed))
+                    it.copy(error = Refusals.say(appContext, result, R.string.e_birthday_failed))
                 }
                 is ApiResult.NetworkError -> _state.update {
                     it.copy(error = appContext.getString(R.string.e_unreachable))
@@ -463,7 +464,7 @@ class SettingsViewModel @Inject constructor(
                     onSuccess()
                 }
                 is ApiResult.HttpError -> _state.update {
-                    it.copy(error = result.message ?: appContext.getString(R.string.e_birthday_failed))
+                    it.copy(error = Refusals.say(appContext, result, R.string.e_birthday_failed))
                 }
                 is ApiResult.NetworkError -> _state.update {
                     it.copy(error = appContext.getString(R.string.e_unreachable))
@@ -501,7 +502,7 @@ class SettingsViewModel @Inject constructor(
                 is ApiResult.HttpError -> _state.update {
                     it.copy(
                         busy = false,
-                        dialogError = result.message ?: appContext.getString(R.string.e_leave_failed),
+                        dialogError = Refusals.say(appContext, result, R.string.e_leave_failed),
                     )
                 }
                 is ApiResult.NetworkError -> _state.update {
@@ -532,7 +533,7 @@ class SettingsViewModel @Inject constructor(
                                 // the user out over a typo.
                                 appContext.getString(R.string.e_wrong_current_password)
                             } else {
-                                result.message ?: appContext.getString(R.string.e_change_password_failed)
+                                Refusals.say(appContext, result, R.string.e_change_password_failed)
                             },
                         )
                     }
@@ -593,7 +594,7 @@ class SettingsViewModel @Inject constructor(
                         dialogError = if (result.code == ApiClient.INVALID_CREDENTIALS) {
                             appContext.getString(R.string.e_wrong_password)
                         } else {
-                            result.message ?: appContext.getString(R.string.e_delete_account_failed)
+                            Refusals.say(appContext, result, R.string.e_delete_account_failed)
                         },
                     )
                 }

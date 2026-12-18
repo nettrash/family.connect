@@ -18,6 +18,7 @@
 
 package me.nettrash.familyconnect.ui.auth
 
+import me.nettrash.familyconnect.util.Refusals
 import android.content.Context
 import dagger.hilt.android.qualifiers.ApplicationContext
 import me.nettrash.familyconnect.R
@@ -130,7 +131,8 @@ class AuthViewModel @Inject constructor(
                             it.copy(submitting = false, generalError = appContext.getString(R.string.e_wrong_credentials))
                         else -> it.copy(
                             submitting = false,
-                            generalError = result.message ?: "Request failed (HTTP ${result.status})",
+                            // iOS's words for anything else (#209).
+                            generalError = Refusals.say(appContext, result, R.string.e_something_went_wrong),
                         )
                     }
                 }

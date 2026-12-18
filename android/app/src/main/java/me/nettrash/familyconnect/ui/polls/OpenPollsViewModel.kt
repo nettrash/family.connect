@@ -19,6 +19,7 @@
 
 package me.nettrash.familyconnect.ui.polls
 
+import me.nettrash.familyconnect.util.Refusals
 import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -129,7 +130,7 @@ class OpenPollsViewModel @Inject constructor(
                     _state.update {
                         it.copy(
                             loading = false,
-                            error = result.message ?: appContext.getString(R.string.e_try_again),
+                            error = Refusals.say(appContext, result, R.string.e_try_again),
                         )
                     }
                 is ApiResult.NetworkError ->

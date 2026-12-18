@@ -51,6 +51,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import me.nettrash.familyconnect.R
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
@@ -270,7 +271,9 @@ class FamilyAdminTranscriptsTest {
         runCurrent()
 
         assertThat(viewModel.state.value.aiTranscripts).isFalse()
-        assertThat(viewModel.state.value.error).isEqualTo("only the owner may do that")
+        // The app's own sentence for the action, never the server's English (#209).
+        assertThat(viewModel.state.value.error)
+            .isEqualTo(RuntimeEnvironment.getApplication().getString(R.string.e_change_assistant_transcripts_failed))
         assertThat(settings.current.familyAiTranscripts).isFalse()
     }
 }

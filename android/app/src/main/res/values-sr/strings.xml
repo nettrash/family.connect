@@ -388,6 +388,15 @@
     <string name="e_board_save_failed">Чување није успело. Покушајте поново.</string>
     <string name="e_board_delete_failed">Брисање није успело. Покушајте поново.</string>
     <string name="e_board_move_failed">Белешка не може да се помери. Покушајте поново.</string>
+    <string name="e_no_server_at">Ниједан Family Connect сервер није одговорио на %1$s. Провери адресу и мрежу.</string>
+    <string name="e_avatar_too_large">Та фотографија је превелика за овај сервер.</string>
+    <string name="e_avatar_not_a_photo">Та датотека није фотографија коју можемо да користимо.</string>
+    <string name="e_avatar_unsupported">Овај сервер још не подржава слике профила — треба га ажурирати.</string>
+    <string name="e_avatar_upload_failed">Фотографија није отпремљена.</string>
+    <string name="e_server_problem_status">Сервер је наишао на проблем (%1$d). Покушај поново.</string>
+    <string name="e_server_problem">Сервер је наишао на проблем. Покушај поново за тренутак.</string>
+    <string name="e_something_went_wrong">Нешто је пошло наопако. Покушај поново.</string>
+    <string name="e_owner_only">То може да уради само власник породице.</string>
     <string name="s_leave_family_explanation_owner">%1$s постаје власник. Изгубићете приступ породичном ћаскању и личним ћаскањима; историја се враћа ако се поново придружите.</string>
     <string name="s_leave_family_explanation_last">Ви сте једини преостали члан. Одласком се породица и све у њој бришу.</string>
     <string name="s_ownership_passed_on">Власништво пренето</string>

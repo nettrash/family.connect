@@ -395,6 +395,15 @@
     <string name="e_board_save_failed">Impossible d’enregistrer. Réessayez.</string>
     <string name="e_board_delete_failed">Impossible de supprimer. Réessayez.</string>
     <string name="e_board_move_failed">Impossible de déplacer la note. Réessayez.</string>
+    <string name="e_no_server_at">Aucun serveur Family Connect n’a répondu à %1$s. Vérifie l’adresse et ton réseau.</string>
+    <string name="e_avatar_too_large">Cette photo est trop lourde pour ce serveur.</string>
+    <string name="e_avatar_not_a_photo">Ce fichier n’est pas une photo utilisable.</string>
+    <string name="e_avatar_unsupported">Ce serveur ne prend pas encore en charge les photos de profil — il doit être mis à jour.</string>
+    <string name="e_avatar_upload_failed">Impossible d’envoyer la photo.</string>
+    <string name="e_server_problem_status">Le serveur a rencontré un problème (%1$d). Réessaie.</string>
+    <string name="e_server_problem">Le serveur a rencontré un problème. Réessaie dans un instant.</string>
+    <string name="e_something_went_wrong">Quelque chose s’est mal passé. Réessaie.</string>
+    <string name="e_owner_only">Seul le propriétaire de la famille peut faire cela.</string>
     <string name="s_leave_family_explanation_owner">%1$s devient propriétaire. Vous perdrez l\'accès à la discussion familiale et à vos discussions directes ; votre historique revient si vous rejoignez.</string>
     <string name="s_leave_family_explanation_last">Vous êtes le dernier membre. Partir supprime la famille et tout son contenu.</string>
     <string name="s_ownership_passed_on">Propriété transmise</string>

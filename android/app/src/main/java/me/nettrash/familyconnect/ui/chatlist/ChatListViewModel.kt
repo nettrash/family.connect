@@ -24,6 +24,7 @@
 
 package me.nettrash.familyconnect.ui.chatlist
 
+import me.nettrash.familyconnect.util.Refusals
 import android.content.Context
 import dagger.hilt.android.qualifiers.ApplicationContext
 import me.nettrash.familyconnect.R
@@ -176,7 +177,7 @@ class ChatListViewModel @Inject constructor(
                         ?: if (result.code == "family_full") {
                             appContext.getString(R.string.e_family_full_join)
                         } else {
-                            result.message ?: appContext.getString(R.string.e_join_failed)
+                            Refusals.say(appContext, result, R.string.e_join_failed)
                         }
                 is ApiResult.NetworkError -> appContext.getString(R.string.e_unreachable)
             }
@@ -342,7 +343,7 @@ class ChatListViewModel @Inject constructor(
             when (val result = chatRepository.createDirect(userId)) {
                 is ApiResult.Ok -> _navigateToChat.tryEmit(result.value.id)
                 is ApiResult.HttpError ->
-                    _error.value = result.message ?: appContext.getString(R.string.e_open_chat_failed)
+                    _error.value = Refusals.say(appContext, result, R.string.e_open_chat_failed)
                 is ApiResult.NetworkError ->
                     _error.value = appContext.getString(R.string.e_unreachable)
             }

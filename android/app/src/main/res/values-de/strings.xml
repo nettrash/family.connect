@@ -383,6 +383,15 @@
     <string name="e_board_save_failed">Konnte nicht gespeichert werden. Bitte erneut versuchen.</string>
     <string name="e_board_delete_failed">Konnte nicht gelöscht werden. Bitte erneut versuchen.</string>
     <string name="e_board_move_failed">Die Notiz konnte nicht verschoben werden. Bitte erneut versuchen.</string>
+    <string name="e_no_server_at">Unter %1$s hat kein Family Connect-Server geantwortet. Prüf die Adresse und dein Netzwerk.</string>
+    <string name="e_avatar_too_large">Dieses Foto ist zu groß für diesen Server.</string>
+    <string name="e_avatar_not_a_photo">Diese Datei ist kein Foto, das wir verwenden können.</string>
+    <string name="e_avatar_unsupported">Dieser Server unterstützt noch keine Profilbilder – er muss aktualisiert werden.</string>
+    <string name="e_avatar_upload_failed">Das Foto konnte nicht hochgeladen werden.</string>
+    <string name="e_server_problem_status">Der Server hatte ein Problem (%1$d). Versuch es noch einmal.</string>
+    <string name="e_server_problem">Der Server hatte ein Problem. Versuch es gleich noch einmal.</string>
+    <string name="e_something_went_wrong">Etwas ist schiefgelaufen. Versuch es noch einmal.</string>
+    <string name="e_owner_only">Das kann nur der Eigentümer der Familie tun.</string>
     <string name="s_leave_family_explanation_owner">%1$s wird Besitzer:in. Du verlierst den Zugriff auf den Familien-Chat und deine Direktchats; dein Verlauf kehrt zurück, wenn du wieder beitrittst.</string>
     <string name="s_leave_family_explanation_last">Du bist das letzte Mitglied. Wenn du gehst, werden die Familie und alle Inhalte gelöscht.</string>
     <string name="s_ownership_passed_on">Besitz übergeben</string>

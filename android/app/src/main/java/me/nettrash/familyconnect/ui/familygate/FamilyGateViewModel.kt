@@ -22,6 +22,7 @@
 
 package me.nettrash.familyconnect.ui.familygate
 
+import me.nettrash.familyconnect.util.Refusals
 import android.content.Context
 import dagger.hilt.android.qualifiers.ApplicationContext
 import me.nettrash.familyconnect.R
@@ -121,7 +122,7 @@ class FamilyGateViewModel @Inject constructor(
     fun createFamily() {
         val name = _state.value.familyName.trim()
         if (name.isEmpty() || name.length > 64) {
-            _state.update { it.copy(nameError = "1–64 characters") }
+            _state.update { it.copy(nameError = appContext.getString(R.string.e_display_name_rules)) }
             return
         }
         viewModelScope.launch {
@@ -147,7 +148,7 @@ class FamilyGateViewModel @Inject constructor(
                                 // changes nothing until something is bought.
                                 PaidFamilies.SUBSCRIPTION_REQUIRED ->
                                     appContext.getString(R.string.e_subscription_required)
-                                else -> result.message ?: appContext.getString(R.string.e_create_family_failed)
+                                else -> Refusals.say(appContext, result, R.string.e_create_family_failed)
                             },
                         )
                     }
@@ -185,7 +186,7 @@ class FamilyGateViewModel @Inject constructor(
             state.copy(busy = false, codeError = appContext.getString(R.string.e_family_full_join))
         else -> state.copy(
             busy = false,
-            generalError = result.message ?: appContext.getString(R.string.e_join_failed),
+            generalError = Refusals.say(appContext, result, R.string.e_join_failed),
         )
     }
 
