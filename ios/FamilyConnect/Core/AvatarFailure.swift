@@ -16,6 +16,7 @@
 //
 
 import Foundation
+import os
 
 nonisolated enum AvatarFailure {
 
@@ -47,7 +48,9 @@ nonisolated enum AvatarFailure {
             return switch code {
             case "avatar_too_large": String(localized: "That photo is too large for this server.")
             case "invalid_image": String(localized: "That file isn't a photo we can use.")
-            default: message ?? String(localized: "The server refused the photo.")
+            // The server's own sentence is English, so it goes to the log
+            // and the reader gets this one in their language.
+            default: refused(code: code, message: message)
             }
         case APIError.server(let status, _):
             return String(localized: "The server had a problem (\(status)). Try again.")
@@ -58,5 +61,10 @@ nonisolated enum AvatarFailure {
                 ? String(localized: "Couldn't remove the photo.")
                 : String(localized: "Couldn't upload the photo.")
         }
+    }
+
+    private static func refused(code: String?, message: String?) -> String {
+        AppLog.api.info("Photo refused: \(code ?? "-", privacy: .public): \(message ?? "-")")
+        return String(localized: "The server refused the photo.")
     }
 }

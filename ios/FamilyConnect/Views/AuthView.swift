@@ -8,11 +8,13 @@
 //  a link. Errors surface inline under the fields, mapped from the
 //  server's stable machine codes (protocol.md §Error shape) so the copy
 //  can be specific: `username_taken` → "That username is taken",
-//  401 on login → wrong credentials, `validation` → the server's own
-//  message (it names the offending rule).
+//  401 on login → wrong credentials, `validation` on Register → the
+//  rules the footer states. The server's own message is English and
+//  goes only to the log.
 //
 
 import Observation
+import os
 import SwiftUI
 
 @MainActor @Observable
@@ -185,7 +187,14 @@ struct AuthView: View {
                 : String(localized: "The server rejected the request. Try again.")
         case APIError.conflict(let code, let message):
             if code == "username_taken" { return String(localized: "That username is taken.") }
-            return message ?? String(localized: "The server rejected the request.")
+            // The server's sentence names the rule, but in English, and
+            // this screen is translated. Only Register has rules to break;
+            // the footer already says them in the reader's language.
+            AppLog.api.info("Sign-in refused: \(code ?? "-", privacy: .public): \(message ?? "-")")
+            if !isLogin && code == "validation" {
+                return String(localized: "Usernames are 3–32 letters, digits, dots or underscores. Passwords need at least 8 characters.")
+            }
+            return String(localized: "The server rejected the request.")
         case APIError.transport:
             return String(localized: "Can't reach the server. Check your connection.")
         case APIError.server:
