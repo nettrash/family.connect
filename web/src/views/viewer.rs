@@ -227,6 +227,18 @@ struct CopyImageProps {
     unavailable: bool,
 }
 
+#[derive(Clone)]
+struct CopyImageSource {
+    id: i64,
+    blob: Blob,
+}
+
+impl PartialEq for CopyImageSource {
+    fn eq(&self, other: &Self) -> bool {
+        self.id == other.id && Object::is(self.blob.as_ref(), other.blob.as_ref())
+    }
+}
+
 #[function_component(CopyImageButton)]
 fn copy_image_button(props: &CopyImageProps) -> Html {
     // Own the feedback in a child with no media-loading hook. Updating this
@@ -235,21 +247,68 @@ fn copy_image_button(props: &CopyImageProps) -> Html {
     let loader = use_context::<MediaLoader>();
     let state = use_state(|| CopyImageState::Idle);
     let clipboard = image_clipboard();
-    let available = props.available
-        && loader
+    let source = props
+        .available
+        .then(|| {
+            loader
+                .as_ref()
+                .and_then(|media| media.held(id, Variant::Original))
+                .filter(|blob| blob.size() > 0.0)
+                .map(|blob| CopyImageSource { id, blob })
+        })
+        .flatten();
+    let checked = use_state(|| None::<(CopyImageSource, bool)>);
+    {
+        let checked = checked.clone();
+        let loader = loader.clone();
+        let source = source.clone();
+        use_effect_with(source.clone(), move |source| {
+            checked.set(None);
+            if let Some(source) = source.clone() {
+                spawn_local(async move {
+                    let animated = crate::prep::image_is_animated(&source.blob).await;
+                    let still_current = loader
+                        .as_ref()
+                        .and_then(|media| media.held(source.id, Variant::Original))
+                        .is_some_and(|held| Object::is(held.as_ref(), source.blob.as_ref()));
+                    if still_current {
+                        checked.set(Some((source, animated)));
+                    }
+                });
+            }
+            || ()
+        });
+    }
+    let checked_still = source.as_ref().and_then(|source| {
+        checked
             .as_ref()
-            .and_then(|media| media.held(id, Variant::Original))
-            .is_some_and(|blob| blob.size() > 0.0);
+            .as_ref()
+            .filter(|(current, _)| current == source)
+            .map(|(_, animated)| !animated)
+    });
+    if source.is_some() && checked_still.is_none() {
+        // Do not briefly offer Copy while a GIF/APNG/WebP is being inspected.
+        return Html::default();
+    }
+    if checked_still == Some(false) {
+        return Html::default();
+    }
+    let available = source.is_some() && checked_still == Some(true);
     let writing = *state == CopyImageState::Writing;
 
     let copy = clipboard.as_ref().map(|clipboard| {
         let clipboard = clipboard.clone();
         let state = state.clone();
+        let source = source.clone();
         Callback::from(move |_: MouseEvent| {
+            let Some(source) = source.as_ref() else {
+                state.set(CopyImageState::Idle);
+                return;
+            };
             let Some(original) = loader
                 .as_ref()
-                .and_then(|media| media.held(id, Variant::Original))
-                .filter(|blob| blob.size() > 0.0)
+                .and_then(|media| media.held(source.id, Variant::Original))
+                .filter(|held| Object::is(held.as_ref(), source.blob.as_ref()))
             else {
                 // An earlier render may still have an enabled button after eviction.
                 state.set(CopyImageState::Idle);
@@ -534,6 +593,13 @@ mod tests {
         ))
     }
 
+    fn blob(bytes: &[u8], mime: &str) -> Blob {
+        let parts = Array::of1(&js_sys::Uint8Array::from(bytes));
+        let options = BlobPropertyBag::new();
+        options.set_type(mime);
+        Blob::new_with_u8_array_sequence_and_options(&parts, &options).unwrap()
+    }
+
     fn png(width: u32, height: u32) -> Blob {
         let window = web_sys::window().unwrap();
         let canvas: HtmlCanvasElement = window
@@ -566,10 +632,7 @@ mod tests {
             .chars()
             .map(|byte| byte as u8)
             .collect();
-        let parts = Array::of1(&js_sys::Uint8Array::from(bytes.as_slice()));
-        let options = BlobPropertyBag::new();
-        options.set_type("image/png");
-        Blob::new_with_u8_array_sequence_and_options(&parts, &options).unwrap()
+        blob(&bytes, "image/png")
     }
 
     fn copy_button(root: &HtmlElement) -> HtmlElement {
@@ -608,31 +671,20 @@ mod tests {
 
     #[wasm_bindgen_test]
     async fn an_animated_photo_has_no_copy_control() {
-        let _server = FakeServer::answering(|_| Answer::Hang);
+        use crate::encode::animation::testing::animated_png;
+
+        let server = FakeServer::answering(|_| Answer::Hang);
         let loader = loader();
-        loader.seed(9715, Variant::Original, png(4, 3));
-        let document = web_sys::window().unwrap().document().unwrap();
-        let root: HtmlElement = document.create_element("div").unwrap().dyn_into().unwrap();
-        document.body().unwrap().append_child(&root).unwrap();
-        let mut attachment = Attachment {
-            id: 9715,
-            kind: "photo".into(),
-            ..Default::default()
-        };
-        attachment.animation = true;
-        let viewer = yew::Renderer::<TestViewer>::with_root_and_props(
-            root.clone().into(),
-            TestViewerProps {
-                loader,
-                items: vec![attachment],
-            },
-        )
-        .render();
-        TimeoutFuture::new(60).await;
+        let bytes = animated_png(8, 6, &[10, 20]);
+        assert!(fc_text::pack::is_animated(&bytes));
+        loader.seed(9715, Variant::Original, blob(&bytes, "image/png"));
+        let (root, viewer) = mount_viewer(&[(9715, false)], &loader);
+        TimeoutFuture::new(100).await;
         assert!(root
             .query_selector("button[aria-describedby=viewer-copy-status]")
             .unwrap()
             .is_none());
+        assert!(server.lines(&["/attachments/9715"]).is_empty());
         viewer.destroy();
         root.remove();
     }

@@ -252,6 +252,17 @@ async fn moves(file: &Blob, format: Format) -> bool {
     pack::is_animated(&head(file, read).await)
 }
 
+/// Whether an already-local full image MOVES, from its bytes rather than a
+/// server attachment flag (which only describes protocol animations sent as
+/// videos). Use the same bounded header reads as upload preparation.
+pub async fn image_is_animated(picture: &Blob) -> bool {
+    let mut read = head(picture, STICKER_HEAD).await;
+    if pack::is_gif(&read) && picture.size() > read.len() as f64 {
+        read = head(picture, GIF_READ).await;
+    }
+    pack::is_animated(&read)
+}
+
 /// The largest animated picture this client makes a video of. Its bytes
 /// are read whole — the delays are walked out of them and the decoder is
 /// handed them — and a picture larger than this goes as the file it is
@@ -366,12 +377,7 @@ pub async fn sticker(file: &Blob, max_bytes: u64) -> Result<Prepared, pack::Refu
 /// None when the picture does not move, and none is needed; or when this
 /// browser could not draw one, and the picture is shown as it is.
 pub async fn first_frame_if_animated(picture: &Blob) -> Option<Blob> {
-    let size = picture.size() as u64;
-    let mut read = head(picture, STICKER_HEAD).await;
-    if pack::is_gif(&read) && size > read.len() as u64 {
-        read = head(picture, GIF_READ).await;
-    }
-    if !pack::is_animated(&read) {
+    if !image_is_animated(picture).await {
         return None;
     }
     // The spec's own still: `createImageBitmap` of an animated picture is

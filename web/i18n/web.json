@@ -550,16 +550,6 @@
       "sr-Latn": "Povezano",
       "zh-Hans": "已连接"
     },
-    "Copy Image": {
-      "de": "Bild kopieren",
-      "es": "Copiar imagen",
-      "fr": "Copier l’image",
-      "ja": "画像をコピー",
-      "ru": "Копировать изображение",
-      "sr": "Копирај слику",
-      "sr-Latn": "Kopiraj sliku",
-      "zh-Hans": "复制图片"
-    },
     "Couldn't copy the image.": {
       "de": "Bild konnte nicht kopiert werden.",
       "es": "No se pudo copiar la imagen.",
@@ -732,16 +722,6 @@
       "sr": "Тражи се твоја локација…",
       "sr-Latn": "Traži se tvoja lokacija…",
       "zh-Hans": "正在获取你的位置…"
-    },
-    "Full image unavailable": {
-      "de": "Bild in voller Größe nicht verfügbar",
-      "es": "Imagen completa no disponible",
-      "fr": "Image en taille réelle indisponible",
-      "ja": "フルサイズの画像を利用できません",
-      "ru": "Полноразмерное изображение недоступно",
-      "sr": "Слика у пуној величини није доступна",
-      "sr-Latn": "Slika u punoj veličini nije dostupna",
-      "zh-Hans": "原尺寸图片不可用"
     },
     "Give at least two options.": {
       "de": "Gib mindestens zwei Antworten an.",
