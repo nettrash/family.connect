@@ -30,12 +30,19 @@ struct ReportInboxView: View {
 
     @State private var reports: [ReportDTO] = []
     @State private var isLoading = true
+    /// The last read failed. "Nothing to review" is then a claim nobody
+    /// can make — the error below says what happened instead (#211).
+    @State private var loadFailed = false
     @State private var resolving: Set<Int64> = []
     @State private var errorText: String?
 
     var body: some View {
         List {
-            if reports.isEmpty && !isLoading {
+            if reports.isEmpty, isLoading {
+                ProgressView()
+                    .frame(maxWidth: .infinity)
+                    .listRowBackground(Color.clear)
+            } else if reports.isEmpty, !loadFailed {
                 ContentUnavailableView(
                     "Nothing to review",
                     systemImage: "checkmark.shield",
@@ -112,7 +119,9 @@ struct ReportInboxView: View {
         defer { isLoading = false }
         do {
             reports = try await coordinator.api.reports(family: session.apiFamilyID)
+            loadFailed = false
         } catch {
+            loadFailed = true
             errorText = String(localized: "Couldn't load the reports. Pull to refresh.")
         }
     }

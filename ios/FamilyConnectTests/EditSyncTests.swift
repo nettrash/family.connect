@@ -192,9 +192,9 @@ struct EditSyncTests {
         // REST goes on working precisely while the socket does not.
         #expect(harness.chat(42)?.maxEditSeq == 0)
 
-        let ok = await harness.coordinator.edit(
+        let refusal = await harness.coordinator.edit(
             messageServerID: 100, in: 42, body: "Dinner at 8?")
-        #expect(ok)
+        #expect(refusal == nil)
 
         // The ROW takes the change, under its own seq guard.
         #expect(harness.message(serverID: 100)?.body == "Dinner at 8?")

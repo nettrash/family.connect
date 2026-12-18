@@ -464,6 +464,31 @@ struct ChatListView: View {
 
     // MARK: - Shared pieces
 
+    /// A list with nothing in it: still being read, couldn't be read, or —
+    /// only once it has been — empty. Right after sign-in it used to say
+    /// "No chats yet" until the first sync landed, though every member has
+    /// the family chat (#211).
+    @ViewBuilder
+    private var emptyList: some View {
+        if coordinator.chatListFailed {
+            ContentUnavailableView {
+                Label("Can't reach the family server", systemImage: "wifi.exclamationmark")
+            } description: {
+                Text("Check your connection and try again.")
+            } actions: {
+                Button("Retry") { Task { await coordinator.resync() } }
+                    .buttonStyle(.borderedProminent)
+            }
+        } else if !coordinator.hasListedChats {
+            ProgressView()
+        } else {
+            ContentUnavailableView(
+                "No chats yet",
+                systemImage: "bubble.left.and.bubble.right",
+                description: Text("Pull down to sync with the family server."))
+        }
+    }
+
     /// The list itself. One row definition, two selection mechanisms:
     /// the stack pushes through a NavigationLink, the sidebar tags rows
     /// for the List's own selection (a link in a sidebar would push the
@@ -476,11 +501,8 @@ struct ChatListView: View {
             // scrollable content. containerRelativeFrame keeps the
             // placeholder centered while the bounce exists.
             ScrollView {
-                ContentUnavailableView(
-                    "No chats yet",
-                    systemImage: "bubble.left.and.bubble.right",
-                    description: Text("Pull down to sync with the family server."))
-                .containerRelativeFrame([.horizontal, .vertical])
+                emptyList
+                    .containerRelativeFrame([.horizontal, .vertical])
             }
         } else if selectable {
             List(selection: selection) {
@@ -754,16 +776,22 @@ struct ChatListView: View {
     /// RootView and cannot present over one of them. The share picker
     /// too — its dismissal discards the parked share, which is the lesser
     /// loss against a call that starts with no screen.
-    /// A name tapped in an open board note: close the board and open the
-    /// one-to-one chat with that member (docs/protocol.md, "Board"). The
+    /// A name tapped in an open board note: open the one-to-one chat with
+    /// that member, then close the board (docs/protocol.md, "Board"). The
     /// same dance the call route does, and for the same reason — the list
     /// is the surface that knows how to open a chat.
-    private func openChatFromBoard(_ userID: Int64) {
-        dismissSheets()
-        Task {
-            if let chatID = try? await coordinator.openDirectChat(with: userID) {
-                path = [chatID]
-            }
+    ///
+    /// The board closes only once the chat exists: closing it first left
+    /// the reader on the list with nothing opened and nothing said when
+    /// the chat couldn't be (#211). Then the note says why.
+    private func openChatFromBoard(_ userID: Int64) async -> String? {
+        do {
+            let chatID = try await coordinator.openDirectChat(with: userID)
+            dismissSheets()
+            path = [chatID]
+            return nil
+        } catch {
+            return ChatSyncCoordinator.openChatFailure(error)
         }
     }
 

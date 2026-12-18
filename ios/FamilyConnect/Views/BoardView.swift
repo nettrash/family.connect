@@ -88,8 +88,9 @@ struct BoardView: View {
     /// Where a name in an open note goes: the chat with that member. Nil
     /// where there is no such door — the board is then read-only about
     /// names, which is what the protocol allows (docs/protocol.md,
-    /// "Board").
-    var onOpenChat: ((Int64) -> Void)?
+    /// "Board"). Answers nil once the chat is open (and the board closed),
+    /// and otherwise why it couldn't be, for the note to say.
+    var onOpenChat: ((Int64) async -> String?)?
 
     @Environment(ChatSyncCoordinator.self) private var coordinator
     @Environment(\.dismiss) private var dismiss
@@ -109,7 +110,14 @@ struct BoardView: View {
 
 
     @State private var editing: NoteDraft?
+    /// Whether the first read has answered, and whether the last one
+    /// failed: a wall nobody has read yet is not "empty", and neither is
+    /// one that couldn't be read (#211).
+    @State private var loaded = false
     @State private var loadFailed = false
+    /// A drag the server refused — the note goes back where it was, and
+    /// this says why.
+    @State private var wallFailure: String?
 
     private var currentUserID: Int64 { AppSettings.currentUserID ?? -1 }
 
@@ -127,11 +135,8 @@ struct BoardView: View {
                     BoardGround()
 
                     if notes.isEmpty {
-                        ContentUnavailableView(
-                            "The board is empty",
-                            systemImage: "square.grid.2x2",
-                            description: Text("Add a note — everyone in the family sees it."))
-                        .frame(width: geometry.size.width, height: geometry.size.height)
+                        emptyWall
+                            .frame(width: geometry.size.width, height: geometry.size.height)
                     }
 
                     ForEach(notes) { note in
@@ -145,7 +150,12 @@ struct BoardView: View {
                                 currentUserID: currentUserID),
                             boardSize: wall,
                             onMoved: { fraction in
-                                Task { await coordinator.updateNote(id: note.noteID, x: fraction.x, y: fraction.y) }
+                                Task {
+                                    if let failure = await coordinator.updateNote(
+                                        id: note.noteID, x: fraction.x, y: fraction.y) {
+                                        wallFailure = failure
+                                    }
+                                }
                             },
                             onTap: {
                                 editing = draft(for: note)
@@ -155,6 +165,23 @@ struct BoardView: View {
                 .frame(width: wall.width, height: wall.height, alignment: .topLeading)
                 }
                 .scrollBounceBehavior(.basedOnSize)
+            }
+            // A wall that is showing what this device held, because the
+            // read failed: said above it, with the way to read it again.
+            .safeAreaInset(edge: .top) {
+                if loadFailed, !notes.isEmpty {
+                    staleWallBar
+                }
+            }
+            // Its own alert, on its own view: the photo's below has a title
+            // of its own.
+            .alert(
+                Text(wallFailure ?? ""),
+                isPresented: Binding(
+                    get: { wallFailure != nil },
+                    set: { if !$0 { wallFailure = nil } })
+            ) {
+                Button("OK", role: .cancel) { wallFailure = nil }
             }
             .background(BoardGround())
             .navigationTitle("Board")
@@ -230,9 +257,59 @@ struct BoardView: View {
             .sheet(item: $editing) { draft in
                 editor(for: draft)
             }
-            .task(id: coordinator.currentFamilyKey) { await coordinator.loadBoard() }
-            .refreshable { await coordinator.loadBoard() }
+            // Another family's wall has not been read yet, whatever this
+            // one's state was.
+            .task(id: coordinator.currentFamilyKey) {
+                loaded = false
+                loadFailed = false
+                await load()
+            }
+            .refreshable { await load() }
         }
+    }
+
+    private func load() async {
+        let read = await coordinator.loadBoard()
+        loadFailed = !read
+        loaded = true
+    }
+
+    /// What a wall with no notes on it says: still reading, couldn't read,
+    /// or — only once it has been read — empty.
+    @ViewBuilder
+    private var emptyWall: some View {
+        if loadFailed {
+            ContentUnavailableView {
+                Label("Couldn't load the board", systemImage: "square.grid.2x2")
+            } description: {
+                Text("Check your connection and try again.")
+            } actions: {
+                Button("Retry") { Task { await load() } }
+                    .buttonStyle(.borderedProminent)
+            }
+        } else if !loaded {
+            ProgressView()
+        } else {
+            ContentUnavailableView(
+                "The board is empty",
+                systemImage: "square.grid.2x2",
+                description: Text("Add a note — everyone in the family sees it."))
+        }
+    }
+
+    private var staleWallBar: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "exclamationmark.circle")
+                .foregroundStyle(.red)
+            Text("Couldn't load the board")
+                .font(.callout)
+            Spacer(minLength: 0)
+            Button("Retry") { Task { await load() } }
+                .font(.callout)
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 8)
+        .background(.bar)
     }
 
     private func displayName(for userID: Int64) -> String {
@@ -241,6 +318,8 @@ struct BoardView: View {
             ?? String(localized: "Someone")
     }
 
+    /// Answers nil once the server has the note, and otherwise why not:
+    /// the editor stays open with what was typed until then (#211).
     private func save(
         draft: NoteDraft,
         text: String,
@@ -249,8 +328,7 @@ struct BoardView: View {
         font: NoteFont,
         event: EventEdit,
         lines: [DraftTaskLine]
-    ) {
-        editing = nil
+    ) async -> String? {
         let isEvent = draft.kind == .event
         let isList = draft.kind == .tasks
         // Only a list's, and sent only when they DIFFER from what the note
@@ -258,30 +336,27 @@ struct BoardView: View {
         // would make opening a list to read it an edit.
         let written = DraftTaskLine.written(lines)
         let held = draft.items.map { APIClient.TaskLineRequest(id: $0.id, text: $0.text) }
-        Task {
-            if let id = draft.noteID {
-                await coordinator.updateNote(
-                    id: id, text: text, color: color,
-                    size: size.patchName(replacing: draft.storedSize),
-                    font: font.patchName(replacing: draft.storedFont),
-                    // Only an event's, and only when they moved: the server
-                    // refuses all three on any other kind.
-                    startsAt: isEvent ? event.startsAt : nil,
-                    endsAt: isEvent ? .some(event.endsAt) : nil,
-                    place: isEvent ? event.place : nil,
-                    items: isList && written != held ? written : nil)
-            } else {
-                _ = await coordinator.addNote(
-                    text: text, color: color, size: size.name, font: font.name,
-                    x: draft.x, y: draft.y,
-                    startsAt: isEvent ? event.startsAt : nil,
-                    endsAt: isEvent ? event.endsAt : nil,
-                    place: isEvent && !event.place.isEmpty ? event.place : nil,
-                    // Empty is still a list — it is what makes the note
-                    // one (docs/protocol.md, "Board").
-                    items: isList ? written : nil)
-            }
+        if let id = draft.noteID {
+            return await coordinator.updateNote(
+                id: id, text: text, color: color,
+                size: size.patchName(replacing: draft.storedSize),
+                font: font.patchName(replacing: draft.storedFont),
+                // Only an event's, and only when they moved: the server
+                // refuses all three on any other kind.
+                startsAt: isEvent ? event.startsAt : nil,
+                endsAt: isEvent ? .some(event.endsAt) : nil,
+                place: isEvent ? event.place : nil,
+                items: isList && written != held ? written : nil)
         }
+        return await coordinator.addNote(
+            text: text, color: color, size: size.name, font: font.name,
+            x: draft.x, y: draft.y,
+            startsAt: isEvent ? event.startsAt : nil,
+            endsAt: isEvent ? event.endsAt : nil,
+            place: isEvent && !event.place.isEmpty ? event.place : nil,
+            // Empty is still a list — it is what makes the note
+            // one (docs/protocol.md, "Board").
+            items: isList ? written : nil)
     }
 
     /// The editor's view of one existing note.
@@ -299,17 +374,17 @@ struct BoardView: View {
             canEdit: draft.noteID == nil || draft.authorID == currentUserID,
             authorName: displayName(for: draft.authorID),
             onSave: { text, color, size, font, event, lines in
-                save(
+                await save(
                     draft: draft, text: text, color: color, size: size, font: font,
                     event: event, lines: lines)
             },
             onAnswer: { noteID, answer in
-                Task { await coordinator.answerEvent(id: noteID, answer: answer) }
+                await coordinator.answerEvent(id: noteID, answer: answer)
             },
             onTick: { noteID, itemID, done in
                 await coordinator.tickTask(noteID: noteID, itemID: itemID, done: done)
             },
-            onDelete: draft.noteID.map { id in { delete(id: id) } },
+            onDelete: draft.noteID.map { id in { await coordinator.deleteNote(id: id) } },
             currentUserID: currentUserID,
             onOpenChat: onOpenChat,
             mentionCandidates: mentionCandidates(matching:),
@@ -415,11 +490,6 @@ struct BoardView: View {
             x: 0.12 + slot * 0.03,
             y: 0.10 + slot * 0.06,
             authorID: currentUserID)
-    }
-
-    private func delete(id: Int64) {
-        editing = nil
-        Task { _ = await coordinator.deleteNote(id: id) }
     }
 
     /// Prepare, upload, pin — in that order, because the note may not exist
@@ -692,10 +762,12 @@ private struct NoteEditor: View {
     let draft: NoteDraft
     let canEdit: Bool
     let authorName: String
-    let onSave: (String, String, NoteSize, NoteFont, EventEdit, [DraftTaskLine]) -> Void
+    /// Answers nil once the note is saved, and otherwise why not — the
+    /// sheet stays open, with everything typed, until it is (#211).
+    let onSave: (String, String, NoteSize, NoteFont, EventEdit, [DraftTaskLine]) async -> String?
     /// Answering is its own act — any member may, so it does not go
-    /// through `onSave`, which is the author's.
-    var onAnswer: (Int64, String?) -> Void = { _, _ in }
+    /// through `onSave`, which is the author's. Answers nil once it landed.
+    var onAnswer: (Int64, String?) async -> String? = { _, _ in nil }
     /// Ticking a line is its own act too, and for the same reason: any
     /// member may, so it does not go through `onSave` either
     /// (docs/protocol.md, "Board").
@@ -704,11 +776,12 @@ private struct NoteEditor: View {
     /// trip: a tick the server refused has to go back to what the note
     /// says, and this sheet's copy of the note is the one it opened with.
     var onTick: (Int64, Int64, Bool) async -> Bool = { _, _, _ in false }
-    let onDelete: (() -> Void)?
+    /// Answers nil once the note is gone, and otherwise why not.
+    let onDelete: (() async -> String?)?
     /// Who is reading, and where a name goes — see the reader's view
     /// below (docs/protocol.md, "Board").
     var currentUserID: Int64 = -1
-    var onOpenChat: ((Int64) -> Void)?
+    var onOpenChat: ((Int64) async -> String?)?
     /// The members a half-typed `@` could mean, and what picking one
     /// writes into the text.
     var mentionCandidates: (String) -> [MentionDTO] = { _ in [] }
@@ -778,17 +851,22 @@ private struct NoteEditor: View {
     /// for is a picture the author thinks is coming. The web says both
     /// (docs/protocol.md, "Board").
     @State private var failure: String?
+    /// A save or delete on its way: Save turns into a spinner and the
+    /// sheet stays put until the server answers.
+    @State private var working = false
+    /// A name's chat being opened — it can take a round trip.
+    @State private var openingChat = false
 
     init(
         draft: NoteDraft,
         canEdit: Bool,
         authorName: String,
-        onSave: @escaping (String, String, NoteSize, NoteFont, EventEdit, [DraftTaskLine]) -> Void,
-        onAnswer: @escaping (Int64, String?) -> Void = { _, _ in },
+        onSave: @escaping (String, String, NoteSize, NoteFont, EventEdit, [DraftTaskLine]) async -> String?,
+        onAnswer: @escaping (Int64, String?) async -> String? = { _, _ in nil },
         onTick: @escaping (Int64, Int64, Bool) async -> Bool = { _, _, _ in false },
-        onDelete: (() -> Void)?,
+        onDelete: (() async -> String?)?,
         currentUserID: Int64 = -1,
-        onOpenChat: ((Int64) -> Void)? = nil,
+        onOpenChat: ((Int64) async -> String?)? = nil,
         mentionCandidates: @escaping (String) -> [MentionDTO] = { _ in [] },
         names: @escaping (Int64) -> String = { _ in "" },
         canDraw: Bool = false,
@@ -921,9 +999,59 @@ private struct NoteEditor: View {
         return draft.myAnswer
     }
 
+    /// A refused answer goes back to what it was, and says so — unless a
+    /// later tap has moved the picker on since.
     private func answer(_ choice: RsvpAnswer?, on noteID: Int64) {
-        answeredOverride = .some(choice?.name)
-        onAnswer(noteID, choice?.name)
+        let before = answeredOverride
+        let chosen: String?? = .some(choice?.name)
+        answeredOverride = chosen
+        failure = nil
+        Task {
+            if let refusal = await onAnswer(noteID, choice?.name) {
+                if answeredOverride == chosen { answeredOverride = before }
+                failure = refusal
+            }
+        }
+    }
+
+    private func save() {
+        guard !working else { return }
+        working = true
+        failure = nil
+        let event = EventEdit(
+            startsAt: isEvent ? startsAt : nil,
+            endsAt: isEvent && hasEnd ? endsAt : nil,
+            place: isEvent ? place : "")
+        Task {
+            let refusal = await onSave(text, color, size, font, event, lines)
+            working = false
+            if let refusal { failure = refusal } else { dismiss() }
+        }
+    }
+
+    private func delete() {
+        guard let onDelete, !working else { return }
+        working = true
+        failure = nil
+        Task {
+            let refusal = await onDelete()
+            working = false
+            if let refusal { failure = refusal } else { dismiss() }
+        }
+    }
+
+    /// A name's door. The board closes only once the chat is open; until
+    /// then this note stays, and a chat that couldn't be opened is said
+    /// here rather than after the board has already gone (#211).
+    private func openChat(_ userID: Int64) {
+        guard let onOpenChat, !openingChat else { return }
+        openingChat = true
+        failure = nil
+        Task {
+            let refusal = await onOpenChat(userID)
+            openingChat = false
+            if let refusal { failure = refusal }
+        }
     }
 
     /// WHO IS COMING, by name, in the note somebody has opened — grouped
@@ -1095,8 +1223,7 @@ private struct NoteEditor: View {
                             guard let userID = MemberMentions.userID(from: url) else {
                                 return .systemAction
                             }
-                            dismiss()
-                            onOpenChat?(userID)
+                            openChat(userID)
                             return .handled
                         })
                         Text("Written by \(authorName)")
@@ -1263,21 +1390,28 @@ private struct NoteEditor: View {
                         .animation(.spring(duration: 0.2), value: font)
                     }
                 }
-                if let onDelete, canEdit {
+                if onDelete != nil, canEdit {
                     Section {
                         Button("Delete Note", role: .destructive) { confirmDelete = true }
+                            .disabled(working)
                     }
                     .confirmationDialog(
                         "Delete this note?",
                         isPresented: $confirmDelete,
                         titleVisibility: .visible
                     ) {
-                        Button("Delete", role: .destructive) { onDelete() }
+                        Button("Delete", role: .destructive) { delete() }
                     }
                 }
             }
             .navigationTitle(navigationTitle)
             .navigationBarTitleDisplayMode(.inline)
+            // Swiping the sheet away mid-save would lose the words the
+            // save is there to keep, if it then failed.
+            .interactiveDismissDisabled(working)
+            .overlay {
+                if openingChat { ProgressView().controlSize(.large) }
+            }
             // The calendar copy is written once, when the sheet appears:
             // a ShareLink needs its file before anybody taps it.
             .onAppear { writeCalendarFile() }
@@ -1318,16 +1452,17 @@ private struct NoteEditor: View {
                 }
                 if canEdit {
                     ToolbarItem(placement: .confirmationAction) {
-                        Button("Save") {
-                            onSave(
-                                text, color, size, font,
-                                EventEdit(
-                                    startsAt: isEvent ? startsAt : nil,
-                                    endsAt: isEvent && hasEnd ? endsAt : nil,
-                                    place: isEvent ? place : ""),
-                                lines)
+                        Button {
+                            save()
+                        } label: {
+                            if working {
+                                ProgressView()
+                            } else {
+                                Text("Save")
+                            }
                         }
-                            .disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                        .accessibilityLabel(Text("Save"))
+                        .disabled(working || text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     }
                 }
             }
