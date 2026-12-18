@@ -403,6 +403,10 @@
         <item quantity="other">Не менее %1$d символов.</item>
     </plurals>
     <string name="e_leave_failed">Сейчас не удалось выйти. Попробуйте ещё раз.</string>
+    <string name="e_board_load_failed">Не удалось загрузить доску.</string>
+    <string name="e_board_save_failed">Не удалось сохранить. Попробуйте ещё раз.</string>
+    <string name="e_board_delete_failed">Не удалось удалить. Попробуйте ещё раз.</string>
+    <string name="e_board_move_failed">Не удалось переместить заметку. Попробуйте ещё раз.</string>
     <string name="s_leave_family_explanation_owner">Владельцем станет %1$s. Вы потеряете доступ к семейному чату и личным чатам; история вернётся, если вы вступите снова.</string>
     <string name="s_leave_family_explanation_last">Вы последний участник. Если выйти, семья и всё её содержимое будут удалены.</string>
     <string name="s_ownership_passed_on">Владелец сменился</string>

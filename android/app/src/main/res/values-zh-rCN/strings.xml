@@ -367,6 +367,10 @@
         <item quantity="other">至少使用 %1$d 个字符。</item>
     </plurals>
     <string name="e_leave_failed">暂时无法退出，请重试。</string>
+    <string name="e_board_load_failed">无法加载留言板。</string>
+    <string name="e_board_save_failed">无法保存，请重试。</string>
+    <string name="e_board_delete_failed">无法删除，请重试。</string>
+    <string name="e_board_move_failed">无法移动便签，请重试。</string>
     <string name="s_leave_family_explanation_owner">%1$s将成为所有者。你将失去家庭聊天和私聊的访问权限；重新加入后历史记录会恢复。</string>
     <string name="s_leave_family_explanation_last">你是最后一名成员。离开将删除这个家庭及其中的所有内容。</string>
     <string name="s_ownership_passed_on">所有权已转移</string>

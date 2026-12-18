@@ -379,6 +379,10 @@
         <item quantity="other">Mindestens %1$d Zeichen.</item>
     </plurals>
     <string name="e_leave_failed">Verlassen hat gerade nicht geklappt. Bitte erneut versuchen.</string>
+    <string name="e_board_load_failed">Die Pinnwand konnte nicht geladen werden.</string>
+    <string name="e_board_save_failed">Konnte nicht gespeichert werden. Bitte erneut versuchen.</string>
+    <string name="e_board_delete_failed">Konnte nicht gelöscht werden. Bitte erneut versuchen.</string>
+    <string name="e_board_move_failed">Die Notiz konnte nicht verschoben werden. Bitte erneut versuchen.</string>
     <string name="s_leave_family_explanation_owner">%1$s wird Besitzer:in. Du verlierst den Zugriff auf den Familien-Chat und deine Direktchats; dein Verlauf kehrt zurück, wenn du wieder beitrittst.</string>
     <string name="s_leave_family_explanation_last">Du bist das letzte Mitglied. Wenn du gehst, werden die Familie und alle Inhalte gelöscht.</string>
     <string name="s_ownership_passed_on">Besitz übergeben</string>

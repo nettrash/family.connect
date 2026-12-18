@@ -391,6 +391,10 @@
         <item quantity="other">Utilise au moins %1$d caractères.</item>
     </plurals>
     <string name="e_leave_failed">Impossible de quitter pour le moment. Réessayez.</string>
+    <string name="e_board_load_failed">Impossible de charger le tableau.</string>
+    <string name="e_board_save_failed">Impossible d’enregistrer. Réessayez.</string>
+    <string name="e_board_delete_failed">Impossible de supprimer. Réessayez.</string>
+    <string name="e_board_move_failed">Impossible de déplacer la note. Réessayez.</string>
     <string name="s_leave_family_explanation_owner">%1$s devient propriétaire. Vous perdrez l\'accès à la discussion familiale et à vos discussions directes ; votre historique revient si vous rejoignez.</string>
     <string name="s_leave_family_explanation_last">Vous êtes le dernier membre. Partir supprime la famille et tout son contenu.</string>
     <string name="s_ownership_passed_on">Propriété transmise</string>

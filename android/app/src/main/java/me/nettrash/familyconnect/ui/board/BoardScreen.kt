@@ -119,6 +119,9 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.style.TextAlign
+import me.nettrash.familyconnect.ui.components.BusyButtonContent
+import me.nettrash.familyconnect.ui.components.OfflineBanner
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -298,6 +301,10 @@ object NoteText {
 internal fun EventDialog(
     onDismiss: () -> Unit,
     onSave: (title: String, startsAt: String, endsAt: String?, place: String?) -> Unit,
+    /** Save is on its way: the dialog waits for the answer (#209). */
+    saving: Boolean = false,
+    /** Why the last Save did not land, said here with the typing kept. */
+    error: String? = null,
 ) {
     var title by remember { mutableStateOf("") }
     var place by remember { mutableStateOf("") }
@@ -347,7 +354,7 @@ internal fun EventDialog(
     }
 
     AlertDialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = { if (!saving) onDismiss() },
         title = { Text(stringResource(R.string.s_add_event)) },
         text = {
             Column {
@@ -395,6 +402,7 @@ internal fun EventDialog(
                     // A place is a name, not a sentence: every word.
                     keyboardOptions = ProseKeyboard.Words,
                 )
+                BoardDialogError(error)
             }
         },
         confirmButton = {
@@ -407,12 +415,24 @@ internal fun EventDialog(
                         place.trim().ifEmpty { null },
                     )
                 },
-                enabled = title.isNotBlank(),
-            ) { Text(stringResource(R.string.s_save)) }
+                enabled = title.isNotBlank() && !saving,
+            ) { BusyButtonContent(stringResource(R.string.s_save), busy = saving) }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.s_cancel)) }
+            TextButton(onClick = onDismiss, enabled = !saving) { Text(stringResource(R.string.s_cancel)) }
         },
+    )
+}
+
+/** A board dialog's own refusal, in the error colour under its fields (#209). */
+@Composable
+private fun BoardDialogError(message: String?) {
+    message ?: return
+    Spacer(Modifier.size(8.dp))
+    Text(
+        text = message,
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.error,
     )
 }
 
@@ -1267,10 +1287,23 @@ fun BoardScreen(
     val assistantConsentAsk by viewModel.assistantConsentAsk.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var editing by remember { mutableStateOf<NoteDraft?>(null) }
+    // A write on its way from the open note, and why the last one failed —
+    // fresh for every draft opened (#209).
+    var noteSaving by remember(editing) { mutableStateOf(false) }
+    var noteError by remember(editing) { mutableStateOf<Int?>(null) }
+    val loadFailed by viewModel.loadFailed.collectAsStateWithLifecycle()
+    val isOnline by viewModel.isOnline.collectAsStateWithLifecycle()
+    val socketState by viewModel.socketState.collectAsStateWithLifecycle()
+    // A move, or a name's chat, that did not happen (#209).
+    LaunchedEffect(Unit) {
+        viewModel.notices.collect { said -> Toast.makeText(context, said, Toast.LENGTH_SHORT).show() }
+    }
 
     LaunchedEffect(Unit) { viewModel.refresh() }
     val pinning by viewModel.pinning.collectAsStateWithLifecycle()
     var composingEvent by remember { mutableStateOf(false) }
+    var eventSaving by remember(composingEvent) { mutableStateOf(false) }
+    var eventError by remember(composingEvent) { mutableStateOf<Int?>(null) }
     val pinFailed by viewModel.pinFailed.collectAsStateWithLifecycle()
     // The system photo picker: no permission, no READ_MEDIA_IMAGES, the
     // same one the composer uses. A wall pins PICTURES, so images only
@@ -1381,10 +1414,13 @@ fun BoardScreen(
         },
     ) { padding ->
         val darkGround = isSystemInDarkTheme()
+        Column(modifier = Modifier.fillMaxSize().padding(padding)) {
+        // The chat's banner, over the wall too (#209).
+        OfflineBanner(isOnline = isOnline, socketState = socketState)
         BoxWithConstraints(
             modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
+                .fillMaxWidth()
+                .weight(1f)
                 // Cork, not the theme's surface: a wall is a wall
                 // (docs/protocol.md, "Board").
                 .then(with(BoardGround) { Modifier.boardGround(darkGround) }),
@@ -1399,7 +1435,23 @@ fun BoardScreen(
             val boardHeightPx = BoardWall.heightPx(visibleHeightPx)
             val wallHeight = with(density) { boardHeightPx.toDp() }
 
-            if (notes.isEmpty()) {
+            if (notes.isEmpty() && loadFailed) {
+                // Nothing held and nothing read: that is not an empty board
+                // (#209), and it can be read again from here.
+                Column(
+                    modifier = Modifier.align(Alignment.Center).padding(24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Text(
+                        text = stringResource(R.string.e_board_load_failed),
+                        style = MaterialTheme.typography.bodyMedium,
+                        textAlign = TextAlign.Center,
+                    )
+                    TextButton(onClick = viewModel::refresh) {
+                        Text(stringResource(R.string.s_retry))
+                    }
+                }
+            } else if (notes.isEmpty()) {
                 EmptyState(
                     icon = Icons.AutoMirrored.Outlined.StickyNote2,
                     title = stringResource(R.string.s_the_board_is_empty),
@@ -1455,14 +1507,20 @@ fun BoardScreen(
             }
             }
         }
+        }
     }
 
     if (composingEvent) {
         val slot = notes.size % NoteColors.palette.size
         EventDialog(
             onDismiss = { composingEvent = false },
+            saving = eventSaving,
+            error = eventError?.let { stringResource(it) },
             onSave = { title, startsAt, endsAt, place ->
-                composingEvent = false
+                // Open until the server answers (#209): a refusal is said
+                // here, and what was typed is still there to try again.
+                eventSaving = true
+                eventError = null
                 viewModel.addEvent(
                     title = title,
                     color = "blue",
@@ -1471,7 +1529,10 @@ fun BoardScreen(
                     place = place,
                     x = 0.12 + slot * 0.03,
                     y = 0.10 + slot * 0.06,
-                )
+                ) { landed ->
+                    eventSaving = false
+                    if (landed) composingEvent = false else eventError = R.string.e_board_save_failed
+                }
             },
         )
     }
@@ -1485,15 +1546,24 @@ fun BoardScreen(
                 else -> memberNames[draft.authorId] ?: stringResource(R.string.s_someone)
             },
             onDismiss = { editing = null },
+            saving = noteSaving,
+            error = noteError?.let { stringResource(it) },
             onSave = { text, color, size, font, lines ->
-                editing = null
+                // Open until the server answers (#209): a refusal is said
+                // in the dialog, and the typed text is still there.
+                noteSaving = true
+                noteError = null
+                val settled: (Boolean) -> Unit = { landed ->
+                    noteSaving = false
+                    if (landed) editing = null else noteError = R.string.e_board_save_failed
+                }
                 val isList = NoteKinds.isTasks(draft.kind)
                 val written = NoteTasks.written(lines)
                 if (draft.noteId == null) {
                     if (isList) {
-                        viewModel.addList(text, color, size, font, draft.x, draft.y, written)
+                        viewModel.addList(text, color, size, font, draft.x, draft.y, written, settled)
                     } else {
-                        viewModel.addNote(text, color, size, font, draft.x, draft.y)
+                        viewModel.addNote(text, color, size, font, draft.x, draft.y, settled)
                     }
                 } else {
                     // Sent only when they DIFFER: the lines are the
@@ -1504,10 +1574,13 @@ fun BoardScreen(
                     viewModel.editNote(
                         draft.noteId, text, color, size, font,
                         items = if (isList && written != held) written else null,
+                        onSettled = settled,
                     )
                 }
             },
-            onAnswer = { answer -> draft.noteId?.let { viewModel.answerEvent(it, answer) } },
+            onAnswer = { answer, onSettled ->
+                draft.noteId?.let { viewModel.answerEvent(it, answer, onSettled) }
+            },
             onTick = { itemId, done, onSettled ->
                 draft.noteId?.let { viewModel.tickTask(it, itemId, done, onSettled) }
             },
@@ -1532,8 +1605,12 @@ fun BoardScreen(
             },
             onDelete = draft.noteId?.let { id ->
                 {
-                    editing = null
-                    viewModel.deleteNote(id)
+                    noteSaving = true
+                    noteError = null
+                    viewModel.deleteNote(id) { landed ->
+                        noteSaving = false
+                        if (landed) editing = null else noteError = R.string.e_board_delete_failed
+                    }
                 }
             },
         )
@@ -1969,8 +2046,11 @@ internal fun NoteDialog(
     /**
      * Say whether this reader is coming — ANY member may, so it is not part
      * of the save, which is the author's (docs/protocol.md, "Board").
+     *
+     * The second argument hears whether it LANDED, as a tick's does: a
+     * refused answer goes back to what it was, and says so (#209).
      */
-    onAnswer: (String?) -> Unit = {},
+    onAnswer: (String?, (Boolean) -> Unit) -> Unit = { _, _ -> },
     /**
      * Tick or untick one line — ANY member may, for the same reason, so it
      * is not part of the save either (docs/protocol.md, "Board").
@@ -2006,6 +2086,10 @@ internal fun NoteDialog(
     /** Put a copy in this reader's own calendar. */
     onAddToCalendar: () -> Unit = {},
     onDelete: (() -> Unit)?,
+    /** A Save or Delete is on its way: the dialog waits for the answer (#209). */
+    saving: Boolean = false,
+    /** Why the last Save or Delete did not land, said here with the typing kept. */
+    error: String? = null,
 ) {
     // What the server refused, SAID rather than swallowed: a tick that
     // bounced puts its box back and a backdrop that never arrived leaves a
@@ -2064,7 +2148,12 @@ internal fun NoteDialog(
             onDismissRequest = { confirmDelete = false },
             title = { Text(stringResource(R.string.s_delete_this_note)) },
             confirmButton = {
-                TextButton(onClick = onDelete) {
+                // Back to the note, which waits for the answer and says a
+                // refusal (#209).
+                TextButton(onClick = {
+                    confirmDelete = false
+                    onDelete()
+                }) {
                     Text(stringResource(R.string.s_delete), color = MaterialTheme.colorScheme.error)
                 }
             },
@@ -2076,7 +2165,7 @@ internal fun NoteDialog(
     }
 
     AlertDialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = { if (!saving) onDismiss() },
         title = {
             Text(stringResource(NoteKinds.sheetTitle(draft.kind, isNew = draft.noteId == null)))
         },
@@ -2120,8 +2209,18 @@ internal fun NoteDialog(
                             SegmentedButton(
                                 selected = answered == option,
                                 onClick = {
+                                    val before = answered
                                     answered = option
-                                    onAnswer(option)
+                                    onAnswer(option) { landed ->
+                                        if (!landed) {
+                                            answered = before
+                                            Toast.makeText(
+                                                context,
+                                                R.string.s_couldnt_save_your_answer,
+                                                Toast.LENGTH_SHORT,
+                                            ).show()
+                                        }
+                                    }
                                 },
                                 shape = SegmentedButtonDefaults.itemShape(index, options.size),
                                 // Equal quarters, one line each. "No answer"
@@ -2615,27 +2714,28 @@ internal fun NoteDialog(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
+                BoardDialogError(error)
             }
         },
         confirmButton = {
             if (canEdit) {
                 TextButton(
                     onClick = { onSave(text.text, color, size, font, lines) },
-                    enabled = text.text.isNotBlank(),
+                    enabled = text.text.isNotBlank() && !saving,
                 ) {
-                    Text(stringResource(R.string.s_save))
+                    BusyButtonContent(stringResource(R.string.s_save), busy = saving)
                 }
             }
         },
         dismissButton = {
             Row {
                 if (onDelete != null && canEdit) {
-                    TextButton(onClick = { confirmDelete = true }) {
+                    TextButton(onClick = { confirmDelete = true }, enabled = !saving) {
                         Text(stringResource(R.string.s_delete), color = MaterialTheme.colorScheme.error)
                     }
                     Spacer(Modifier.width(8.dp))
                 }
-                TextButton(onClick = onDismiss) { Text(stringResource(R.string.s_cancel)) }
+                TextButton(onClick = onDismiss, enabled = !saving) { Text(stringResource(R.string.s_cancel)) }
             }
         },
     )

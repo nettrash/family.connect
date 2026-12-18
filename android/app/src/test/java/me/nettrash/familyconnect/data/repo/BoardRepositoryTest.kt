@@ -340,6 +340,23 @@ class BoardRepositoryTest {
         assertThat(settings.current.boardCursor(0L)).isEqualTo(10)
     }
 
+    /** A read that failed says so, so the screen does not call the wall
+     *  empty (#209) — first open and catch-up alike. */
+    @Test
+    fun `catch up says whether it read the wall`() = runTest(dispatcher) {
+        val repository = repository()
+        boardApi.readFailure = ApiResult.NetworkError(java.io.IOException("offline"))
+        assertThat(repository.catchUpBoard(serverMaxSeq = 5)).isFalse()
+
+        settings.setBoardCursor(0L, 4)
+        assertThat(repository.catchUpBoard(serverMaxSeq = 10)).isFalse()
+
+        boardApi.readFailure = null
+        assertThat(repository.catchUpBoard(serverMaxSeq = 10)).isTrue()
+        // Nothing new to read is caught up too.
+        assertThat(repository.catchUpBoard(serverMaxSeq = 4)).isTrue()
+    }
+
     /** A board the server says nothing has happened on costs no request. */
     @Test
     fun `catch up is skipped when the server cursor is not ahead`() = runTest(dispatcher) {

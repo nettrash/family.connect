@@ -299,6 +299,10 @@
     <string name="s_saved">Saved</string>
     <string name="s_edited">edited</string>
     <string name="e_leave_failed">Couldn\'t leave right now. Try again.</string>
+    <string name="e_board_load_failed">Couldn\'t load the board.</string>
+    <string name="e_board_save_failed">Couldn\'t save that. Try again.</string>
+    <string name="e_board_delete_failed">Couldn\'t delete that. Try again.</string>
+    <string name="e_board_move_failed">Couldn\'t move that note. Try again.</string>
     <string name="s_leave_family_explanation_owner">%1$s becomes the owner. You\'ll lose access to the family chat and your direct chats; your history returns if you rejoin.</string>
     <string name="s_leave_family_explanation_last">You\'re the only member left. Leaving deletes the family and everything in it.</string>
     <string name="s_ownership_passed_on">Ownership passed on</string>

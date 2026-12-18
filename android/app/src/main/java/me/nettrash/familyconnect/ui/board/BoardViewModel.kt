@@ -21,6 +21,8 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import me.nettrash.familyconnect.R
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -38,6 +40,9 @@ import me.nettrash.familyconnect.di.AppScope
 import me.nettrash.familyconnect.data.repo.MediaPrep
 import me.nettrash.familyconnect.data.net.ApiResult
 import me.nettrash.familyconnect.data.net.AttachmentApi
+import me.nettrash.familyconnect.data.net.ConnectivityObserver
+import me.nettrash.familyconnect.data.net.ws.ChatSocket
+import me.nettrash.familyconnect.data.net.ws.SocketState
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.CoroutineScope
 import android.net.Uri
@@ -70,7 +75,28 @@ class BoardViewModel @Inject constructor(
     private val attachmentApi: AttachmentApi,
     private val mediaPrep: MediaPrep,
     @param:AppScope private val appScope: CoroutineScope,
+    socket: ChatSocket,
+    connectivity: ConnectivityObserver,
 ) : ViewModel() {
+
+    /** The chat's offline banner, over the wall too (#209). */
+    val isOnline: StateFlow<Boolean> = connectivity.isOnline
+    val socketState: StateFlow<SocketState> = socket.state
+
+    /**
+     * The last read of the wall failed (#209). With nothing cached that is
+     * "Couldn't load the board", with Retry — never "The board is empty".
+     */
+    private val _loadFailed = MutableStateFlow(false)
+    val loadFailed: StateFlow<Boolean> = _loadFailed
+
+    /**
+     * One-shot sentences for the screen to toast: a move or a name's chat
+     * that did not happen (#209). Before, both failed without a word — a
+     * note that slid back where it was, a name that did nothing.
+     */
+    private val _notices = MutableSharedFlow<Int>(extraBufferCapacity = 4)
+    val notices: SharedFlow<Int> = _notices
 
     /** True while a picture is being prepared, uploaded and pinned. */
     private val _pinning = MutableStateFlow(false)
@@ -218,7 +244,7 @@ class BoardViewModel @Inject constructor(
         viewModelScope.launch {
             when (val result = chatRepository.createDirect(userId)) {
                 is ApiResult.Ok -> onOpened(result.value.id)
-                else -> Unit
+                else -> _notices.tryEmit(R.string.e_open_chat_failed)
             }
         }
     }
@@ -234,8 +260,9 @@ class BoardViewModel @Inject constructor(
             // THAT family's, and catching another family's board up to it
             // after a switch mid-read would skip or re-read the wrong range.
             val family = settings.state.first().familyKey
-            val serverMax = familyRepository.refreshFamily(family).okOrNull()?.maxBoardSeq ?: 0L
-            boardRepository.catchUpBoard(serverMax, family)
+            val read = familyRepository.refreshFamily(family).okOrNull()
+            val caughtUp = boardRepository.catchUpBoard(read?.maxBoardSeq ?: 0L, family)
+            _loadFailed.value = read == null || !caughtUp
         }
     }
 
@@ -258,8 +285,24 @@ class BoardViewModel @Inject constructor(
         }
     }
 
-    fun addNote(text: String, color: String, size: String, font: String, x: Double, y: Double) {
-        viewModelScope.launch { boardRepository.addNote(text, color, size, font, x, y) }
+    /*
+     * Every write below hears whether it LANDED ([onSettled]), as a tick
+     * already did (#209): the dialog it came from stays open until then, so
+     * a refusal is said in it and the typed text is still there. Before,
+     * the dialog closed at once and a write the server refused simply never
+     * appeared.
+     */
+
+    fun addNote(
+        text: String,
+        color: String,
+        size: String,
+        font: String,
+        x: Double,
+        y: Double,
+        onSettled: (Boolean) -> Unit = {},
+    ) {
+        viewModelScope.launch { onSettled(boardRepository.addNote(text, color, size, font, x, y)) }
     }
 
     /**
@@ -274,11 +317,14 @@ class BoardViewModel @Inject constructor(
         x: Double,
         y: Double,
         items: List<TaskLineRequest>,
+        onSettled: (Boolean) -> Unit = {},
     ) {
         viewModelScope.launch {
-            boardRepository.addNote(
-                text = title, color = color, size = size, font = font, x = x, y = y,
-                items = items,
+            onSettled(
+                boardRepository.addNote(
+                    text = title, color = color, size = size, font = font, x = x, y = y,
+                    items = items,
+                ),
             )
         }
     }
@@ -303,7 +349,10 @@ class BoardViewModel @Inject constructor(
 
     /** Anyone in the family may move any note. */
     fun moveNote(id: Long, x: Double, y: Double) {
-        viewModelScope.launch { boardRepository.updateNote(id, x = x, y = y) }
+        viewModelScope.launch {
+            // The note goes back where the server still has it; say why.
+            if (!boardRepository.updateNote(id, x = x, y = y)) _notices.tryEmit(R.string.e_board_move_failed)
+        }
     }
 
     /**
@@ -323,10 +372,13 @@ class BoardViewModel @Inject constructor(
          * one to read it is not an edit (docs/protocol.md, "Board").
          */
         items: List<TaskLineRequest>? = null,
+        onSettled: (Boolean) -> Unit = {},
     ) {
         viewModelScope.launch {
-            boardRepository.updateNote(
-                id, text = text, color = color, size = size, font = font, items = items,
+            onSettled(
+                boardRepository.updateNote(
+                    id, text = text, color = color, size = size, font = font, items = items,
+                ),
             )
         }
     }
@@ -343,25 +395,28 @@ class BoardViewModel @Inject constructor(
         place: String?,
         x: Double,
         y: Double,
+        onSettled: (Boolean) -> Unit = {},
     ) {
         viewModelScope.launch {
-            boardRepository.addNote(
-                text = title,
-                color = color,
-                size = NoteSizes.MEDIUM,
-                font = NoteFonts.PLAIN,
-                x = x,
-                y = y,
-                startsAt = startsAt,
-                endsAt = endsAt,
-                place = place,
+            onSettled(
+                boardRepository.addNote(
+                    text = title,
+                    color = color,
+                    size = NoteSizes.MEDIUM,
+                    font = NoteFonts.PLAIN,
+                    x = x,
+                    y = y,
+                    startsAt = startsAt,
+                    endsAt = endsAt,
+                    place = place,
+                ),
             )
         }
     }
 
     /** Answering is the SHARED act, like moving: any member may. */
-    fun answerEvent(id: Long, answer: String?) {
-        viewModelScope.launch { boardRepository.answerNote(id, answer) }
+    fun answerEvent(id: Long, answer: String?, onSettled: (Boolean) -> Unit = {}) {
+        viewModelScope.launch { onSettled(boardRepository.answerNote(id, answer)) }
     }
 
     /**
@@ -427,7 +482,7 @@ class BoardViewModel @Inject constructor(
         .map { AssistantConsent.offersBackdrop(it.assistantImages, it.assistantProcessor) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
 
-    fun deleteNote(id: Long) {
-        viewModelScope.launch { boardRepository.deleteNote(id) }
+    fun deleteNote(id: Long, onSettled: (Boolean) -> Unit = {}) {
+        viewModelScope.launch { onSettled(boardRepository.deleteNote(id)) }
     }
 }

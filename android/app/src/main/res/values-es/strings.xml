@@ -391,6 +391,10 @@
         <item quantity="other">Usa al menos %1$d caracteres.</item>
     </plurals>
     <string name="e_leave_failed">No se pudo salir ahora mismo. Inténtalo de nuevo.</string>
+    <string name="e_board_load_failed">No se pudo cargar el tablón.</string>
+    <string name="e_board_save_failed">No se pudo guardar. Inténtalo de nuevo.</string>
+    <string name="e_board_delete_failed">No se pudo eliminar. Inténtalo de nuevo.</string>
+    <string name="e_board_move_failed">No se pudo mover la nota. Inténtalo de nuevo.</string>
     <string name="s_leave_family_explanation_owner">%1$s pasa a ser el propietario. Perderás el acceso al chat familiar y a tus chats directos; tu historial vuelve si te unes de nuevo.</string>
     <string name="s_leave_family_explanation_last">Eres el único miembro que queda. Si te vas, se eliminarán la familia y todo su contenido.</string>
     <string name="s_ownership_passed_on">Propiedad transferida</string>

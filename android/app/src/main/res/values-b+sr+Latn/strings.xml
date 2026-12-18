@@ -384,6 +384,10 @@
         <item quantity="other">Koristi bar %1$d znakova.</item>
     </plurals>
     <string name="e_leave_failed">Trenutno nije uspelo napuštanje. Pokušajte ponovo.</string>
+    <string name="e_board_load_failed">Tabla ne može da se učita.</string>
+    <string name="e_board_save_failed">Čuvanje nije uspelo. Pokušajte ponovo.</string>
+    <string name="e_board_delete_failed">Brisanje nije uspelo. Pokušajte ponovo.</string>
+    <string name="e_board_move_failed">Beleška ne može da se pomeri. Pokušajte ponovo.</string>
     <string name="s_leave_family_explanation_owner">%1$s postaje vlasnik. Izgubićete pristup porodičnom ćaskanju i ličnim ćaskanjima; istorija se vraća ako se ponovo pridružite.</string>
     <string name="s_leave_family_explanation_last">Vi ste jedini preostali član. Odlaskom se porodica i sve u njoj brišu.</string>
     <string name="s_ownership_passed_on">Vlasništvo preneto</string>
