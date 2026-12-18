@@ -450,7 +450,10 @@ fun SettingsScreen(
                             tint = MaterialTheme.colorScheme.error,
                         )
                     },
-                    modifier = Modifier.clickable { confirmLeave = true },
+                    modifier = Modifier.clickable {
+                        viewModel.dismissDialogError()
+                        confirmLeave = true
+                    },
                 )
                 // The way in to another family, beside the way out of this
                 // one — present even with ONE family, which is the only
@@ -675,7 +678,10 @@ fun SettingsScreen(
                     Text(stringResource(R.string.s_your_other_devices_will_be_signed_out_this_one_stays_signe))
                 },
                 leadingContent = { Icon(Icons.Filled.Key, contentDescription = null) },
-                modifier = Modifier.clickable { changingPassword = true },
+                modifier = Modifier.clickable {
+                    viewModel.dismissDialogError()
+                    changingPassword = true
+                },
             )
             HorizontalDivider(
                 modifier = Modifier.padding(start = 16.dp),
@@ -719,10 +725,8 @@ fun SettingsScreen(
                     )
                 },
                 modifier = Modifier.clickable {
-                    // Clear any older failure first: the dialog closes
-                    // itself when one appears, and a stale one would shut
-                    // it the moment it opened.
-                    viewModel.dismissError()
+                    // No older failure in the dialog that opens.
+                    viewModel.dismissDialogError()
                     confirmDeleteAccount = true
                 },
             )
@@ -769,12 +773,22 @@ fun SettingsScreen(
     }
 
     if (confirmLeave) {
+        // The answer closes it (#209): it stays up while the request runs,
+        // and a refusal is said inside it rather than at the top of the page.
+        LaunchedEffect(state.leftFamily) {
+            if (state.leftFamily) confirmLeave = false
+        }
         // With several families the dialog names the one being left
         // (docs/protocol.md, "Several families"); with one it is today's
         // dialog, word for word.
         val severalFamilies = state.familyCount > 1
         AlertDialog(
-            onDismissRequest = { confirmLeave = false },
+            onDismissRequest = {
+                if (!state.busy) {
+                    confirmLeave = false
+                    viewModel.dismissDialogError()
+                }
+            },
             title = {
                 Text(
                     if (severalFamilies) {
@@ -795,28 +809,35 @@ fun SettingsScreen(
                 // what stays — except the last member, whose family goes
                 // with them, which is a different consequence altogether.
                 val successor = state.nextOwnerName
-                Text(
-                    when {
-                        severalFamilies && !(state.isOwner && successor == null) ->
-                            stringResource(R.string.s_leave_one_of_families_explanation)
-                        !state.isOwner -> stringResource(R.string.s_leave_family_explanation)
-                        successor != null ->
-                            stringResource(R.string.s_leave_family_explanation_owner, successor)
-                        else -> stringResource(R.string.s_leave_family_explanation_last)
-                    },
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        when {
+                            severalFamilies && !(state.isOwner && successor == null) ->
+                                stringResource(R.string.s_leave_one_of_families_explanation)
+                            !state.isOwner -> stringResource(R.string.s_leave_family_explanation)
+                            successor != null ->
+                                stringResource(R.string.s_leave_family_explanation_owner, successor)
+                            else -> stringResource(R.string.s_leave_family_explanation_last)
+                        },
+                    )
+                    DialogError(state.dialogError)
+                }
             },
             confirmButton = {
                 DestructiveTextButton(
                     label = stringResource(R.string.s_leave),
-                    onClick = {
-                        confirmLeave = false
-                        viewModel.leaveFamily()
-                    },
+                    enabled = !state.busy,
+                    onClick = viewModel::leaveFamily,
                 )
             },
             dismissButton = {
-                TextButton(onClick = { confirmLeave = false }) {
+                TextButton(
+                    onClick = {
+                        confirmLeave = false
+                        viewModel.dismissDialogError()
+                    },
+                    enabled = !state.busy,
+                ) {
                     Text(stringResource(R.string.s_cancel))
                 }
             },
@@ -854,25 +875,37 @@ fun SettingsScreen(
         )
     }
 
+    // Changed: the dialog closes and the snackbar says so. Decided by the
+    // state rather than a callback, so a rotation mid-request still closes it.
+    LaunchedEffect(state.passwordChanged) {
+        if (state.passwordChanged) {
+            changingPassword = false
+            currentPassword = ""
+            viewModel.acknowledgePasswordChanged()
+            snackbarHostState.showSnackbar(passwordChangedLabel)
+        }
+    }
     if (changingPassword) {
+        // Open until the server answers (#209): a wrong current password is
+        // said here, next to the field, instead of at the top of the page
+        // after the dialog had already closed.
         SetPasswordDialog(
             title = stringResource(R.string.s_change_password),
             explanation = stringResource(R.string.s_your_other_devices_will_be_signed_out_this_one_stays_signe),
             confirmLabel = stringResource(R.string.s_save),
             busy = state.busy,
             currentPassword = currentPassword,
-            onCurrentPasswordChange = { currentPassword = it },
+            onCurrentPasswordChange = {
+                currentPassword = it
+                viewModel.dismissDialogError()
+            },
+            serverProblem = state.dialogError,
             onDismiss = {
                 changingPassword = false
                 currentPassword = ""
+                viewModel.dismissDialogError()
             },
-            onConfirm = { password ->
-                viewModel.changePassword(currentPassword, password) {
-                    scope.launch { snackbarHostState.showSnackbar(passwordChangedLabel) }
-                }
-                changingPassword = false
-                currentPassword = ""
-            },
+            onConfirm = { password -> viewModel.changePassword(currentPassword, password) },
         )
     }
 
@@ -901,16 +934,17 @@ fun SettingsScreen(
     if (confirmDeleteAccount) {
         // The dialog stays up while the request is in flight — closing it
         // on tap would throw away a password the person may have to type
-        // again. Success navigates away (loggedOut); a failure closes it
-        // over the ErrorCard, which is where every other family action
-        // reports.
-        LaunchedEffect(state.error) {
-            if (state.error != null) confirmDeleteAccount = false
-        }
+        // again. Success navigates away (loggedOut); a failure is said
+        // inside it, with the password still typed (#209). It used to close
+        // over the error card at the top of the page, out of view.
         DeleteAccountDialog(
             isOwner = state.isOwner,
             busy = state.busy,
-            onDismiss = { confirmDeleteAccount = false },
+            error = state.dialogError,
+            onDismiss = {
+                confirmDeleteAccount = false
+                viewModel.dismissDialogError()
+            },
             onConfirm = viewModel::deleteAccount,
         )
     }
@@ -933,6 +967,8 @@ fun SettingsScreen(
 private fun DeleteAccountDialog(
     isOwner: Boolean,
     busy: Boolean,
+    /** Why the last try failed, said under the password (#209). */
+    error: String?,
     onDismiss: () -> Unit,
     onConfirm: (String) -> Unit,
 ) {
@@ -967,6 +1003,7 @@ private fun DeleteAccountDialog(
                     label = stringResource(R.string.s_password),
                     enabled = !busy,
                 )
+                DialogError(error)
             }
         },
         confirmButton = {
@@ -981,5 +1018,16 @@ private fun DeleteAccountDialog(
                 Text(stringResource(R.string.s_cancel))
             }
         },
+    )
+}
+
+/** A dialog's own failure, in the error colour under its fields (#209). */
+@Composable
+private fun DialogError(message: String?) {
+    message ?: return
+    Text(
+        text = message,
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.error,
     )
 }
