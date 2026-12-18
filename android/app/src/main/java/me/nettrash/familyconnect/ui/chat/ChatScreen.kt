@@ -395,6 +395,7 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.RadioButton
 import androidx.compose.foundation.text.selection.SelectionContainer
+import me.nettrash.familyconnect.ui.components.AssistantReportSheet
 import me.nettrash.familyconnect.ui.components.ReportSheet
 import androidx.compose.runtime.mutableStateSetOf
 import androidx.compose.material.icons.outlined.Shield
@@ -2299,6 +2300,20 @@ fun ChatScreen(
                 ) {
                     reportTarget = null
                 }
+            },
+        )
+    }
+
+    // The assistant's own sheet, to the people who run the server
+    // (docs/protocol.md, "Reporting the assistant"). Report on an assistant
+    // reply set this target but nothing drew it, so the tap did nothing
+    // (found in #209).
+    assistantReportTarget?.let { messageId ->
+        AssistantReportSheet(
+            supportContact = supportContact,
+            onDismiss = { assistantReportTarget = null },
+            onSubmit = { reason, note ->
+                viewModel.reportAssistant(messageId, reason, note) { assistantReportTarget = null }
             },
         )
     }
