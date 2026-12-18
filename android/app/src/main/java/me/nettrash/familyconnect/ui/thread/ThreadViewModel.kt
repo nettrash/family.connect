@@ -65,6 +65,8 @@ import me.nettrash.familyconnect.data.repo.AttachmentRepository
 import me.nettrash.familyconnect.data.repo.DocumentSaver
 import me.nettrash.familyconnect.data.repo.GallerySaver
 import me.nettrash.familyconnect.data.repo.MessageRepository
+import me.nettrash.familyconnect.data.repo.SessionEpoch
+import me.nettrash.familyconnect.data.settings.ReactionRecents
 import me.nettrash.familyconnect.data.settings.SettingsRepository
 import me.nettrash.familyconnect.ui.chat.AssistantConsent
 import me.nettrash.familyconnect.ui.chat.AssistantLookups
@@ -94,6 +96,8 @@ class ThreadViewModel @Inject constructor(
     transcriptRepository: TranscriptRepository,
     socket: ChatSocket,
     connectivity: ConnectivityObserver,
+    /** Habits are written only for the session they were made in. */
+    private val sessionEpoch: SessionEpoch = SessionEpoch(),
 ) : ViewModel() {
 
     data class State(
@@ -169,6 +173,101 @@ class ThreadViewModel @Inject constructor(
         combine(mentionRoster, chat) { roster, chatEntity ->
             GroupRules.mentionRoster(roster, chatEntity?.kind, chatEntity?.memberIds.orEmpty())
         }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    /** The assistant's reserved account: its replies are reported to the operator. */
+    val assistantUserId: StateFlow<Long?> = settings.state
+        .map { it.assistantUserId }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /** The operator's published contact, for the report sheets. */
+    val supportContact: StateFlow<String?> = settings.state
+        .map { it.supportContact }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    // -- The chat's message menu, in the thread too (#209) --------------------
+
+    /** Why a reply that failed for good was refused — the chat's "Message not sent" words. */
+    val sendRefusals: StateFlow<Map<String, String>> = messageRepository.sendRefusals
+
+    /** The reader's own reactions, for the full picker. */
+    internal val recentReactions = settings.reactionRecents
+
+    /** The reader's habits, for the capsule's extra reactions (#135). */
+    internal val reactionUsage = settings.reactionUsage
+
+    /** One more use of [emoji] — the chat's habit, kept from here too (#135). */
+    internal fun recordReactionUse(owner: ReactionRecents.Scope, emoji: String) {
+        val startedAt = sessionEpoch.current()
+        viewModelScope.launch {
+            sessionEpoch.whileCurrent(startedAt) { settings.recordReactionUse(owner, emoji) }
+        }
+    }
+
+    internal fun recordRecentReaction(owner: ReactionRecents.Scope, emoji: String) {
+        val startedAt = sessionEpoch.current()
+        viewModelScope.launch {
+            sessionEpoch.whileCurrent(startedAt) { settings.recordRecentReaction(owner, emoji) }
+        }
+    }
+
+    /** A reply that failed to send: once more, as in the chat. */
+    fun retry(clientMsgId: String) {
+        viewModelScope.launch { messageRepository.retry(clientMsgId) }
+    }
+
+    /** A reply that failed to send: gone, as in the chat. */
+    fun deleteFailed(clientMsgId: String) {
+        viewModelScope.launch { messageRepository.deleteFailed(clientMsgId) }
+    }
+
+    /**
+     * Rewrite one of the reader's own replies. [onSettled] hears whether it
+     * landed: the dialog it came from stays open until then and keeps the
+     * text when it did not.
+     */
+    fun edit(messageId: Long, body: String, onSettled: (Boolean) -> Unit) {
+        viewModelScope.launch { onSettled(messageRepository.edit(chatId, messageId, body)) }
+    }
+
+    fun closePoll(messageServerId: Long) {
+        viewModelScope.launch {
+            if (!messageRepository.closePoll(chatId, messageServerId)) {
+                _transientMessages.tryEmit(appContext.getString(R.string.e_close_poll_failed))
+            }
+        }
+    }
+
+    /** Block or unblock — the request first, never optimistic, as in the chat. */
+    fun setBlocked(userId: Long, blocked: Boolean) {
+        viewModelScope.launch {
+            val result = if (blocked) familyRepository.block(userId) else familyRepository.unblock(userId)
+            if (result !is ApiResult.Ok<*>) {
+                _transientMessages.tryEmit(appContext.getString(R.string.e_block_failed))
+            }
+        }
+    }
+
+    /** Report a member, naming the message — the chat's path. */
+    fun report(reportedUserId: Long, reason: String, messageId: Long?, onDone: () -> Unit) {
+        viewModelScope.launch {
+            if (familyRepository.report(reportedUserId, reason, messageId) is ApiResult.Ok<*>) {
+                onDone()
+            } else {
+                _transientMessages.tryEmit(appContext.getString(R.string.e_report_failed))
+            }
+        }
+    }
+
+    /** Report an assistant reply, to the operator — the chat's path. */
+    fun reportAssistant(messageId: Long, reason: String, note: String?, onDone: () -> Unit) {
+        viewModelScope.launch {
+            if (familyRepository.reportAssistant(messageId, reason, note) is ApiResult.Ok<*>) {
+                onDone()
+            } else {
+                _transientMessages.tryEmit(appContext.getString(R.string.e_report_failed))
+            }
+        }
+    }
 
     /** A tap on a name opens the one-to-one chat with that member. */
     fun openDirectChat(userId: Long, onOpened: (Long) -> Unit) {

@@ -404,7 +404,7 @@
     </plurals>
     <string name="e_leave_failed">Сейчас не удалось выйти. Попробуйте ещё раз.</string>
     <string name="e_board_load_failed">Не удалось загрузить доску.</string>
-    <string name="e_board_save_failed">Не удалось сохранить. Попробуйте ещё раз.</string>
+    <string name="e_save_try_again">Не удалось сохранить. Попробуйте ещё раз.</string>
     <string name="e_board_delete_failed">Не удалось удалить. Попробуйте ещё раз.</string>
     <string name="e_board_move_failed">Не удалось переместить заметку. Попробуйте ещё раз.</string>
     <string name="e_no_server_at">По адресу %1$s сервер Family Connect не ответил. Проверь адрес и сеть.</string>

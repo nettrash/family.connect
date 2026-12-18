@@ -300,7 +300,7 @@
     <string name="s_edited">edited</string>
     <string name="e_leave_failed">Couldn\'t leave right now. Try again.</string>
     <string name="e_board_load_failed">Couldn\'t load the board.</string>
-    <string name="e_board_save_failed">Couldn\'t save that. Try again.</string>
+    <string name="e_save_try_again">Couldn\'t save that. Try again.</string>
     <string name="e_board_delete_failed">Couldn\'t delete that. Try again.</string>
     <string name="e_board_move_failed">Couldn\'t move that note. Try again.</string>
     <string name="e_no_server_at">No Family Connect server answered at %1$s. Check the address and your network.</string>

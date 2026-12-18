@@ -392,7 +392,7 @@
     </plurals>
     <string name="e_leave_failed">Impossible de quitter pour le moment. Réessayez.</string>
     <string name="e_board_load_failed">Impossible de charger le tableau.</string>
-    <string name="e_board_save_failed">Impossible d’enregistrer. Réessayez.</string>
+    <string name="e_save_try_again">Impossible d’enregistrer. Réessayez.</string>
     <string name="e_board_delete_failed">Impossible de supprimer. Réessayez.</string>
     <string name="e_board_move_failed">Impossible de déplacer la note. Réessayez.</string>
     <string name="e_no_server_at">Aucun serveur Family Connect n’a répondu à %1$s. Vérifie l’adresse et ton réseau.</string>

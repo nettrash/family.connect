@@ -368,7 +368,7 @@
     </plurals>
     <string name="e_leave_failed">暂时无法退出，请重试。</string>
     <string name="e_board_load_failed">无法加载留言板。</string>
-    <string name="e_board_save_failed">无法保存，请重试。</string>
+    <string name="e_save_try_again">无法保存，请重试。</string>
     <string name="e_board_delete_failed">无法删除，请重试。</string>
     <string name="e_board_move_failed">无法移动便签，请重试。</string>
     <string name="e_no_server_at">%1$s 上没有 Family Connect 服务器响应。请检查地址和网络。</string>

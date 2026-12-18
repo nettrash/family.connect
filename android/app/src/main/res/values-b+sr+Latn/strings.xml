@@ -385,7 +385,7 @@
     </plurals>
     <string name="e_leave_failed">Trenutno nije uspelo napuštanje. Pokušajte ponovo.</string>
     <string name="e_board_load_failed">Tabla ne može da se učita.</string>
-    <string name="e_board_save_failed">Čuvanje nije uspelo. Pokušajte ponovo.</string>
+    <string name="e_save_try_again">Čuvanje nije uspelo. Pokušajte ponovo.</string>
     <string name="e_board_delete_failed">Brisanje nije uspelo. Pokušajte ponovo.</string>
     <string name="e_board_move_failed">Beleška ne može da se pomeri. Pokušajte ponovo.</string>
     <string name="e_no_server_at">Nijedan Family Connect server nije odgovorio na %1$s. Proveri adresu i mrežu.</string>

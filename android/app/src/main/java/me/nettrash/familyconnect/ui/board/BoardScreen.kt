@@ -1531,7 +1531,7 @@ fun BoardScreen(
                     y = 0.10 + slot * 0.06,
                 ) { landed ->
                     eventSaving = false
-                    if (landed) composingEvent = false else eventError = R.string.e_board_save_failed
+                    if (landed) composingEvent = false else eventError = R.string.e_save_try_again
                 }
             },
         )
@@ -1555,7 +1555,7 @@ fun BoardScreen(
                 noteError = null
                 val settled: (Boolean) -> Unit = { landed ->
                     noteSaving = false
-                    if (landed) editing = null else noteError = R.string.e_board_save_failed
+                    if (landed) editing = null else noteError = R.string.e_save_try_again
                 }
                 val isList = NoteKinds.isTasks(draft.kind)
                 val written = NoteTasks.written(lines)

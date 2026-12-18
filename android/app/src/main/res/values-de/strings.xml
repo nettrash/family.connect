@@ -380,7 +380,7 @@
     </plurals>
     <string name="e_leave_failed">Verlassen hat gerade nicht geklappt. Bitte erneut versuchen.</string>
     <string name="e_board_load_failed">Die Pinnwand konnte nicht geladen werden.</string>
-    <string name="e_board_save_failed">Konnte nicht gespeichert werden. Bitte erneut versuchen.</string>
+    <string name="e_save_try_again">Konnte nicht gespeichert werden. Bitte erneut versuchen.</string>
     <string name="e_board_delete_failed">Konnte nicht gelöscht werden. Bitte erneut versuchen.</string>
     <string name="e_board_move_failed">Die Notiz konnte nicht verschoben werden. Bitte erneut versuchen.</string>
     <string name="e_no_server_at">Unter %1$s hat kein Family Connect-Server geantwortet. Prüf die Adresse und dein Netzwerk.</string>

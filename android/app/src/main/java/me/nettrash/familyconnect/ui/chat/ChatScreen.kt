@@ -421,7 +421,7 @@ internal data class ReactionPickerTarget(
  * row underneath can be edited or swept while the sheet is up — and the
  * report is about what was there when somebody objected to it.
  */
-private data class ReportTarget(
+internal data class ReportTarget(
     val userId: Long,
     val displayName: String,
     val messageId: Long?,
@@ -3908,7 +3908,7 @@ private const val ANCHOR_SETTLE_MS = 32L
 private const val ANCHOR_VIEWPORT_TIMEOUT_MS = 1_000L
 
 /** How long a jumped-to bubble stays tinted. Same as iOS. */
-private const val HIGHLIGHT_MS = 1_600L
+internal const val HIGHLIGHT_MS = 1_600L
 
 /** The list slot kind a row reuses — see the `contentType` at the call site. */
 private val ChatListItem.contentType: String
@@ -3931,7 +3931,7 @@ private val ChatListItem.contentType: String
  * the jumped row, for its tint and its fade back out.
  */
 @Composable
-private fun jumpTint(jumped: Boolean, tint: Color): Color {
+internal fun jumpTint(jumped: Boolean, tint: Color): Color {
     val target = if (jumped) tint else Color.Transparent
     // Starts AT the target, as animateColorAsState's does: a row composed
     // while already jumped to shows its tint at once rather than fading in.

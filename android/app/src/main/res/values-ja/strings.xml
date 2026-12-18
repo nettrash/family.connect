@@ -368,7 +368,7 @@
     </plurals>
     <string name="e_leave_failed">今は退出できませんでした。もう一度お試しください。</string>
     <string name="e_board_load_failed">ボードを読み込めませんでした。</string>
-    <string name="e_board_save_failed">保存できませんでした。もう一度お試しください。</string>
+    <string name="e_save_try_again">保存できませんでした。もう一度お試しください。</string>
     <string name="e_board_delete_failed">削除できませんでした。もう一度お試しください。</string>
     <string name="e_board_move_failed">メモを移動できませんでした。もう一度お試しください。</string>
     <string name="e_no_server_at">%1$s でFamily Connectサーバが応答しませんでした。アドレスとネットワークを確認してください。</string>
