@@ -58,6 +58,7 @@ import kotlinx.coroutines.flow.filterNotNull
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import kotlinx.coroutines.test.setMain
 import me.nettrash.familyconnect.R
+import me.nettrash.familyconnect.data.db.MemberEntity
 import me.nettrash.familyconnect.data.db.AppDatabase
 import me.nettrash.familyconnect.data.db.ChatEntity
 import me.nettrash.familyconnect.data.db.MessageEntity
@@ -3977,5 +3978,26 @@ class ChatViewModelTest {
         viewModel.discardDocument(android.net.Uri.fromFile(created))
 
         assertThat(created.exists()).isFalse()
+    }
+
+    /**
+     * A tap on an @name whose direct chat can't be opened says so (#209),
+     * instead of a tap that does nothing.
+     */
+    @Test
+    fun aMentionWhoseChatCannotOpenSaysSo() = runTest(dispatcher) {
+        db.memberDao().upsertAll(listOf(MemberEntity(PEER, "ben", "Ben", "member")))
+        chatApi.createDirectResult = ApiResult.NetworkError(java.io.IOException("offline"))
+        val viewModel = newViewModel()
+        runCurrent()
+        val toasts = mutableListOf<String>()
+        backgroundScope.launch { viewModel.transientMessages.collect { toasts += it } }
+        var opened: Long? = null
+
+        viewModel.openDirectChat(PEER) { opened = it }
+        runCurrent()
+
+        assertThat(opened).isNull()
+        assertThat(toasts).containsExactly(app.getString(R.string.e_open_chat_failed))
     }
 }

@@ -395,6 +395,7 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.RadioButton
 import androidx.compose.foundation.text.selection.SelectionContainer
+import me.nettrash.familyconnect.ui.components.AssistantReportSheet
 import me.nettrash.familyconnect.ui.components.ReportSheet
 import androidx.compose.runtime.mutableStateSetOf
 import androidx.compose.material.icons.outlined.Shield
@@ -421,7 +422,7 @@ internal data class ReactionPickerTarget(
  * row underneath can be edited or swept while the sheet is up — and the
  * report is about what was there when somebody objected to it.
  */
-private data class ReportTarget(
+internal data class ReportTarget(
     val userId: Long,
     val displayName: String,
     val messageId: Long?,
@@ -710,8 +711,13 @@ fun ChatScreen(
     // asked at the moment of use exactly like the microphone below, and
     // the grant continues the capture. The rule itself is CaptureGate's,
     // pinned on the JVM.
-    var pendingCapture by remember { mutableStateOf<Uri?>(null) }
-    var pendingCaptureIsVideo by remember { mutableStateOf(false) }
+    //
+    // Saveable (#209): the camera app is another activity, and Android may
+    // rebuild this one while it is open — a rotation inside the camera, or
+    // the system taking the memory back. A plain `remember` came back null
+    // and the photo taken was dropped without a word. A Uri is Parcelable.
+    var pendingCapture by rememberSaveable { mutableStateOf<Uri?>(null) }
+    var pendingCaptureIsVideo by rememberSaveable { mutableStateOf(false) }
     val takePicture = rememberLauncherForActivityResult(
         ActivityResultContracts.TakePicture(),
     ) { ok ->
@@ -2298,6 +2304,20 @@ fun ChatScreen(
         )
     }
 
+    // The assistant's own sheet, to the people who run the server
+    // (docs/protocol.md, "Reporting the assistant"). Report on an assistant
+    // reply set this target but nothing drew it, so the tap did nothing
+    // (found in #209).
+    assistantReportTarget?.let { messageId ->
+        AssistantReportSheet(
+            supportContact = supportContact,
+            onDismiss = { assistantReportTarget = null },
+            onSubmit = { reason, note ->
+                viewModel.reportAssistant(messageId, reason, note) { assistantReportTarget = null }
+            },
+        )
+    }
+
     fullPickerTarget?.let { target ->
         ReactionSearchSheet(
             recents = recentReactions.choices,
@@ -3719,6 +3739,17 @@ internal fun MessageBubble(
                         },
                         onLongClick = { onLongPress(item, bubbleCoordinates.windowBounds()) },
                     )
+                } else if (entity.status == MessageStatus.FAILED) {
+                    // A message that never reached the server: the whole
+                    // bubble opens Retry/Delete (#209), not only the small
+                    // error mark beside the time. It has no id yet, so no
+                    // menu, reply or reaction applies to it.
+                    Modifier.clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClickLabel = stringResource(R.string.s_retry),
+                        onClick = { onFailedTap(entity.clientMsgId) },
+                    )
                 } else {
                     Modifier
                 },
@@ -3892,7 +3923,7 @@ private const val ANCHOR_SETTLE_MS = 32L
 private const val ANCHOR_VIEWPORT_TIMEOUT_MS = 1_000L
 
 /** How long a jumped-to bubble stays tinted. Same as iOS. */
-private const val HIGHLIGHT_MS = 1_600L
+internal const val HIGHLIGHT_MS = 1_600L
 
 /** The list slot kind a row reuses — see the `contentType` at the call site. */
 private val ChatListItem.contentType: String
@@ -3915,7 +3946,7 @@ private val ChatListItem.contentType: String
  * the jumped row, for its tint and its fade back out.
  */
 @Composable
-private fun jumpTint(jumped: Boolean, tint: Color): Color {
+internal fun jumpTint(jumped: Boolean, tint: Color): Color {
     val target = if (jumped) tint else Color.Transparent
     // Starts AT the target, as animateColorAsState's does: a row composed
     // while already jumped to shows its tint at once rather than fading in.

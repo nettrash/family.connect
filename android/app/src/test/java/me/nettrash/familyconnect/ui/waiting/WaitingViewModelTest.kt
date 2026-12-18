@@ -23,6 +23,7 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import me.nettrash.familyconnect.R
 import me.nettrash.familyconnect.data.net.ApiResult
 import me.nettrash.familyconnect.data.net.dto.FamilyDto
 import me.nettrash.familyconnect.data.net.dto.MeResponse
@@ -163,5 +164,31 @@ class WaitingViewModelTest {
         runCurrent()
 
         assertThat(viewModel.state.value.declined).isTrue()
+    }
+
+    /**
+     * A check that never reached the server says so, and the next one that
+     * gets an answer takes it away (#209) — before, it ended looking exactly
+     * like "still pending".
+     */
+    @Test
+    fun aCheckWithNoAnswerSaysSoUntilOneGetsAnswered() = runVmTest { viewModel ->
+        runCurrent()
+
+        authApi.meResult = ApiResult.NetworkError(java.io.IOException("offline"))
+        viewModel.refresh()
+        runCurrent()
+        assertThat(viewModel.state.value.error).isEqualTo(R.string.e_unreachable)
+        assertThat(viewModel.state.value.declined).isFalse()
+
+        authApi.meResult = ApiResult.HttpError(503, "unavailable", "down")
+        viewModel.refresh()
+        runCurrent()
+        assertThat(viewModel.state.value.error).isEqualTo(R.string.e_try_again)
+
+        authApi.meResult = pendingMe
+        viewModel.refresh()
+        runCurrent()
+        assertThat(viewModel.state.value.error).isNull()
     }
 }

@@ -391,6 +391,19 @@
         <item quantity="other">Usa al menos %1$d caracteres.</item>
     </plurals>
     <string name="e_leave_failed">No se pudo salir ahora mismo. Inténtalo de nuevo.</string>
+    <string name="e_board_load_failed">No se pudo cargar el tablón.</string>
+    <string name="e_save_try_again">No se pudo guardar. Inténtalo de nuevo.</string>
+    <string name="e_board_delete_failed">No se pudo eliminar. Inténtalo de nuevo.</string>
+    <string name="e_board_move_failed">No se pudo mover la nota. Inténtalo de nuevo.</string>
+    <string name="e_no_server_at">Ningún servidor de Family Connect respondió en %1$s. Comprueba la dirección y tu red.</string>
+    <string name="e_avatar_too_large">Esa foto es demasiado grande para este servidor.</string>
+    <string name="e_avatar_not_a_photo">Ese archivo no es una foto que podamos usar.</string>
+    <string name="e_avatar_unsupported">Este servidor aún no admite fotos de perfil: hay que actualizarlo.</string>
+    <string name="e_avatar_upload_failed">No se pudo subir la foto.</string>
+    <string name="e_server_problem_status">El servidor tuvo un problema (%1$d). Inténtalo de nuevo.</string>
+    <string name="e_server_problem">El servidor tuvo un problema. Inténtalo de nuevo en un momento.</string>
+    <string name="e_something_went_wrong">Algo salió mal. Inténtalo de nuevo.</string>
+    <string name="e_owner_only">Solo el propietario de la familia puede hacer eso.</string>
     <string name="s_leave_family_explanation_owner">%1$s pasa a ser el propietario. Perderás el acceso al chat familiar y a tus chats directos; tu historial vuelve si te unes de nuevo.</string>
     <string name="s_leave_family_explanation_last">Eres el único miembro que queda. Si te vas, se eliminarán la familia y todo su contenido.</string>
     <string name="s_ownership_passed_on">Propiedad transferida</string>

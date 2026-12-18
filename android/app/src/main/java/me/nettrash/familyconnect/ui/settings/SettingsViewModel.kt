@@ -16,6 +16,7 @@
 
 package me.nettrash.familyconnect.ui.settings
 
+import me.nettrash.familyconnect.util.Refusals
 import android.content.Context
 import dagger.hilt.android.qualifiers.ApplicationContext
 import me.nettrash.familyconnect.R
@@ -106,6 +107,17 @@ class SettingsViewModel @Inject constructor(
         val nextOwnerName: String? = null,
         /** Who the family actually went to, once it has gone. */
         val handedOverTo: String? = null,
+        /** Leaving answered: the confirmation closes. */
+        val leftFamily: Boolean = false,
+        /**
+         * Why the open dialog's request failed — change password, leave,
+         * delete account — said INSIDE that dialog, which stays open
+         * (#209). The page's error card sits at the top of a long page,
+         * out of view, and closing the dialog threw away a typed password.
+         */
+        val dialogError: String? = null,
+        /** The password was changed: the dialog closes and the snackbar says so. */
+        val passwordChanged: Boolean = false,
         val uploadingAvatar: Boolean = false,
         val avatarError: String? = null,
         /**
@@ -401,15 +413,15 @@ class SettingsViewModel @Inject constructor(
      * Same wording as iOS.
      */
     private fun uploadFailure(result: ApiResult.HttpError): String = when {
-        result.code == "avatar_too_large" -> "That photo is too large."
-        result.code == "invalid_image" -> "That file isn't a photo we can use."
+        result.code == "avatar_too_large" -> appContext.getString(R.string.e_avatar_too_large)
+        result.code == "invalid_image" -> appContext.getString(R.string.e_avatar_not_a_photo)
         // The endpoint itself is missing: a server built before profile
         // pictures existed. The handler answers 404 only for GETs of
         // someone else's picture, so on PUT/DELETE this is always the
         // route being absent.
-        result.status == 404 -> "This server doesn't support profile pictures yet — it needs updating."
-        result.status >= 500 -> "The server had a problem (${result.status}). Try again."
-        else -> result.message ?: "Couldn't upload the photo."
+        result.status == 404 -> appContext.getString(R.string.e_avatar_unsupported)
+        result.status >= 500 -> appContext.getString(R.string.e_server_problem_status, result.status)
+        else -> Refusals.say(appContext, result, R.string.e_avatar_upload_failed)
     }
 
     fun dismissAvatarError() {
@@ -433,7 +445,7 @@ class SettingsViewModel @Inject constructor(
                     onSuccess()
                 }
                 is ApiResult.HttpError -> _state.update {
-                    it.copy(error = result.message ?: appContext.getString(R.string.e_birthday_failed))
+                    it.copy(error = Refusals.say(appContext, result, R.string.e_birthday_failed))
                 }
                 is ApiResult.NetworkError -> _state.update {
                     it.copy(error = appContext.getString(R.string.e_unreachable))
@@ -452,7 +464,7 @@ class SettingsViewModel @Inject constructor(
                     onSuccess()
                 }
                 is ApiResult.HttpError -> _state.update {
-                    it.copy(error = result.message ?: appContext.getString(R.string.e_birthday_failed))
+                    it.copy(error = Refusals.say(appContext, result, R.string.e_birthday_failed))
                 }
                 is ApiResult.NetworkError -> _state.update {
                     it.copy(error = appContext.getString(R.string.e_unreachable))
@@ -472,22 +484,30 @@ class SettingsViewModel @Inject constructor(
     }
 
     fun leaveFamily() {
+        if (_state.value.busy) return
         viewModelScope.launch {
+            _state.update { it.copy(busy = true, dialogError = null) }
             when (val result = familyRepository.leave()) {
                 // An owner who leaves hands the family on and is told to
                 // whom; everybody else simply leaves. Either way
                 // SessionRepository has emitted RemovedFromFamily and the
                 // nav host reroutes, so the name is shown on the way out.
-                is ApiResult.Ok -> _state.update { it.copy(handedOverTo = result.value) }
+                is ApiResult.Ok -> _state.update {
+                    it.copy(busy = false, leftFamily = true, handedOverTo = result.value)
+                }
                 // No `owner_cannot_leave` branch: that error is RETIRED
                 // and no endpoint raises it any more. The app used to
                 // explain a rule the server had stopped enforcing
                 // (docs/protocol.md, `POST /families/leave`).
                 is ApiResult.HttpError -> _state.update {
-                    it.copy(error = result.message ?: appContext.getString(R.string.e_leave_failed))
+                    it.copy(
+                        busy = false,
+                        dialogError = Refusals.say(appContext, result, R.string.e_leave_failed),
+                    )
                 }
-                is ApiResult.NetworkError ->
-                    _state.update { it.copy(error = appContext.getString(R.string.e_unreachable)) }
+                is ApiResult.NetworkError -> _state.update {
+                    it.copy(busy = false, dialogError = appContext.getString(R.string.e_unreachable))
+                }
             }
         }
     }
@@ -497,30 +517,41 @@ class SettingsViewModel @Inject constructor(
      * is not proof of knowing it (protocol.md, "Auth"). Every OTHER device
      * of mine is signed out server-side; this one keeps its session.
      */
-    fun changePassword(current: String, new: String, onSuccess: () -> Unit = {}) {
+    fun changePassword(current: String, new: String) {
+        if (_state.value.busy) return
         viewModelScope.launch {
-            _state.update { it.copy(busy = true, error = null) }
+            _state.update { it.copy(busy = true, dialogError = null) }
             when (val result = authApi.changePassword(current, new)) {
-                is ApiResult.Ok -> onSuccess()
+                is ApiResult.Ok -> _state.update { it.copy(passwordChanged = true) }
                 is ApiResult.HttpError ->
                     _state.update {
                         it.copy(
-                            error = if (result.status == 401) {
+                            dialogError = if (result.status == 401) {
                                 // A 401 here means the CURRENT password was
                                 // wrong, not that the session died —
                                 // treating it as a dead session would sign
                                 // the user out over a typo.
                                 appContext.getString(R.string.e_wrong_current_password)
                             } else {
-                                result.message ?: appContext.getString(R.string.e_change_password_failed)
+                                Refusals.say(appContext, result, R.string.e_change_password_failed)
                             },
                         )
                     }
                 is ApiResult.NetworkError ->
-                    _state.update { it.copy(error = appContext.getString(R.string.e_unreachable)) }
+                    _state.update { it.copy(dialogError = appContext.getString(R.string.e_unreachable)) }
             }
             _state.update { it.copy(busy = false) }
         }
+    }
+
+    /** The changed-password snackbar has been shown. */
+    fun acknowledgePasswordChanged() {
+        _state.update { it.copy(passwordChanged = false) }
+    }
+
+    /** A dialog opened or closed, or its input changed: its old error goes. */
+    fun dismissDialogError() {
+        _state.update { it.copy(dialogError = null) }
     }
 
     fun logout() {
@@ -548,7 +579,7 @@ class SettingsViewModel @Inject constructor(
     fun deleteAccount(password: String) {
         if (_state.value.busy) return
         viewModelScope.launch {
-            _state.update { it.copy(busy = true, error = null) }
+            _state.update { it.copy(busy = true, dialogError = null) }
             when (val result = sessionRepository.deleteAccount(password)) {
                 is ApiResult.Ok -> _state.update { it.copy(busy = false, loggedOut = true) }
                 is ApiResult.HttpError -> _state.update {
@@ -560,15 +591,15 @@ class SettingsViewModel @Inject constructor(
                         // sign-in — telling somebody their password was
                         // wrong as the app signs them out explains
                         // nothing.
-                        error = if (result.code == ApiClient.INVALID_CREDENTIALS) {
+                        dialogError = if (result.code == ApiClient.INVALID_CREDENTIALS) {
                             appContext.getString(R.string.e_wrong_password)
                         } else {
-                            result.message ?: appContext.getString(R.string.e_delete_account_failed)
+                            Refusals.say(appContext, result, R.string.e_delete_account_failed)
                         },
                     )
                 }
                 is ApiResult.NetworkError -> _state.update {
-                    it.copy(busy = false, error = appContext.getString(R.string.e_unreachable))
+                    it.copy(busy = false, dialogError = appContext.getString(R.string.e_unreachable))
                 }
             }
         }

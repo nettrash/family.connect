@@ -53,6 +53,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import me.nettrash.familyconnect.R
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
@@ -229,7 +230,8 @@ class FamilyAdminPicturesTest {
         runCurrent()
 
         assertThat(viewModel.state.value.aiVision).isFalse()
-        assertThat(viewModel.state.value.error).isEqualTo("not the owner")
+        // A known reason, in the app's words (#209).
+        assertThat(viewModel.state.value.error).isEqualTo(RuntimeEnvironment.getApplication().getString(R.string.e_owner_only))
         assertThat(viewModel.state.value.busy).isFalse()
     }
 
@@ -387,7 +389,9 @@ class FamilyAdminPicturesTest {
         runCurrent()
 
         assertThat(viewModel.state.value.aiHistoryPhotos).isFalse()
-        assertThat(viewModel.state.value.error).isEqualTo("ai_history_photos needs ai_vision")
+        // The app's own sentence for the action, never the server's English (#209).
+        assertThat(viewModel.state.value.error)
+            .isEqualTo(RuntimeEnvironment.getApplication().getString(R.string.e_change_assistant_history_photos_failed))
         assertThat(viewModel.state.value.busy).isFalse()
     }
 }

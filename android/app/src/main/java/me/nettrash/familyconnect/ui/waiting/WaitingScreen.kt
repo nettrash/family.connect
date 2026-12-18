@@ -14,6 +14,7 @@ package me.nettrash.familyconnect.ui.waiting
 
 import me.nettrash.familyconnect.ui.components.readableColumn
 import me.nettrash.familyconnect.R
+import me.nettrash.familyconnect.ui.auth.LogOutButton
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloat
@@ -62,6 +63,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 fun WaitingScreen(
     onApproved: () -> Unit,
     onBackToGate: () -> Unit,
+    /** "Log out" has signed out (#209). */
+    onLoggedOut: () -> Unit,
     viewModel: WaitingViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -198,9 +201,23 @@ fun WaitingScreen(
                                 }
                             }
                         }
+                        // A check that never got an answer says so (#209),
+                        // instead of ending like "still pending".
+                        state.error?.let { error ->
+                            Text(
+                                text = stringResource(error),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.error,
+                                textAlign = TextAlign.Center,
+                            )
+                        }
                     }
                 }
             }
+            // The way out for a request that is never answered, or the
+            // wrong account (#209) — below either state, as on iPhone.
+            Spacer(Modifier.height(32.dp))
+            LogOutButton(onLoggedOut = onLoggedOut)
         }
     }
 }

@@ -367,6 +367,19 @@
         <item quantity="other">%1$d 文字以上にしてください。</item>
     </plurals>
     <string name="e_leave_failed">今は退出できませんでした。もう一度お試しください。</string>
+    <string name="e_board_load_failed">ボードを読み込めませんでした。</string>
+    <string name="e_save_try_again">保存できませんでした。もう一度お試しください。</string>
+    <string name="e_board_delete_failed">削除できませんでした。もう一度お試しください。</string>
+    <string name="e_board_move_failed">メモを移動できませんでした。もう一度お試しください。</string>
+    <string name="e_no_server_at">%1$s でFamily Connectサーバが応答しませんでした。アドレスとネットワークを確認してください。</string>
+    <string name="e_avatar_too_large">その写真はこのサーバには大きすぎます。</string>
+    <string name="e_avatar_not_a_photo">そのファイルは使える写真ではありません。</string>
+    <string name="e_avatar_unsupported">このサーバはまだプロフィール写真に対応していません。更新が必要です。</string>
+    <string name="e_avatar_upload_failed">写真をアップロードできませんでした。</string>
+    <string name="e_server_problem_status">サーバで問題が起きました（%1$d）。もう一度お試しください。</string>
+    <string name="e_server_problem">サーバで問題が起きました。しばらくしてからお試しください。</string>
+    <string name="e_something_went_wrong">問題が起きました。もう一度お試しください。</string>
+    <string name="e_owner_only">これができるのはファミリーのオーナーだけです。</string>
     <string name="s_leave_family_explanation_owner">%1$sさんがオーナーになります。家族チャットと個別チャットにアクセスできなくなります。再参加すれば履歴は戻ります。</string>
     <string name="s_leave_family_explanation_last">残っているメンバーはあなただけです。退出すると家族とその中身がすべて削除されます。</string>
     <string name="s_ownership_passed_on">オーナー権限を引き継ぎました</string>

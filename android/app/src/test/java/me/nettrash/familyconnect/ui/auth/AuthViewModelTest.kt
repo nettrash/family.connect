@@ -155,6 +155,25 @@ class AuthViewModelTest {
         assertThat(viewModel.state.value.usernameError).isNull()
     }
 
+    /** Never "Request failed (HTTP 500)", and never the server's English (#209). */
+    @Test
+    fun otherRefusalsAreSaidInTheAppsOwnWords() = runTest(dispatcher) {
+        authApi.loginResult = ApiResult.HttpError(500, null, "database is down")
+        val viewModel = newViewModel()
+        viewModel.onUsernameChange("anna")
+        viewModel.onPasswordChange("password123")
+
+        viewModel.submit()
+        advanceUntilIdle()
+        assertThat(viewModel.state.value.generalError)
+            .isEqualTo("The server had a problem. Try again in a moment.")
+
+        authApi.loginResult = ApiResult.HttpError(400, "validation", "username must be 3-32 characters")
+        viewModel.submit()
+        advanceUntilIdle()
+        assertThat(viewModel.state.value.generalError).isEqualTo("Something went wrong. Try again.")
+    }
+
     @Test
     fun successfulLoginExposesTheReconciledStatusForRouting() = runTest(dispatcher) {
         authApi.loginResult = ApiResult.Ok(AuthResponse("tok", userDto(7, "anna")))

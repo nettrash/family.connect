@@ -1369,6 +1369,11 @@ fun SetPasswordDialog(
     /** Shown above the new-password fields when a current one is needed. */
     currentPassword: String? = null,
     onCurrentPasswordChange: ((String) -> Unit)? = null,
+    /**
+     * The server's answer to the last Save, when it refused — said here,
+     * where the fields are, rather than behind the dialog (#209).
+     */
+    serverProblem: String? = null,
 ) {
     var password by remember { mutableStateOf("") }
     var confirmation by remember { mutableStateOf("") }
@@ -1407,7 +1412,7 @@ fun SetPasswordDialog(
                     label = stringResource(R.string.s_confirm_new_password),
                     contentType = ContentType.NewPassword,
                 )
-                problem?.let {
+                (problem ?: serverProblem)?.let {
                     Text(
                         text = it,
                         style = MaterialTheme.typography.bodySmall,

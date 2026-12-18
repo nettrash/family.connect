@@ -51,6 +51,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import me.nettrash.familyconnect.R
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
@@ -282,7 +283,8 @@ class FamilyAdminLookupsTest {
         runCurrent()
 
         assertThat(viewModel.state.value.aiLookups).isFalse()
-        assertThat(viewModel.state.value.error).isEqualTo("only the owner may do that")
+        // A known reason, in the app's words (#209).
+        assertThat(viewModel.state.value.error).isEqualTo(RuntimeEnvironment.getApplication().getString(R.string.e_owner_only))
         assertThat(settings.current.familyAiLookups).isFalse()
     }
 }

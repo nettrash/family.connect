@@ -24,6 +24,7 @@ import me.nettrash.familyconnect.data.settings.SettingsState
 import me.nettrash.familyconnect.testutil.FakeAuthApi
 import me.nettrash.familyconnect.testutil.FakeSettingsRepository
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.junit.After
@@ -55,6 +56,23 @@ class ServerSetupViewModelTest {
 
         assertThat(viewModel.state.value.url).isEqualTo("https://fc.nettrash.me")
         assertThat(viewModel.state.value.isCleartext).isFalse()
+    }
+
+    /** In the reader's language, with the address in it (#209). */
+    @Test
+    @Config(qualifiers = "fr")
+    fun noServerAnsweringIsSaidInTheReadersLanguage() = runTest(dispatcher) {
+        val viewModel = ServerSetupViewModel(RuntimeEnvironment.getApplication(), authApi, FakeSettingsRepository())
+        advanceUntilIdle()
+        viewModel.onUrlChange("https://chat.example.com")
+
+        viewModel.probeAndSave()
+        advanceUntilIdle()
+
+        assertThat(viewModel.state.value.error).isEqualTo(
+            "Aucun serveur Family Connect n’a répondu à https://chat.example.com. Vérifie l’adresse et ton réseau.",
+        )
+        assertThat(viewModel.state.value.showSaveAnyway).isTrue()
     }
 
     @Test

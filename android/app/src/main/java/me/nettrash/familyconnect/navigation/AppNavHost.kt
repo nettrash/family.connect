@@ -7,9 +7,9 @@
  * the session-event reroutes (Expired → AUTH, RemovedFromFamily →
  * FAMILY_GATE) which clear the entire back stack — after either event
  * the old stack refers to state that no longer exists — and the push-tap
- * deep link (PendingRoute), consumed exactly once and only when the
- * start destination is CHAT_LIST (any other start means there is no
- * family UI to deep-link into).
+ * deep link (PendingRoute), consumed exactly once and followed only while
+ * the CURRENT session is in a family ([inFamilyUi]); any other status
+ * means there is no family UI to deep-link into.
  *
  * Routes are plain strings (navigation-compose's string API) — typed
  * routes would drag in a serialization plugin dependency on the nav
@@ -166,19 +166,44 @@ fun startDestinationFor(status: FamilyStatus): String = when (status) {
 }
 
 /**
- * Whether picking a share target may navigate to that chat NOW.
+ * Whether the family UI is up NOW: what decides if picking a share target
+ * opens that chat, if a call brings up the call screen, and if a push tap
+ * is followed.
  *
  * The same status → route rule [startDestinationFor] pins, evaluated on
  * the CURRENT session status — never the frozen boot start destination:
- * someone who logged in or joined a family after boot has a live chat UI
- * even though the NavHost was composed with a gate route as its start,
- * and [MainViewModel.onShared] admits their share off a FRESH snapshot.
- * Gating on the boot route stranded that share's targeted stash with no
- * visible outcome. Null (no emission yet) never navigates. Pure —
- * pinned by unit tests.
+ * someone who logged in, joined a family or was approved after boot has a
+ * live chat UI even though the NavHost was composed with a gate route as
+ * its start. Gating on the boot route stranded a share's targeted stash
+ * with no visible outcome, and left every call and every notification tap
+ * dead until the process died (#209). Null (no emission yet) is not the
+ * family UI. Pure — pinned by unit tests.
  */
-fun shareNavigatesToChat(status: FamilyStatus?): Boolean =
+fun inFamilyUi(status: FamilyStatus?): Boolean =
     status != null && startDestinationFor(status) == Routes.CHAT_LIST
+
+/** What a push tap does, given the session status NOW. */
+enum class PendingRouteGate {
+    /** No status yet: keep the tap until there is one. */
+    WAIT,
+
+    /** In a family: follow it. */
+    FOLLOW,
+
+    /**
+     * Signed out, without a family, or waiting for approval: the tap opened
+     * the app, which is all such a person can get. Consumed — replaying a
+     * stale tap after a later login would be surprising, not helpful.
+     */
+    DROP,
+}
+
+/** [PendingRouteGate] for a status. Pure — pinned by unit tests. */
+fun pendingRouteGate(status: FamilyStatus?): PendingRouteGate = when {
+    status == null -> PendingRouteGate.WAIT
+    inFamilyUi(status) -> PendingRouteGate.FOLLOW
+    else -> PendingRouteGate.DROP
+}
 
 /**
  * The share flow as the overlay draws it: NOTHING while the video recorder
@@ -198,7 +223,6 @@ fun AppNavHost(
     sessionEvents: SharedFlow<SessionEvent>,
     pendingRoute: PendingRoute? = null,
     onPendingRouteConsumed: () -> Unit = {},
-    isOwner: Boolean = false,
     /** The one voice call this device can be on; the call screen follows it. */
     callState: StateFlow<CallState>? = null,
     /** The OS-share flow — null when no share is in progress (MainViewModel). */
@@ -209,23 +233,30 @@ fun AppNavHost(
     onCallBack: (PendingRoute.CallBack) -> Unit = {},
     /** The picker was dismissed: the share (and its cache files) is discarded. */
     onShareCancelled: () -> Unit = {},
-    /** LIVE session status — the share picker's navigation gate (see [shareNavigatesToChat]). */
+    /**
+     * LIVE session status — whether the family UI is up ([inFamilyUi]), for
+     * calls, push taps and the share picker, and whether this is the owner.
+     */
     sessionStatus: StateFlow<FamilyStatus?>? = null,
     /** The video recorder is open: the share sheets wait (see [shownShareFlow]). */
     holdShare: Boolean = false,
 ) {
     val navController = rememberNavController()
+    // The session as it is NOW, not as it was at boot (#209): someone who
+    // signs in, joins or is approved after the app started has the family
+    // UI, and owns or does not own the family shown.
+    val liveStatus = sessionStatus?.collectAsStateWithLifecycle()?.value
+    val familyUi = inFamilyUi(liveStatus)
+    val isOwner = liveStatus == FamilyStatus.OWNER
 
     // The call screen is pushed whenever a call exists and popped when it
     // is over — from wherever the person was, and only inside the family
-    // UI: a call cannot reach a signed-out device, and the start
-    // destination is what says whether this is that UI.
+    // UI: a call cannot reach a signed-out device.
     if (callState != null) {
         val call by callState.collectAsStateWithLifecycle()
-        LaunchedEffect(call is CallState.Idle) {
-            if (startDestination != Routes.CHAT_LIST) return@LaunchedEffect
+        LaunchedEffect(call is CallState.Idle, familyUi) {
             val onCallScreen = navController.currentBackStackEntry?.destination?.route == Routes.CALL
-            if (call !is CallState.Idle && !onCallScreen) {
+            if (call !is CallState.Idle && !onCallScreen && familyUi) {
                 navController.navigate(Routes.CALL) { launchSingleTop = true }
             } else if (call is CallState.Idle && onCallScreen) {
                 navController.popBackStack(Routes.CALL, inclusive = true)
@@ -256,14 +287,14 @@ fun AppNavHost(
         }
     }
 
-    // Push-tap deep link. Routable only when the boot snapshot put us in
-    // the family UI (start == CHAT_LIST); otherwise the tap still opened
-    // the app, which is all a logged-out / pending user can get. Consumed
-    // in every case — replaying a stale tap after a later login would be
-    // surprising, not helpful.
-    LaunchedEffect(pendingRoute) {
+    // Push-tap deep link, followed only while the family UI is up NOW
+    // ([pendingRouteGate]); otherwise the tap still opened the app, which
+    // is all a logged-out / pending user can get.
+    val routeGate = pendingRouteGate(liveStatus)
+    LaunchedEffect(pendingRoute, routeGate) {
         val route = pendingRoute ?: return@LaunchedEffect
-        if (startDestination == Routes.CHAT_LIST) {
+        if (routeGate == PendingRouteGate.WAIT) return@LaunchedEffect
+        if (routeGate == PendingRouteGate.FOLLOW) {
             when (route) {
                 is PendingRoute.Chat -> navController.navigate(Routes.chat(route.chatId))
                 PendingRoute.Board -> navController.navigate(Routes.BOARD)
@@ -322,7 +353,6 @@ fun AppNavHost(
     // dismissing it must leave them exactly there.
     if (shareFlow != null) {
         val share by shareFlow.collectAsStateWithLifecycle()
-        val currentStatus = sessionStatus?.collectAsStateWithLifecycle()
         when (shownShareFlow(share, recorderOpen = holdShare)) {
             MainViewModel.ShareFlow.Preparing ->
                 SharePreparingSheet(onDismiss = onShareCancelled)
@@ -333,8 +363,8 @@ fun AppNavHost(
                     // start destination: onShared admits a share off a
                     // FRESH snapshot, so a login or family join after
                     // boot must not strand the targeted stash without
-                    // navigation (see shareNavigatesToChat).
-                    if (shareNavigatesToChat(currentStatus?.value)) {
+                    // navigation (see inFamilyUi).
+                    if (familyUi) {
                         navController.navigate(Routes.chat(chatId))
                     }
                 },
@@ -397,6 +427,11 @@ fun AppNavHost(
                         popUpTo(0) { inclusive = true }
                     }
                 },
+                onLoggedOut = {
+                    navController.navigate(Routes.AUTH) {
+                        popUpTo(0) { inclusive = true }
+                    }
+                },
             )
         }
 
@@ -409,6 +444,11 @@ fun AppNavHost(
                 },
                 onBackToGate = {
                     navController.navigate(Routes.FAMILY_GATE) {
+                        popUpTo(0) { inclusive = true }
+                    }
+                },
+                onLoggedOut = {
+                    navController.navigate(Routes.AUTH) {
                         popUpTo(0) { inclusive = true }
                     }
                 },

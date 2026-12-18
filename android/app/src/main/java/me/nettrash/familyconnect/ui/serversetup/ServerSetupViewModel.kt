@@ -115,7 +115,7 @@ class ServerSetupViewModel @Inject constructor(
                 _state.update {
                     it.copy(
                         probing = false,
-                        error = "No Family Connect server answered at $normalized",
+                        error = appContext.getString(R.string.e_no_server_at, normalized),
                         showSaveAnyway = true,
                     )
                 }

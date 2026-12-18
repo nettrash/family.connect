@@ -16,6 +16,36 @@
 
 package me.nettrash.familyconnect.ui.thread
 
+import android.content.ClipData
+import android.content.Intent
+import android.os.Build
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.platform.LocalClipboard
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.toClipEntry
+import kotlinx.coroutines.delay
+import me.nettrash.familyconnect.data.settings.ReactionRecents
+import me.nettrash.familyconnect.ui.chat.HIGHLIGHT_MS
+import me.nettrash.familyconnect.ui.chat.ReactionPickerPopup
+import me.nettrash.familyconnect.ui.chat.ReactionPickerTarget
+import me.nettrash.familyconnect.ui.chat.ReactionSearchSheet
+import me.nettrash.familyconnect.ui.chat.ReactionUsage
+import me.nettrash.familyconnect.ui.chat.ReportTarget
+import me.nettrash.familyconnect.ui.chat.SafetyRules
+import me.nettrash.familyconnect.ui.chat.SendRefusals
+import me.nettrash.familyconnect.ui.chat.jumpTint
+import me.nettrash.familyconnect.ui.chat.roundOf
+import me.nettrash.familyconnect.ui.components.AssistantReportSheet
+import me.nettrash.familyconnect.ui.components.BusyButtonContent
+import me.nettrash.familyconnect.ui.components.DestructiveTextButton
+import me.nettrash.familyconnect.ui.components.ReportSheet
 import android.widget.Toast
 import me.nettrash.familyconnect.ui.components.ProseKeyboard
 import me.nettrash.familyconnect.ui.chat.LocalTranscripts
@@ -28,6 +58,9 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.text.style.TextAlign
+import me.nettrash.familyconnect.ui.components.OfflineBanner
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -174,6 +207,41 @@ fun ThreadScreen(
     val resources = LocalResources.current
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
+    // The chat's message menu, in the thread too (#209): the long-press
+    // capsule and its full picker, Retry/Delete for a reply that failed, a
+    // tapped quote's jump, the edit dialog and the report sheets. Before,
+    // a long press and a tap on "Failed" did nothing here.
+    val haptics = LocalHapticFeedback.current
+    val clipboard = LocalClipboard.current
+    val clipLabel = stringResource(R.string.s_message)
+    val copiedLabel = stringResource(R.string.s_copied)
+    val memberFallbackName = stringResource(R.string.s_someone)
+    var pickerTarget by remember { mutableStateOf<ReactionPickerTarget?>(null) }
+    var fullPickerTarget by remember { mutableStateOf<ChatListItem.MessageItem?>(null) }
+    var failedActionTarget by remember { mutableStateOf<String?>(null) }
+    var editTarget by remember { mutableStateOf<Pair<Long, String>?>(null) }
+    var reportTarget by remember { mutableStateOf<ReportTarget?>(null) }
+    var assistantReportTarget by remember { mutableStateOf<Long?>(null) }
+    var highlightedMessageId by remember { mutableStateOf<Long?>(null) }
+    val composerFocus = remember { FocusRequester() }
+    val recentReactions by viewModel.recentReactions.collectAsStateWithLifecycle(ReactionRecents())
+    val reactionUsage by viewModel.reactionUsage.collectAsStateWithLifecycle(emptyList())
+    val assistantUserId by viewModel.assistantUserId.collectAsStateWithLifecycle()
+    val supportContact by viewModel.supportContact.collectAsStateWithLifecycle()
+    val sendRefusals by viewModel.sendRefusals.collectAsStateWithLifecycle()
+    // A tapped quote scrolls to the message it quotes, tinted for a moment,
+    // when that message is in this chain — the chat's jump.
+    val jumpTo: (Long) -> Unit = { serverId ->
+        val index = items.indexOfFirst { it is ChatListItem.MessageItem && it.entity.serverId == serverId }
+        if (index >= 0) {
+            scope.launch {
+                listState.animateScrollToItem(index)
+                highlightedMessageId = serverId
+                delay(HIGHLIGHT_MS)
+                if (highlightedMessageId == serverId) highlightedMessageId = null
+            }
+        }
+    }
     // The chat's rule for moving pictures, here too: they hold still while
     // the chain scrolls or a viewer is over it (ui/components/MotionHold.kt).
     val motionHold = remember {
@@ -182,16 +250,46 @@ fun ThreadScreen(
     val hasRoot = items.any { it is ChatListItem.MessageItem && it.entity.serverId == rootId }
 
     LaunchedEffect(chatId, rootId) { viewModel.start(chatId, rootId) }
-    // New rows land at the end; follow them, as a chain reads downwards.
-    LaunchedEffect(items.size) {
-        if (items.isNotEmpty()) listState.animateScrollToItem(items.lastIndex)
+    // New replies land at the end. The thread opens there, and follows a new
+    // one down only when it is the reader's own or the reader is already at
+    // the bottom (#209, [threadFollowsNewest]) — the chat's rule. Before, every
+    // reply pulled the reader down from wherever they were reading.
+    val newestMessage by remember {
+        derivedStateOf { items.lastOrNull { it is ChatListItem.MessageItem } as? ChatListItem.MessageItem }
     }
+    var lastNewestKey by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(newestMessage?.key) {
+        val newest = newestMessage ?: return@LaunchedEffect
+        val previousKey = lastNewestKey
+        lastNewestKey = newest.key
+        if (previousKey == newest.key) return@LaunchedEffect
+        if (previousKey == null) {
+            listState.scrollToItem(items.lastIndex)
+            return@LaunchedEffect
+        }
+        val follows = threadFollowsNewest(
+            isMine = newest.entity.senderId == myUserId,
+            lastVisibleIndex = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index,
+            previousNewestIndex = items.indexOfFirst { it.key == previousKey },
+            newestIndex = items.indexOfFirst { it.key == newest.key },
+        )
+        if (follows) listState.animateScrollToItem(items.lastIndex)
+    }
+    val isOnline by viewModel.isOnline.collectAsStateWithLifecycle()
+    val socketState by viewModel.socketState.collectAsStateWithLifecycle()
 
     // Saving and sharing from the viewer, and opening a file (#138). A
     // thread has no strip under its composer, so every outcome is a toast:
     // a save that says nothing, or a refused permission dropped silently,
     // reads as a tap that did nothing.
     val say: (Int) -> Unit = { message -> Toast.makeText(context, message, Toast.LENGTH_SHORT).show() }
+    // A failed action has no other surface here (#209): without this the
+    // tap would read as having worked.
+    LaunchedEffect(Unit) {
+        viewModel.transientMessages.collect { message ->
+            Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+        }
+    }
     val sayOutcome: (AttachmentSaving.Outcome) -> Unit = { say(AttachmentSaving.message(it)) }
     val runSave: (AttachmentDto, String) -> Unit = { attachment, name ->
         scope.launch { sayOutcome(viewModel.saveToGallery(context, attachment, name)) }
@@ -223,6 +321,32 @@ fun ThreadScreen(
             }
         }
     }
+    // The menu's Save to gallery, Save to… and Open with… (#138), as the
+    // chat's actOn.
+    val actOn: (AttachmentDto, AttachmentSaving.Action, List<AttachmentDto>, Long) -> Unit =
+        { attachment, action, siblings, sentAt ->
+            val name = AttachmentSaving.fileName(
+                attachment, siblings, sentAt,
+                word = { resources.getString(AttachmentSaving.kindWord(it)) },
+            )
+            when (action) {
+                AttachmentSaving.Action.GALLERY -> if (viewModel.savingNeedsPermission) {
+                    pendingSave = attachment to name
+                    requestStorage.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+                } else {
+                    runSave(attachment, name)
+                }
+                AttachmentSaving.Action.SAVE_TO -> saveToDocument(attachment, name)
+                AttachmentSaving.Action.OPEN_WITH -> scope.launch {
+                    val file = viewModel.localFile(attachment)
+                    when {
+                        file == null -> say(R.string.e_download_failed)
+                        !openWithSystem(context, file, attachment.mime, choose = true) ->
+                            say(R.string.e_no_app_for_file)
+                    }
+                }
+            }
+        }
 
     // "Show text" under every recording here reaches the screen's own
     // Transcripts through this, rather than through every bubble's
@@ -322,6 +446,9 @@ fun ThreadScreen(
                             modifier = Modifier
                                 .weight(1f)
                                 .heightIn(min = ComposerPillMinHeight)
+                                // Reply in the menu comes here: every send
+                                // from this composer answers the chain.
+                                .focusRequester(composerFocus)
                                 // A hardware keyboard sends with Enter here too
                                 // (#106, 2.3); the on-screen keyboard's Enter
                                 // still breaks the line.
@@ -364,7 +491,10 @@ fun ThreadScreen(
             }
         },
     ) { padding ->
-        BoxWithConstraints(modifier = Modifier.fillMaxSize().padding(padding)) {
+        Column(modifier = Modifier.fillMaxSize().padding(padding)) {
+        // The chat's banner (#209): offline, a failed read is explained.
+        OfflineBanner(isOnline = isOnline, socketState = socketState)
+        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
             // The chat's column (#106, ConversationColumn): the chain uses a
             // tablet's width, centred, its balloons capped at 560dp by the
             // bubble's own rule — the composer below is held to the same.
@@ -374,12 +504,22 @@ fun ThreadScreen(
                     CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
 
                 items.isEmpty() ->
-                    Text(
-                        text = stringResource(R.string.e_load_thread_failed),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    // Nothing cached and nothing read: say so, and offer to
+                    // read it again (#209) — it used to be a dead end.
+                    Column(
                         modifier = Modifier.align(Alignment.Center).padding(24.dp),
-                    )
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Text(
+                            text = stringResource(R.string.e_load_thread_failed),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
+                        )
+                        TextButton(onClick = viewModel::retry) {
+                            Text(stringResource(R.string.s_retry))
+                        }
+                    }
 
                 else -> Column(modifier = Modifier.fillMaxSize()) {
                     CompositionLocalProvider(LocalMotionHold provides motionHold) {
@@ -393,7 +533,16 @@ fun ThreadScreen(
                                 when (item) {
                                     is ChatListItem.DateSeparator -> DateSeparatorPill(item.label)
                                     is ChatListItem.NewMessagesDivider -> Unit
-                                    is ChatListItem.MessageItem -> MessageBubble(
+                                    is ChatListItem.MessageItem -> Box(
+                                        modifier = Modifier.background(
+                                            jumpTint(
+                                                jumped = item.entity.serverId != null &&
+                                                    item.entity.serverId == highlightedMessageId,
+                                                tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+                                            ),
+                                            RoundedCornerShape(12.dp),
+                                        ),
+                                    ) { MessageBubble(
                                     item = item,
                                     chat = chat,
                                     isMine = item.entity.senderId == myUserId,
@@ -411,12 +560,25 @@ fun ThreadScreen(
                                     mapPreviewsEnabled = mapPreviewsEnabled,
                                     onRequestPreview = {},
                                     streamUrl = viewModel::attachmentStreamUrl,
-                                    onFailedTap = {},
+                                    onFailedTap = { failedActionTarget = it },
                                     onToggleReaction = viewModel::toggleReaction,
                                     onVote = viewModel::vote,
-                                    onLongPress = { _, _ -> },
-                                    onPositioned = { _, _ -> },
-                                    onTapQuote = {},
+                                    onLongPress = { pressed, bounds ->
+                                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        pickerTarget = ReactionPickerTarget(pressed, bounds)
+                                    },
+                                    // The open capsule follows its bubble, as in
+                                    // the chat; every other row costs a key check.
+                                    onPositioned = { positioned, coordinates ->
+                                        val current = pickerTarget
+                                        if (current != null && current.item.key == positioned.key) {
+                                            val rect = coordinates.boundsInWindow()
+                                            if (current.anchorBounds != rect) {
+                                                pickerTarget = current.copy(anchorBounds = rect)
+                                            }
+                                        }
+                                    },
+                                    onTapQuote = jumpTo,
                                     onTapMention = { userId -> viewModel.openDirectChat(userId, onOpenChat) },
                                     onOpenAttachment = { attachment ->
                                         // Photos and videos open in the viewer,
@@ -438,7 +600,7 @@ fun ThreadScreen(
                                             )
                                         }
                                     },
-                                    )
+                                    ) }
                                 }
                             }
                         }
@@ -446,16 +608,25 @@ fun ThreadScreen(
                     if (state.failed) {
                         // What is cached is drawn; what could not be
                         // fetched is said, rather than an empty screen
-                        // over a real chain.
-                        Text(
-                            text = stringResource(R.string.s_thread_partial),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-                        )
+                        // over a real chain — with the way to read it again.
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = stringResource(R.string.s_thread_partial),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.weight(1f),
+                            )
+                            TextButton(onClick = viewModel::retry) {
+                                Text(stringResource(R.string.s_retry))
+                            }
+                        }
                     }
                 }
             }
+        }
         }
     }
     }
@@ -472,6 +643,208 @@ fun ThreadScreen(
                 }
             },
             onDismiss = { stickerPanelOpen = false },
+        )
+    }
+
+    pickerTarget?.let { target ->
+        ReactionPickerPopup(
+            target = target,
+            transcripts = viewModel.transcripts,
+            myUserId = myUserId,
+            reactionExtras = remember(reactionUsage) { ReactionUsage.quickExtras(reactionUsage) },
+            onPick = { emoji ->
+                target.item.entity.serverId?.let { serverId ->
+                    haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                    viewModel.toggleReaction(serverId, emoji)
+                    // A habit when it SETS the reaction (#135), as in the chat.
+                    if (emoji != target.item.myReaction) {
+                        recentReactions.scope?.let { viewModel.recordReactionUse(it, emoji) }
+                    }
+                }
+            },
+            onMore = {
+                pickerTarget = null
+                fullPickerTarget = target.item
+            },
+            onEdit = {
+                val entity = target.item.entity
+                pickerTarget = null
+                entity.serverId?.let { editTarget = it to entity.body }
+            },
+            // Every send from this composer already answers the chain, so
+            // Reply is the composer, focused — as on the Mac.
+            onReply = {
+                pickerTarget = null
+                composerFocus.requestFocus()
+            },
+            onOpenFullScreen = roundOf(target.item.entity)?.let { round ->
+                {
+                    pickerTarget = null
+                    viewingAlbum = AttachmentAlbum.opening(
+                        target.item.entity.attachmentList,
+                        round,
+                        sentAt = target.item.entity.createdAt,
+                    )
+                }
+            },
+            onClosePoll = {
+                val entity = target.item.entity
+                pickerTarget = null
+                entity.serverId?.let(viewModel::closePoll)
+            },
+            onCopy = {
+                val body = target.item.entity.body
+                pickerTarget = null
+                scope.launch {
+                    clipboard.setClipEntry(ClipData.newPlainText(clipLabel, body).toClipEntry())
+                    // Android 13+ confirms a copy itself.
+                    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+                        Toast.makeText(context, copiedLabel, Toast.LENGTH_SHORT).show()
+                    }
+                }
+            },
+            onAttachmentAction = { attachment, action ->
+                val entity = target.item.entity
+                pickerTarget = null
+                actOn(attachment, action, entity.attachmentList, entity.createdAt)
+            },
+            onShare = {
+                val entity = target.item.entity
+                // The first attachment with a file; a location shares its words.
+                val attachment = AttachmentSaving.shareTarget(entity.attachmentList)
+                pickerTarget = null
+                if (attachment != null) {
+                    scope.launch {
+                        val file = viewModel.localFile(attachment)
+                        when {
+                            file == null -> say(R.string.e_download_failed)
+                            !shareWithSystem(context, file, attachment.mime, entity.body) ->
+                                say(R.string.e_no_app_for_file)
+                        }
+                    }
+                } else {
+                    val send = Intent(Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(Intent.EXTRA_TEXT, entity.body)
+                    }
+                    context.startActivity(Intent.createChooser(send, null))
+                }
+            },
+            onReport = {
+                val entity = target.item.entity
+                pickerTarget = null
+                // An assistant reply goes to the people who run the server
+                // (docs/protocol.md, "Reporting the assistant").
+                if (SafetyRules.canReportAssistant(
+                        senderId = entity.senderId,
+                        myUserId = myUserId,
+                        assistantUserId = assistantUserId,
+                        isAiChat = chat?.kind == "ai",
+                        hasServerId = entity.serverId != null,
+                    )
+                ) {
+                    assistantReportTarget = entity.serverId
+                } else {
+                    reportTarget = ReportTarget(
+                        userId = entity.senderId,
+                        displayName = target.item.senderName ?: memberFallbackName,
+                        messageId = entity.serverId,
+                    )
+                }
+            },
+            onToggleBlock = {
+                val entity = target.item.entity
+                val wasBlocked = entity.senderId in blockedUserIds
+                pickerTarget = null
+                viewModel.setBlocked(entity.senderId, blocked = !wasBlocked)
+            },
+            blockedUserIds = blockedUserIds,
+            assistantUserId = assistantUserId,
+            isAiChat = chat?.kind == "ai",
+            onDismiss = { pickerTarget = null },
+            chatKind = chat?.kind,
+        )
+    }
+
+    fullPickerTarget?.let { target ->
+        ReactionSearchSheet(
+            recents = recentReactions.choices,
+            onPick = { emoji ->
+                target.entity.serverId?.let { serverId ->
+                    haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                    viewModel.toggleReaction(serverId, emoji)
+                    recentReactions.scope?.let { viewModel.recordRecentReaction(it, emoji) }
+                    if (emoji != target.myReaction) {
+                        recentReactions.scope?.let { viewModel.recordReactionUse(it, emoji) }
+                    }
+                }
+                fullPickerTarget = null
+            },
+            onDismiss = { fullPickerTarget = null },
+        )
+    }
+
+    failedActionTarget?.let { clientMsgId ->
+        // The chat's "Message not sent" choice, and its words for why.
+        val refusal = SendRefusals.sentence(sendRefusals[clientMsgId])
+        AlertDialog(
+            onDismissRequest = { failedActionTarget = null },
+            title = { Text(stringResource(R.string.s_message_not_sent)) },
+            text = { Text(stringResource(refusal ?: R.string.s_try_sending_it_again_or_delete_the_draft)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    viewModel.retry(clientMsgId)
+                    failedActionTarget = null
+                }) {
+                    Text(stringResource(R.string.s_retry))
+                }
+            },
+            dismissButton = {
+                DestructiveTextButton(
+                    label = stringResource(R.string.s_delete),
+                    onClick = {
+                        viewModel.deleteFailed(clientMsgId)
+                        failedActionTarget = null
+                    },
+                )
+            },
+        )
+    }
+
+    editTarget?.let { (messageId, body) ->
+        EditReplyDialog(
+            original = body,
+            onDismiss = { editTarget = null },
+            onSave = { text, onSettled ->
+                viewModel.edit(messageId, text) { landed ->
+                    onSettled(landed)
+                    if (landed) editTarget = null
+                }
+            },
+        )
+    }
+
+    reportTarget?.let { target ->
+        ReportSheet(
+            displayName = target.displayName,
+            supportContact = supportContact,
+            isAboutMessage = target.messageId != null,
+            onDismiss = { reportTarget = null },
+            onSubmit = { reason ->
+                viewModel.report(reportedUserId = target.userId, reason = reason, messageId = target.messageId) {
+                    reportTarget = null
+                }
+            },
+        )
+    }
+
+    assistantReportTarget?.let { messageId ->
+        AssistantReportSheet(
+            supportContact = supportContact,
+            onDismiss = { assistantReportTarget = null },
+            onSubmit = { reason, note ->
+                viewModel.reportAssistant(messageId, reason, note) { assistantReportTarget = null }
+            },
         )
     }
 
@@ -547,4 +920,64 @@ fun ThreadScreen(
             onDismiss = { viewingAlbum = null },
         )
     }
+}
+
+/**
+ * Rewrite one of the reader's own replies (#209). A dialog rather than the
+ * chat's borrowed composer: the thread's composer is for answering the
+ * chain. It stays open until the server answers, and keeps the text when
+ * the edit did not land.
+ */
+@Composable
+private fun EditReplyDialog(
+    original: String,
+    onDismiss: () -> Unit,
+    onSave: (text: String, onSettled: (Boolean) -> Unit) -> Unit,
+) {
+    var text by rememberSaveable { mutableStateOf(original) }
+    var saving by remember { mutableStateOf(false) }
+    var failed by remember { mutableStateOf(false) }
+    AlertDialog(
+        onDismissRequest = { if (!saving) onDismiss() },
+        title = { Text(stringResource(R.string.s_edit)) },
+        text = {
+            Column {
+                OutlinedTextField(
+                    value = text,
+                    onValueChange = {
+                        text = it
+                        failed = false
+                    },
+                    keyboardOptions = ProseKeyboard.Sentences,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                if (failed) {
+                    Text(
+                        text = stringResource(R.string.e_save_try_again),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.padding(top = 8.dp),
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    saving = true
+                    failed = false
+                    onSave(text) { landed ->
+                        saving = false
+                        failed = !landed
+                    }
+                },
+                enabled = !saving && text.isNotBlank() && text.trim() != original.trim(),
+            ) {
+                BusyButtonContent(stringResource(R.string.s_save), busy = saving)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss, enabled = !saving) { Text(stringResource(R.string.s_cancel)) }
+        },
+    )
 }

@@ -14,6 +14,7 @@
 
 package me.nettrash.familyconnect.ui.waiting
 
+import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -23,6 +24,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import me.nettrash.familyconnect.R
+import me.nettrash.familyconnect.data.net.ApiResult
 import me.nettrash.familyconnect.data.repo.FamilyStatus
 import me.nettrash.familyconnect.data.repo.SessionEvent
 import me.nettrash.familyconnect.data.repo.SessionRepository
@@ -38,6 +41,12 @@ class WaitingViewModel @Inject constructor(
         val refreshing: Boolean = false,
         val approved: Boolean = false,
         val declined: Boolean = false,
+        /**
+         * Why the last check did not get an answer, or null when it did
+         * (#209). Without it, a check that never reached the server ended
+         * looking exactly like "still pending".
+         */
+        @param:StringRes val error: Int? = null,
     )
 
     private val _state = MutableStateFlow(UiState())
@@ -70,10 +79,12 @@ class WaitingViewModel @Inject constructor(
     fun refresh() {
         viewModelScope.launch {
             _state.update { it.copy(refreshing = true) }
-            val snapshot = sessionRepository.refreshMe().okOrNull()
+            val result = sessionRepository.refreshMe()
+            val snapshot = result.okOrNull()
             _state.update {
                 it.copy(
                     refreshing = false,
+                    error = checkError(result),
                     familyName = snapshot?.familyName ?: it.familyName,
                     approved = it.approved ||
                         snapshot?.status == FamilyStatus.MEMBER ||
@@ -88,5 +99,13 @@ class WaitingViewModel @Inject constructor(
 
     companion object {
         const val POLL_INTERVAL_MS = 20_000L
+
+        /** What a check that got no answer says; null when it got one. */
+        @StringRes
+        internal fun checkError(result: ApiResult<*>): Int? = when (result) {
+            is ApiResult.Ok -> null
+            is ApiResult.NetworkError -> R.string.e_unreachable
+            is ApiResult.HttpError -> R.string.e_try_again
+        }
     }
 }

@@ -43,6 +43,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
@@ -129,6 +130,19 @@ class FamilyGateViewModelTest {
      * the server's English goes unused and the app says it in its own
      * words, in the user's language.
      */
+    /** The name rule in the reader's language, not "1–64 characters" everywhere (#209). */
+    @Test
+    @Config(qualifiers = "ja")
+    fun aBlankFamilyNameSaysTheRuleInTheReadersLanguage() = runTest(dispatcher) {
+        val viewModel = newViewModel()
+        runCurrent()
+
+        viewModel.onFamilyNameChange("   ")
+        viewModel.createFamily()
+
+        assertThat(viewModel.state.value.nameError).isEqualTo("1〜64文字")
+    }
+
     @Test
     fun aClosedServersRefusalIsSaidInTheAppsOwnWords() = runTest(dispatcher) {
         familyApi.createResult =

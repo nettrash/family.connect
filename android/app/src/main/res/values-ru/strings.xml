@@ -403,6 +403,19 @@
         <item quantity="other">Не менее %1$d символов.</item>
     </plurals>
     <string name="e_leave_failed">Сейчас не удалось выйти. Попробуйте ещё раз.</string>
+    <string name="e_board_load_failed">Не удалось загрузить доску.</string>
+    <string name="e_save_try_again">Не удалось сохранить. Попробуйте ещё раз.</string>
+    <string name="e_board_delete_failed">Не удалось удалить. Попробуйте ещё раз.</string>
+    <string name="e_board_move_failed">Не удалось переместить заметку. Попробуйте ещё раз.</string>
+    <string name="e_no_server_at">По адресу %1$s сервер Family Connect не ответил. Проверь адрес и сеть.</string>
+    <string name="e_avatar_too_large">Это фото слишком большое для этого сервера.</string>
+    <string name="e_avatar_not_a_photo">Этот файл не подходит как фото.</string>
+    <string name="e_avatar_unsupported">Этот сервер пока не поддерживает фото профиля — его нужно обновить.</string>
+    <string name="e_avatar_upload_failed">Не удалось загрузить фото.</string>
+    <string name="e_server_problem_status">На сервере произошла ошибка (%1$d). Попробуй ещё раз.</string>
+    <string name="e_server_problem">На сервере произошла ошибка. Попробуй чуть позже.</string>
+    <string name="e_something_went_wrong">Что-то пошло не так. Попробуй ещё раз.</string>
+    <string name="e_owner_only">Это может сделать только владелец семьи.</string>
     <string name="s_leave_family_explanation_owner">Владельцем станет %1$s. Вы потеряете доступ к семейному чату и личным чатам; история вернётся, если вы вступите снова.</string>
     <string name="s_leave_family_explanation_last">Вы последний участник. Если выйти, семья и всё её содержимое будут удалены.</string>
     <string name="s_ownership_passed_on">Владелец сменился</string>

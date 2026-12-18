@@ -254,26 +254,26 @@ class BoardRepository @Inject constructor(
      * tombstones included, on that family's own cursor. Mirrors the reaction
      * and edit loops.
      */
-    suspend fun catchUpBoard(serverMaxSeq: Long, familyId: Long? = null) {
+    /** Whether the board is now caught up — false when a read failed (#209). */
+    suspend fun catchUpBoard(serverMaxSeq: Long, familyId: Long? = null): Boolean {
         val family = familyId ?: currentFamily()
         val cursor = boardCursor(family)
         if (cursor == 0L) {
             // Nothing applied yet: one full read beats replaying the whole
             // history of every note that ever existed.
-            loadBoard(family)
-            return
+            return loadBoard(family)
         }
-        if (serverMaxSeq <= cursor) return
+        if (serverMaxSeq <= cursor) return true
         var after = cursor
         while (true) {
-            val page = boardApi.getBoardChanges(path(family), after, BOARD_PAGE).okOrNull()?.notes ?: return
+            val page = boardApi.getBoardChanges(path(family), after, BOARD_PAGE).okOrNull()?.notes ?: return false
             page.forEach { applyNote(it, familyHint = family) }
             val pageMax = page.maxOfOrNull { it.boardSeq }
             if (pageMax != null) {
                 settings.setBoardCursor(family, maxOf(boardCursor(family), pageMax))
                 after = pageMax
             }
-            if (page.size < BOARD_PAGE) return
+            if (page.size < BOARD_PAGE) return true
         }
     }
 

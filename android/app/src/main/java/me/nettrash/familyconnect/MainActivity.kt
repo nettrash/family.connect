@@ -210,7 +210,6 @@ class MainActivity : ComponentActivity() {
                                 sessionEvents = viewModel.sessionEvents,
                                 pendingRoute = pendingRoute.takeUnless { recorder.isOpen },
                                 onPendingRouteConsumed = viewModel::consumePendingRoute,
-                                isOwner = snapshot.isOwner,
                                 callState = viewModel.callState,
                                 shareFlow = viewModel.shareFlow,
                                 onShareChatChosen = viewModel::shareChatChosen,

@@ -25,6 +25,12 @@
  * A video call is drawn DARK whatever the system theme (the app theme is
  * nested here, forced dark), on a black ground, and holds the screen
  * awake; a voice call follows the system and sleeps like a phone call.
+ *
+ * Back while the call lasts leaves the APP, as the Phone app's does, and
+ * the call goes on (#209): this screen stays the app's screen until the
+ * call ends, as the iPhone's full-screen call does. Popping it instead hid
+ * a call with its microphone open behind a chat that said nothing of it.
+ * The ongoing-call notification and the status bar's call chip lead back.
  */
 
 package me.nettrash.familyconnect.ui.call
@@ -32,6 +38,8 @@ package me.nettrash.familyconnect.ui.call
 import android.Manifest
 import android.content.pm.PackageManager
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -102,6 +110,13 @@ import me.nettrash.familyconnect.ui.theme.FamilyConnectTheme
 import org.webrtc.RendererCommon
 import org.webrtc.SurfaceViewRenderer
 
+/**
+ * Whether Back on the call screen leaves the app rather than closing the
+ * screen: while there is a call — ringing, connecting or connected (#209).
+ * Pure — pinned by a unit test.
+ */
+internal fun backLeavesTheApp(state: CallState): Boolean = state is CallState.Live
+
 @Composable
 fun CallScreen(
     viewModel: CallViewModel = hiltViewModel(),
@@ -117,6 +132,10 @@ fun CallScreen(
     val context = LocalContext.current
 
     val live = state as? CallState.Live
+    // Back leaves the app while the call lasts; once it has ended, Back
+    // closes the screen over the "Call ended" line as it always did.
+    val activity = LocalActivity.current
+    BackHandler(enabled = backLeavesTheApp(state)) { activity?.moveTaskToBack(true) }
     // Placed or answered: the media is coming up, and a peer on the same
     // Wi-Fi is reached by LAN address — Android 17's local network grant.
     LocalNetworkPermissionForCall(underWay = state is CallState.Outgoing || state is CallState.Connecting)

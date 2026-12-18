@@ -384,6 +384,19 @@
         <item quantity="other">Koristi bar %1$d znakova.</item>
     </plurals>
     <string name="e_leave_failed">Trenutno nije uspelo napuštanje. Pokušajte ponovo.</string>
+    <string name="e_board_load_failed">Tabla ne može da se učita.</string>
+    <string name="e_save_try_again">Čuvanje nije uspelo. Pokušajte ponovo.</string>
+    <string name="e_board_delete_failed">Brisanje nije uspelo. Pokušajte ponovo.</string>
+    <string name="e_board_move_failed">Beleška ne može da se pomeri. Pokušajte ponovo.</string>
+    <string name="e_no_server_at">Nijedan Family Connect server nije odgovorio na %1$s. Proveri adresu i mrežu.</string>
+    <string name="e_avatar_too_large">Ta fotografija je prevelika za ovaj server.</string>
+    <string name="e_avatar_not_a_photo">Ta datoteka nije fotografija koju možemo da koristimo.</string>
+    <string name="e_avatar_unsupported">Ovaj server još ne podržava slike profila — treba ga ažurirati.</string>
+    <string name="e_avatar_upload_failed">Fotografija nije otpremljena.</string>
+    <string name="e_server_problem_status">Server je naišao na problem (%1$d). Pokušaj ponovo.</string>
+    <string name="e_server_problem">Server je naišao na problem. Pokušaj ponovo za trenutak.</string>
+    <string name="e_something_went_wrong">Nešto je pošlo naopako. Pokušaj ponovo.</string>
+    <string name="e_owner_only">To može da uradi samo vlasnik porodice.</string>
     <string name="s_leave_family_explanation_owner">%1$s postaje vlasnik. Izgubićete pristup porodičnom ćaskanju i ličnim ćaskanjima; istorija se vraća ako se ponovo pridružite.</string>
     <string name="s_leave_family_explanation_last">Vi ste jedini preostali član. Odlaskom se porodica i sve u njoj brišu.</string>
     <string name="s_ownership_passed_on">Vlasništvo preneto</string>

@@ -1158,7 +1158,8 @@ class ChatViewModel @Inject constructor(
         viewModelScope.launch {
             when (val result = chatRepository.createDirect(userId)) {
                 is ApiResult.Ok -> onOpened(result.value.id)
-                else -> Unit
+                // Said, rather than a tap that does nothing (#209).
+                else -> _transientMessages.tryEmit(appContext.getString(R.string.e_open_chat_failed))
             }
         }
     }

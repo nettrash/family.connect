@@ -28,7 +28,9 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
 import javax.inject.Inject
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -40,11 +42,15 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import me.nettrash.familyconnect.R
 import me.nettrash.familyconnect.data.db.ChatDao
 import me.nettrash.familyconnect.data.db.ChatEntity
 import me.nettrash.familyconnect.data.db.MemberDao
 import me.nettrash.familyconnect.data.db.MessageDao
 import me.nettrash.familyconnect.data.net.AttachmentApi
+import me.nettrash.familyconnect.data.net.ConnectivityObserver
+import me.nettrash.familyconnect.data.net.ws.ChatSocket
+import me.nettrash.familyconnect.data.net.ws.SocketState
 import me.nettrash.familyconnect.data.net.dto.AttachmentDto
 import me.nettrash.familyconnect.data.net.dto.ReplyToDto
 import me.nettrash.familyconnect.util.resolvedDisplayName
@@ -59,6 +65,8 @@ import me.nettrash.familyconnect.data.repo.AttachmentRepository
 import me.nettrash.familyconnect.data.repo.DocumentSaver
 import me.nettrash.familyconnect.data.repo.GallerySaver
 import me.nettrash.familyconnect.data.repo.MessageRepository
+import me.nettrash.familyconnect.data.repo.SessionEpoch
+import me.nettrash.familyconnect.data.settings.ReactionRecents
 import me.nettrash.familyconnect.data.settings.SettingsRepository
 import me.nettrash.familyconnect.ui.chat.AssistantConsent
 import me.nettrash.familyconnect.ui.chat.AssistantLookups
@@ -86,6 +94,10 @@ class ThreadViewModel @Inject constructor(
     private val settings: SettingsRepository,
     private val clock: Clock,
     transcriptRepository: TranscriptRepository,
+    socket: ChatSocket,
+    connectivity: ConnectivityObserver,
+    /** Habits are written only for the session they were made in. */
+    private val sessionEpoch: SessionEpoch = SessionEpoch(),
 ) : ViewModel() {
 
     data class State(
@@ -97,6 +109,18 @@ class ThreadViewModel @Inject constructor(
 
     private val _state = MutableStateFlow(State())
     val state: StateFlow<State> = _state.asStateFlow()
+
+    /**
+     * One-shot, already-localised reports of an action that has just failed,
+     * for the screen to toast — the chat's own channel (#209). No replay: a
+     * replayed one would fire again after a rotation.
+     */
+    private val _transientMessages = MutableSharedFlow<String>(extraBufferCapacity = 4)
+    val transientMessages: SharedFlow<String> = _transientMessages
+
+    /** The chat's offline banner, here too (#209). */
+    val isOnline: StateFlow<Boolean> = connectivity.isOnline
+    val socketState: StateFlow<SocketState> = socket.state
 
     /** (chatId, rootId), once [start] has named them. */
     private val target = MutableStateFlow<Pair<Long, Long>?>(null)
@@ -150,6 +174,101 @@ class ThreadViewModel @Inject constructor(
             GroupRules.mentionRoster(roster, chatEntity?.kind, chatEntity?.memberIds.orEmpty())
         }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
+    /** The assistant's reserved account: its replies are reported to the operator. */
+    val assistantUserId: StateFlow<Long?> = settings.state
+        .map { it.assistantUserId }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /** The operator's published contact, for the report sheets. */
+    val supportContact: StateFlow<String?> = settings.state
+        .map { it.supportContact }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    // -- The chat's message menu, in the thread too (#209) --------------------
+
+    /** Why a reply that failed for good was refused — the chat's "Message not sent" words. */
+    val sendRefusals: StateFlow<Map<String, String>> = messageRepository.sendRefusals
+
+    /** The reader's own reactions, for the full picker. */
+    internal val recentReactions = settings.reactionRecents
+
+    /** The reader's habits, for the capsule's extra reactions (#135). */
+    internal val reactionUsage = settings.reactionUsage
+
+    /** One more use of [emoji] — the chat's habit, kept from here too (#135). */
+    internal fun recordReactionUse(owner: ReactionRecents.Scope, emoji: String) {
+        val startedAt = sessionEpoch.current()
+        viewModelScope.launch {
+            sessionEpoch.whileCurrent(startedAt) { settings.recordReactionUse(owner, emoji) }
+        }
+    }
+
+    internal fun recordRecentReaction(owner: ReactionRecents.Scope, emoji: String) {
+        val startedAt = sessionEpoch.current()
+        viewModelScope.launch {
+            sessionEpoch.whileCurrent(startedAt) { settings.recordRecentReaction(owner, emoji) }
+        }
+    }
+
+    /** A reply that failed to send: once more, as in the chat. */
+    fun retry(clientMsgId: String) {
+        viewModelScope.launch { messageRepository.retry(clientMsgId) }
+    }
+
+    /** A reply that failed to send: gone, as in the chat. */
+    fun deleteFailed(clientMsgId: String) {
+        viewModelScope.launch { messageRepository.deleteFailed(clientMsgId) }
+    }
+
+    /**
+     * Rewrite one of the reader's own replies. [onSettled] hears whether it
+     * landed: the dialog it came from stays open until then and keeps the
+     * text when it did not.
+     */
+    fun edit(messageId: Long, body: String, onSettled: (Boolean) -> Unit) {
+        viewModelScope.launch { onSettled(messageRepository.edit(chatId, messageId, body)) }
+    }
+
+    fun closePoll(messageServerId: Long) {
+        viewModelScope.launch {
+            if (!messageRepository.closePoll(chatId, messageServerId)) {
+                _transientMessages.tryEmit(appContext.getString(R.string.e_close_poll_failed))
+            }
+        }
+    }
+
+    /** Block or unblock — the request first, never optimistic, as in the chat. */
+    fun setBlocked(userId: Long, blocked: Boolean) {
+        viewModelScope.launch {
+            val result = if (blocked) familyRepository.block(userId) else familyRepository.unblock(userId)
+            if (result !is ApiResult.Ok<*>) {
+                _transientMessages.tryEmit(appContext.getString(R.string.e_block_failed))
+            }
+        }
+    }
+
+    /** Report a member, naming the message — the chat's path. */
+    fun report(reportedUserId: Long, reason: String, messageId: Long?, onDone: () -> Unit) {
+        viewModelScope.launch {
+            if (familyRepository.report(reportedUserId, reason, messageId) is ApiResult.Ok<*>) {
+                onDone()
+            } else {
+                _transientMessages.tryEmit(appContext.getString(R.string.e_report_failed))
+            }
+        }
+    }
+
+    /** Report an assistant reply, to the operator — the chat's path. */
+    fun reportAssistant(messageId: Long, reason: String, note: String?, onDone: () -> Unit) {
+        viewModelScope.launch {
+            if (familyRepository.reportAssistant(messageId, reason, note) is ApiResult.Ok<*>) {
+                onDone()
+            } else {
+                _transientMessages.tryEmit(appContext.getString(R.string.e_report_failed))
+            }
+        }
+    }
+
     /** A tap on a name opens the one-to-one chat with that member. */
     fun openDirectChat(userId: Long, onOpened: (Long) -> Unit) {
         if (userId == myUserId.value) return
@@ -157,7 +276,8 @@ class ThreadViewModel @Inject constructor(
         viewModelScope.launch {
             when (val result = chatRepository.createDirect(userId)) {
                 is ApiResult.Ok -> onOpened(result.value.id)
-                else -> Unit
+                // Said, rather than a tap that does nothing (#209).
+                else -> _transientMessages.tryEmit(appContext.getString(R.string.e_open_chat_failed))
             }
         }
     }
@@ -196,10 +316,23 @@ class ThreadViewModel @Inject constructor(
     fun start(chatId: Long, rootId: Long) {
         if (target.value == chatId to rootId) return
         target.value = chatId to rootId
-        viewModelScope.launch {
-            val completed = messageRepository.loadThread(chatId, rootId)
-            _state.update { it.copy(loading = false, failed = !completed) }
-        }
+        viewModelScope.launch { load(chatId, rootId) }
+    }
+
+    /**
+     * Read the chain from the server again after a failed read (#209) —
+     * before, "Couldn't load the thread." was a dead end.
+     */
+    fun retry() {
+        val (chatId, rootId) = target.value ?: return
+        if (_state.value.loading) return
+        _state.value = State(loading = true, failed = false)
+        viewModelScope.launch { load(chatId, rootId) }
+    }
+
+    private suspend fun load(chatId: Long, rootId: Long) {
+        val completed = messageRepository.loadThread(chatId, rootId)
+        _state.update { it.copy(loading = false, failed = !completed) }
     }
 
     /**

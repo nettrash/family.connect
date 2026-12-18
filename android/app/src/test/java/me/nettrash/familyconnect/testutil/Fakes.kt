@@ -1258,8 +1258,16 @@ class FakeBoardApi : BoardApi {
     /** The family each board call's path named, in order: (call, family). */
     val familyCalls = mutableListOf<Pair<String, Long?>>()
 
+    /** Set: every read of the wall — full or catch-up — answers this instead. */
+    var readFailure: ApiResult.NetworkError? = null
+    /** Set: every move or edit answers this instead. */
+    var patchFailure: ApiResult<NoteResponse>? = null
+    /** Set: every delete answers this instead. */
+    var deleteFailure: ApiResult<Unit>? = null
+
     override suspend fun getBoard(familyId: Long?): ApiResult<BoardResponse> {
         familyCalls += "getBoard" to familyId
+        readFailure?.let { return it }
         return ApiResult.Ok(boards[familyId] ?: board)
     }
 
@@ -1271,7 +1279,7 @@ class FakeBoardApi : BoardApi {
         afterSeq: Long,
         limit: Int,
     ): ApiResult<BoardChangesResponse> =
-        ApiResult.Ok(
+        readFailure ?: ApiResult.Ok(
             BoardChangesResponse(if (changePages.isEmpty()) emptyList() else changePages.removeAt(0)),
         )
 
@@ -1344,6 +1352,7 @@ class FakeBoardApi : BoardApi {
         patched += id to PatchNoteRequest(
             text, color, size, x, y, font, mentions = mentions, items = items,
         )
+        patchFailure?.let { return it }
         val note = noteDto(
             id = id,
             text = text ?: "note $id",
@@ -1422,7 +1431,7 @@ class FakeBoardApi : BoardApi {
 
     override suspend fun deleteNote(familyId: Long?, id: Long): ApiResult<Unit> {
         deleted += id
-        return ApiResult.Ok(Unit)
+        return deleteFailure ?: ApiResult.Ok(Unit)
     }
 }
 
