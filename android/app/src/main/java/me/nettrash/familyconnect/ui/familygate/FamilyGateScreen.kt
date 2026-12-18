@@ -54,6 +54,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -62,6 +63,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import me.nettrash.familyconnect.ui.components.readableColumn
 import me.nettrash.familyconnect.R
+import me.nettrash.familyconnect.ui.auth.LogOutButton
 import me.nettrash.familyconnect.ui.components.BusyButtonContent
 import me.nettrash.familyconnect.ui.components.ErrorCard
 
@@ -88,6 +90,8 @@ fun FamilyGateScreen(
     mode: FamilyGateMode = FamilyGateMode.GATE,
     /** The back arrow of the in-app modes; the gate has none. */
     onBack: () -> Unit = {},
+    /** The gate's "Log out" has signed out (#209); the in-app modes have none. */
+    onLoggedOut: () -> Unit = {},
     viewModel: FamilyGateViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -273,6 +277,16 @@ fun FamilyGateScreen(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 4.dp),
+                )
+            }
+
+            // The way out for the wrong account or the wrong server (#209),
+            // as on iPhone — only on the gate: inside the app, Settings has it.
+            if (mode == FamilyGateMode.GATE) {
+                Spacer(Modifier.height(24.dp))
+                LogOutButton(
+                    onLoggedOut = onLoggedOut,
+                    modifier = Modifier.align(Alignment.CenterHorizontally),
                 )
             }
         }

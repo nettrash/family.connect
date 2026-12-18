@@ -427,6 +427,11 @@ fun AppNavHost(
                         popUpTo(0) { inclusive = true }
                     }
                 },
+                onLoggedOut = {
+                    navController.navigate(Routes.AUTH) {
+                        popUpTo(0) { inclusive = true }
+                    }
+                },
             )
         }
 
@@ -439,6 +444,11 @@ fun AppNavHost(
                 },
                 onBackToGate = {
                     navController.navigate(Routes.FAMILY_GATE) {
+                        popUpTo(0) { inclusive = true }
+                    }
+                },
+                onLoggedOut = {
+                    navController.navigate(Routes.AUTH) {
                         popUpTo(0) { inclusive = true }
                     }
                 },
