@@ -3724,6 +3724,17 @@ internal fun MessageBubble(
                         },
                         onLongClick = { onLongPress(item, bubbleCoordinates.windowBounds()) },
                     )
+                } else if (entity.status == MessageStatus.FAILED) {
+                    // A message that never reached the server: the whole
+                    // bubble opens Retry/Delete (#209), not only the small
+                    // error mark beside the time. It has no id yet, so no
+                    // menu, reply or reaction applies to it.
+                    Modifier.clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClickLabel = stringResource(R.string.s_retry),
+                        onClick = { onFailedTap(entity.clientMsgId) },
+                    )
                 } else {
                     Modifier
                 },
