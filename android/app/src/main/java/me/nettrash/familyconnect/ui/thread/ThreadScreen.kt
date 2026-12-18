@@ -192,6 +192,13 @@ fun ThreadScreen(
     // a save that says nothing, or a refused permission dropped silently,
     // reads as a tap that did nothing.
     val say: (Int) -> Unit = { message -> Toast.makeText(context, message, Toast.LENGTH_SHORT).show() }
+    // A failed action has no other surface here (#209): without this the
+    // tap would read as having worked.
+    LaunchedEffect(Unit) {
+        viewModel.transientMessages.collect { message ->
+            Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+        }
+    }
     val sayOutcome: (AttachmentSaving.Outcome) -> Unit = { say(AttachmentSaving.message(it)) }
     val runSave: (AttachmentDto, String) -> Unit = { attachment, name ->
         scope.launch { sayOutcome(viewModel.saveToGallery(context, attachment, name)) }

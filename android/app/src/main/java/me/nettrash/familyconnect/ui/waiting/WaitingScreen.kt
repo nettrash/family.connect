@@ -201,6 +201,16 @@ fun WaitingScreen(
                                 }
                             }
                         }
+                        // A check that never got an answer says so (#209),
+                        // instead of ending like "still pending".
+                        state.error?.let { error ->
+                            Text(
+                                text = stringResource(error),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.error,
+                                textAlign = TextAlign.Center,
+                            )
+                        }
                     }
                 }
             }

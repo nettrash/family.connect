@@ -28,7 +28,9 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
 import javax.inject.Inject
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -40,6 +42,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import me.nettrash.familyconnect.R
 import me.nettrash.familyconnect.data.db.ChatDao
 import me.nettrash.familyconnect.data.db.ChatEntity
 import me.nettrash.familyconnect.data.db.MemberDao
@@ -97,6 +100,18 @@ class ThreadViewModel @Inject constructor(
 
     private val _state = MutableStateFlow(State())
     val state: StateFlow<State> = _state.asStateFlow()
+
+    /**
+     * One-shot, already-localised reports of an action that has just failed,
+     * for the screen to toast — the chat's own channel (#209). No replay: a
+     * replayed one would fire again after a rotation.
+     */
+    private val _transientMessages = MutableSharedFlow<String>(extraBufferCapacity = 4)
+    val transientMessages: SharedFlow<String> = _transientMessages
+
+    /** The chat's offline banner, here too (#209). */
+    val isOnline: StateFlow<Boolean> = connectivity.isOnline
+    val socketState: StateFlow<SocketState> = socket.state
 
     /** (chatId, rootId), once [start] has named them. */
     private val target = MutableStateFlow<Pair<Long, Long>?>(null)
@@ -157,7 +172,8 @@ class ThreadViewModel @Inject constructor(
         viewModelScope.launch {
             when (val result = chatRepository.createDirect(userId)) {
                 is ApiResult.Ok -> onOpened(result.value.id)
-                else -> Unit
+                // Said, rather than a tap that does nothing (#209).
+                else -> _transientMessages.tryEmit(appContext.getString(R.string.e_open_chat_failed))
             }
         }
     }
