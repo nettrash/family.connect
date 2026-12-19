@@ -24,6 +24,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.text.format.DateFormat
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -74,6 +75,8 @@ import me.nettrash.familyconnect.ui.chat.AppVideoMessageRecorder
 import me.nettrash.familyconnect.ui.chat.LocalVideoMessageRecorder
 import me.nettrash.familyconnect.ui.chat.VideoRecorderHost
 import me.nettrash.familyconnect.ui.theme.FamilyConnectTheme
+import me.nettrash.familyconnect.util.TimeFormat
+import java.util.Locale
 import javax.inject.Inject
 
 @AndroidEntryPoint
@@ -223,6 +226,18 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    /**
+     * Times on the phone's clock (#221): 12- or 24-hour as Settings has it,
+     * in the reader's language. Asked on every start, so a change made in
+     * Settings is in place when the app comes back.
+     */
+    override fun onStart() {
+        super.onStart()
+        val locale = Locale.getDefault()
+        val skeleton = if (DateFormat.is24HourFormat(this)) "Hm" else "hm"
+        TimeFormat.useClock(DateFormat.getBestDateTimePattern(locale, skeleton), locale)
     }
 
     /**

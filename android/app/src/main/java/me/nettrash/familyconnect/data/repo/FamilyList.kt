@@ -5,7 +5,7 @@
  * The rules of several families (#88; docs/protocol.md, "Several
  * families") that are decisions and not requests, held where a test can
  * reach them: which family the app shows, what the session status is, when
- * the switcher appears, when "New Family…" and "Join Another Family…" are
+ * the switcher appears, when "New family…" and "Join another family…" are
  * offered, which chats a family lists, how the switcher counts unread, and
  * who the owner's "Invite…" picker offers.
  *
@@ -66,7 +66,7 @@ object FamilyList {
         state.multiFamilyServer && state.maxFamiliesPerAccount > 0 && state.families.size < state.maxFamiliesPerAccount
 
     /**
-     * "New Family…": the server lets members start families, this account
+     * "New family…": the server lets members start families, this account
      * owns none of its families, and it is under the cap (docs/protocol.md,
      * `GET /me`). An account with no family at all creates its first from the
      * gate instead.
@@ -77,7 +77,7 @@ object FamilyList {
             state.families.none { it.role == OWNER } &&
             underCap(state)
 
-    /** "Join Another Family…": while under the cap. */
+    /** "Join another family…": while under the cap. */
     fun canJoinAnother(state: SettingsState): Boolean = state.families.isNotEmpty() && underCap(state)
 
     /**

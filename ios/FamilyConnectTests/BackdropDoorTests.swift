@@ -2,7 +2,7 @@
 //  BackdropDoorTests.swift
 //  FamilyConnectTests
 //
-//  What "Draw a backdrop" is on one event (docs/protocol.md, "Board" and
+//  What "Draw a Backdrop" is on one event (docs/protocol.md, "Board" and
 //  "Consenting to the assistant"): absent, open, or asking the consent
 //  question first. The backdrop is drawn from the title — the author's
 //  words going to the model — so it is asked the question a `/draw` is,

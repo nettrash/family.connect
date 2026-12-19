@@ -156,7 +156,7 @@ pub fn family_gate(props: &GateProps) -> Html {
                     }
                 }) }
                 { body }
-                <button class="link signout" onclick={sign_out}>{ t("Log out") }</button>
+                <button class="link signout" onclick={sign_out}>{ t("Log Out") }</button>
             </section>
         </main>
     }
@@ -561,7 +561,7 @@ pub fn pending_approval(props: &PendingProps) -> Html {
                     { t("The family owner needs to approve your request. This page updates automatically — or check right now.") }
                 </p>
                 <button onclick={check}>{ t("Check now") }</button>
-                <button class="link signout" onclick={sign_out}>{ t("Log out") }</button>
+                <button class="link signout" onclick={sign_out}>{ t("Log Out") }</button>
             </section>
         </main>
     }

@@ -290,7 +290,7 @@ pub enum Action {
         note_id: i64,
         done: Callback<Backdrop>,
     },
-    /// "Show text" under a voice note, an audio file or a video: the
+    /// "Show Text" under a voice note, an audio file or a video: the
     /// recording's text, for this member alone (docs/protocol.md,
     /// "Transcripts on request") — from the server's stored bytes where
     /// they will do, and otherwise from sound this device takes out of the
@@ -304,7 +304,7 @@ pub enum Action {
         attachment: Attachment,
         ask_consent: Callback<()>,
     },
-    /// "Hide text": folded away, and kept.
+    /// "Hide Text": folded away, and kept.
     HideTranscript {
         attachment_id: i64,
     },

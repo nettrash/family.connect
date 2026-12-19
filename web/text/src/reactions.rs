@@ -1,5 +1,5 @@
 //! A message's reactions as the bubble draws them: chips under it, the rows
-//! of "See who reacted", and the optimistic rewrite a tap makes before the
+//! of "See Who Reacted", and the optimistic rewrite a tap makes before the
 //! server answers.
 //!
 //! Ported from the Apple app — `MessagePresentation.reactionChips` and
@@ -117,7 +117,7 @@ pub fn reaction_chips(reactions: &[Reaction], current_user_id: i64) -> Vec<React
     chips
 }
 
-/// How the reader is named in "See who reacted". A function, not a const:
+/// How the reader is named in "See Who Reacted". A function, not a const:
 /// a translated string is not a constant.
 pub fn you_label() -> &'static str {
     t("You")
@@ -130,7 +130,7 @@ pub fn someone_label() -> &'static str {
     t("Someone")
 }
 
-/// One emoji's row in "See who reacted".
+/// One emoji's row in "See Who Reacted".
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ReactionDetail {
     pub emoji: String,
@@ -144,7 +144,7 @@ pub struct ReactionDetail {
     pub lead_user_id: Option<i64>,
 }
 
-/// Expand a message's reactions into the rows of "See who reacted": one per
+/// Expand a message's reactions into the rows of "See Who Reacted": one per
 /// distinct emoji in the SAME first-seen order as [`reaction_chips`] (the
 /// two views sit side by side and must agree).
 ///
@@ -218,7 +218,7 @@ pub fn reaction_details(
 }
 
 /// What hovering a chip says (issue #134): who chose `emoji`, named exactly
-/// as "See who reacted" names them — the same rows ([`reaction_details`]),
+/// as "See Who Reacted" names them — the same rows ([`reaction_details`]),
 /// so "You" leads and a blocked reactor is not named — joined with ", " as
 /// that popover joins them. `None` when the chip has nobody it may name:
 /// every reactor blocked, or no row for the emoji at all — an empty tooltip
@@ -451,7 +451,7 @@ mod tests {
         }
     }
 
-    /// A chip's tooltip is its "See who reacted" row, "You" first (#134).
+    /// A chip's tooltip is its "See Who Reacted" row, "You" first (#134).
     #[test]
     fn who_reacted_names_the_row() {
         let reactions = [

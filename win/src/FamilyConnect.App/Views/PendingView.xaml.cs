@@ -22,7 +22,7 @@ public sealed partial class PendingView : UserControl
         StatusText.Text = say.Get("Waiting for approval");
         // The family's own name is data, not a sentence.
         FamilyText.Text = connection.Session.State.PendingFamilyName ?? string.Empty;
-        LogOutButton.Content = say.Get("Log out");
+        LogOutButton.Content = say.Get("Log Out");
         LogOutButton.Click += async (_, _) =>
         {
             // An async click handler that throws ends the process: written down instead.

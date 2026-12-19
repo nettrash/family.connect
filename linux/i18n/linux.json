@@ -488,6 +488,46 @@
       "sr": "Копирано",
       "sr-Latn": "Kopirano",
       "zh-Hans": "已复制"
+    },
+    "New Group…": {
+      "de": "Neue Gruppe …",
+      "es": "Nuevo grupo…",
+      "fr": "Nouveau groupe…",
+      "ja": "新しいグループ…",
+      "ru": "Новая группа…",
+      "sr": "Нова група…",
+      "sr-Latn": "Nova grupa…",
+      "zh-Hans": "新建群组…"
+    },
+    "Family Connect needs permission to use your location. Turn it on in your system's privacy settings.": {
+      "de": "Family Connect braucht die Berechtigung für deinen Standort. Schalte sie in den Datenschutzeinstellungen deines Systems ein.",
+      "es": "Family Connect necesita permiso para usar tu ubicación. Actívalo en los ajustes de privacidad del sistema.",
+      "fr": "Family Connect a besoin de l’autorisation d’utiliser ta position. Active-la dans les réglages de confidentialité du système.",
+      "ja": "Family Connect が位置情報を使う許可が必要です。システムのプライバシー設定でオンにしてください。",
+      "ru": "Family Connect нужно разрешение на доступ к местоположению. Включи его в настройках конфиденциальности системы.",
+      "sr": "Family Connect треба дозволу за приступ твојој локацији. Укључи је у подешавањима приватности система.",
+      "sr-Latn": "Family Connect treba dozvolu za pristup tvojoj lokaciji. Uključi je u podešavanjima privatnosti sistema.",
+      "zh-Hans": "Family Connect 需要使用你的位置的权限。请在系统的隐私设置中开启。"
+    },
+    "Family Connect needs permission to use your camera. Turn it on in your system's privacy settings.": {
+      "de": "Family Connect braucht die Berechtigung für deine Kamera. Schalte sie in den Datenschutzeinstellungen deines Systems ein.",
+      "es": "Family Connect necesita permiso para usar tu cámara. Actívalo en los ajustes de privacidad del sistema.",
+      "fr": "Family Connect a besoin de l’autorisation d’utiliser ta caméra. Active-la dans les réglages de confidentialité du système.",
+      "ja": "Family Connect がカメラを使う許可が必要です。システムのプライバシー設定でオンにしてください。",
+      "ru": "Family Connect нужно разрешение на доступ к камере. Включи его в настройках конфиденциальности системы.",
+      "sr": "Family Connect треба дозволу за приступ твојој камери. Укључи је у подешавањима приватности система.",
+      "sr-Latn": "Family Connect treba dozvolu za pristup tvojoj kameri. Uključi je u podešavanjima privatnosti sistema.",
+      "zh-Hans": "Family Connect 需要使用你的相机的权限。请在系统的隐私设置中开启。"
+    },
+    "Family Connect needs permission to use your microphone. Turn it on in your system's privacy settings.": {
+      "de": "Family Connect braucht die Berechtigung für dein Mikrofon. Schalte sie in den Datenschutzeinstellungen deines Systems ein.",
+      "es": "Family Connect necesita permiso para usar tu micrófono. Actívalo en los ajustes de privacidad del sistema.",
+      "fr": "Family Connect a besoin de l’autorisation d’utiliser ton micro. Active-la dans les réglages de confidentialité du système.",
+      "ja": "Family Connect がマイクを使う許可が必要です。システムのプライバシー設定でオンにしてください。",
+      "ru": "Family Connect нужно разрешение на доступ к микрофону. Включи его в настройках конфиденциальности системы.",
+      "sr": "Family Connect треба дозволу за приступ твом микрофону. Укључи је у подешавањима приватности система.",
+      "sr-Latn": "Family Connect treba dozvolu za pristup tvom mikrofonu. Uključi je u podešavanjima privatnosti sistema.",
+      "zh-Hans": "Family Connect 需要使用你的麦克风的权限。请在系统的隐私设置中开启。"
     }
   }
 }

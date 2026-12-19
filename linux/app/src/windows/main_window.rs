@@ -746,15 +746,16 @@ fn primary_menu_button(shell: &Shell, full: bool) -> gtk::MenuButton {
         );
         record.append(Some(say.get("Refresh")), Some(&actions::REFRESH.detailed()));
         record.append(
-            Some(say.get("New Group")),
+            Some(say.get("New Group…")),
             Some(&actions::NEW_GROUP.detailed()),
         );
         menu.append_section(None, &record);
     }
-    // Settings… on every page, as the Mac's app menu always has it (Ctrl+, works everywhere).
+    // Settings on every page, as the Mac's app menu always has it (Ctrl+, works everywhere) —
+    // without the Mac's ellipsis: GNOME gives one only to an item that asks for more (#221).
     let app = gio::Menu::new();
     app.append(
-        Some(say.get("Settings…")),
+        Some(say.get("Settings")),
         Some(&actions::SHOW_SETTINGS.detailed()),
     );
     menu.append_section(None, &app);

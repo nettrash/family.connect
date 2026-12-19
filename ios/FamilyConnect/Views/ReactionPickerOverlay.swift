@@ -501,17 +501,17 @@ struct MessageContextMenu: View {
         case .reply:
             row("Reply", systemImage: "arrowshape.turn.up.left", action: onReply)
         case .thread:
-            row("View thread", systemImage: "text.bubble", action: onViewThread)
+            row("View Thread", systemImage: "text.bubble", action: onViewThread)
         case .showText:
-            row("Show text", systemImage: "text.alignleft", action: onTranscript)
+            row("Show Text", systemImage: "text.alignleft", action: onTranscript)
         case .hideText:
-            row("Hide text", systemImage: "text.badge.minus", action: onTranscript)
+            row("Hide Text", systemImage: "text.badge.minus", action: onTranscript)
         case .speed:
             // The value beside the words, where a person looks for it; a tap
             // moves round the cycle and the menu stays to show the new one.
             Button(action: onSpeed) {
                 HStack {
-                    Label("Playback speed", systemImage: "gauge.with.dots.needle.67percent")
+                    Label("Playback Speed", systemImage: "gauge.with.dots.needle.67percent")
                     Spacer(minLength: 8)
                     Text(verbatim: speedLabel)
                         .monospacedDigit()
@@ -581,7 +581,7 @@ struct MessageContextMenu: View {
             // "Report…" for both would tell somebody their family owner was
             // about to read their private thread.
             row(
-                reportsAssistant ? "Report this reply…" : "Report…",
+                reportsAssistant ? "Report This Reply…" : "Report…",
                 systemImage: "exclamationmark.bubble", action: onReport)
         case .block:
             row("Block", systemImage: "hand.raised", action: onBlock, isDestructive: true)

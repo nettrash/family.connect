@@ -126,7 +126,7 @@
     <string name="s_your_family">Tu familia</string>
     <string name="s_your_other_devices_will_be_signed_out_this_one_stays_signe">Se cerrará la sesión en tus otros dispositivos. En este seguirás conectado.</string>
     <string name="e_action_failed">La acción falló</string>
-    <string name="e_already_in_family">Ya estás en una familia: desliza para actualizar</string>
+    <string name="e_already_in_family">Ya estás en una familia.</string>
     <string name="e_already_in_that_family">Ya estás en esa familia.</string>
     <string name="e_change_password_failed">No se pudo cambiar tu contraseña.</string>
     <string name="e_change_policy_failed">No se pudo cambiar la política</string>

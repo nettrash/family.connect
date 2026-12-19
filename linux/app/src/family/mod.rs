@@ -389,15 +389,11 @@ impl FamilyDialog {
 
         let numbers = adw::PreferencesGroup::new();
         let weak = Rc::downgrade(self);
-        numbers.add(&ui::button_row(
-            say.get("Statistics…"),
-            false,
-            move || {
-                if let Some(me) = weak.upgrade() {
-                    crate::settings::dialogs::statistics(&me.dialog);
-                }
-            },
-        ));
+        numbers.add(&ui::button_row(say.get("Statistics"), false, move || {
+            if let Some(me) = weak.upgrade() {
+                crate::settings::dialogs::statistics(&me.dialog);
+            }
+        }));
         content.append(&numbers);
 
         let clamp = adw::Clamp::builder()
@@ -662,7 +658,7 @@ impl FamilyDialog {
                 row.add_row(&adw::ActionRow::builder().title(carried).build());
             }
             let handled = gtk::Button::builder()
-                .label(say.get("Mark as handled"))
+                .label(say.get("Mark as Handled"))
                 .valign(gtk::Align::Center)
                 .build();
             let (weak, connection, id) = (Rc::downgrade(self), Rc::clone(connection), report.id);

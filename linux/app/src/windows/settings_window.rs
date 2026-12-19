@@ -215,7 +215,7 @@ impl SettingsWindow {
                 dialogs::leave_family(&open.window, &open.toasts);
             }
         });
-        let statistics = ui::button_row(say.get("Statistics…"), false, || {
+        let statistics = ui::button_row(say.get("Statistics"), false, || {
             if let Some(open) = current() {
                 dialogs::statistics(&open.window);
             }
@@ -320,7 +320,7 @@ impl SettingsWindow {
             );
         }
         let speed_row = adw::ActionRow::builder()
-            .title(say.get("Playback speed"))
+            .title(say.get("Playback Speed"))
             .build();
         speed_row.add_suffix(&speed);
         let camera = adw::ComboRow::builder().title(say.get("Camera")).build();
@@ -801,7 +801,7 @@ impl SettingsWindow {
         let say: &dyn StringCatalog = shell.say.as_ref();
         ui::ask(
             &self.window,
-            say.get("Log out?"),
+            say.get("Log Out?"),
             &rows::logout_message(unsent, say),
             say.get("Cancel"),
             say.get("Log Out"),

@@ -112,7 +112,7 @@ struct FamilyGateView: View {
                 }
 
                 Section {
-                    Button("Log out", role: .destructive) {
+                    Button("Log Out", role: .destructive) {
                         Task { await session.logout() }
                     }
                     .font(.footnote)

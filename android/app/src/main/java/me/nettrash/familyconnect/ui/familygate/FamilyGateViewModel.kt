@@ -8,7 +8,7 @@
  * `join_request_pending` map onto the code field inline.
  *
  * The same two doors serve an account already in a family (#88;
- * docs/protocol.md, "Several families"): "New Family…" and "Join Another
+ * docs/protocol.md, "Several families"): "New family…" and "Join Another
  * Family…" open this screen with one card each, and the errors several
  * families added — the cap, owning one already, a server that keeps the
  * door shut — are said here.
@@ -130,13 +130,15 @@ class FamilyGateViewModel @Inject constructor(
             when (val result = familyRepository.create(name)) {
                 is ApiResult.Ok ->
                     _state.update { it.copy(busy = false, outcome = Outcome.JOINED) }
+                // Only from a server from before several families
+                // (docs/protocol.md, `POST /families`).
+                is ApiResult.HttpError if result.code == "already_in_family" -> alreadyInAFamily()
                 is ApiResult.HttpError -> {
                     val familyError = familyError(result.code)
                     _state.update {
                         it.copy(
                             busy = false,
                             generalError = familyError ?: when (result.code) {
-                                "already_in_family" -> appContext.getString(R.string.e_already_in_family)
                                 // Only on a server that shut its door after this
                                 // screen was drawn — the gate hides Create once
                                 // it knows (docs/protocol.md, "Starting a family").
@@ -160,8 +162,9 @@ class FamilyGateViewModel @Inject constructor(
     }
 
     private fun joinFailure(state: UiState, result: ApiResult.HttpError, another: Boolean): UiState = when (result.code) {
-        // From inside a family ("Join Another Family…"), `already_in_family`
+        // From inside a family ("Join another family…"), `already_in_family`
         // means THAT family (docs/protocol.md, "Several families").
+        // A first join never gets here: join() hands that to alreadyInAFamily().
         "already_in_family" -> state.copy(
             busy = false,
             generalError = appContext.getString(
@@ -191,6 +194,24 @@ class FamilyGateViewModel @Inject constructor(
     }
 
     /**
+     * `already_in_family` with no family on this device (#221): the account
+     * has one it joined elsewhere — on another device, say. `/me` names it,
+     * and the gate goes on to its chats as after a join; only when `/me`
+     * cannot be asked does the gate say so itself. It used to say "pull to
+     * refresh", on a screen with nothing to pull.
+     */
+    private suspend fun alreadyInAFamily() {
+        val known = familyRepository.adoptKnownFamily()
+        _state.update {
+            if (known) {
+                it.copy(busy = false, outcome = Outcome.JOINED)
+            } else {
+                it.copy(busy = false, generalError = appContext.getString(R.string.e_already_in_family))
+            }
+        }
+    }
+
+    /**
      * The sentence for an error several families added (the cap is named
      * from `GET /me`), or null for every other code.
      */
@@ -217,6 +238,10 @@ class FamilyGateViewModel @Inject constructor(
                     // before the ones a first join has always had.
                     val familyError = familyError(result.code)
                     val another = settings.state.first().families.isNotEmpty()
+                    if (familyError == null && !another && result.code == "already_in_family") {
+                        alreadyInAFamily()
+                        return@launch
+                    }
                     _state.update {
                         if (familyError != null) {
                             it.copy(busy = false, generalError = familyError)

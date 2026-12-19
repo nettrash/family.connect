@@ -357,7 +357,7 @@ fn an_emoji_only_message_is_counted_and_sized_as_the_original() {
     }
 }
 
-/// The "More reactions…" catalogue is the original's: the same sections, the same order, the same
+/// The "More Reactions…" catalogue is the original's: the same sections, the same order, the same
 /// bytes.
 #[test]
 fn the_emoji_catalogue_is_the_originals() {
@@ -613,7 +613,7 @@ fn reaction_chips_are_grouped_as_the_original_groups_them() {
     }
 }
 
-/// "See who reacted": "You" first, names or "Someone", and a BLOCKED reactor left out of the names
+/// "See Who Reacted": "You" first, names or "Someone", and a BLOCKED reactor left out of the names
 /// while the chip still counts them.
 #[test]
 fn who_reacted_reads_as_the_original_reads() {

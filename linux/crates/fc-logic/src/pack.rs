@@ -37,7 +37,7 @@
 //! panel goes through [`pack_sending::gate_for`] — asking the consent question on
 //! [`pack_sending::Gate::Ask`], sending nothing on `Withheld` — then [`PackModel::to_send`], whose
 //! [`StagedMedia`] the shell stages and queues with `ConversationModel::send_sticker`, and
-//! [`PackModel::sent`] puts it first in the panel. "Add to family stickers" runs
+//! [`PackModel::sent`] puts it first in the panel. "Add to Family Stickers" runs
 //! [`pack_picking::plan_for`] on the picked bytes (the shell's decoder does a `Make`, then
 //! [`PackModel::add`] asks again), and every refusal is said with [`pack_text::sentence`].
 
@@ -303,7 +303,7 @@ impl PackModel {
         Ok(Err(last))
     }
 
-    /// "Add to family stickers" on a sticker somebody SENT: the pack's own flow, with the message's
+    /// "Add to Family Stickers" on a sticker somebody SENT: the pack's own flow, with the message's
     /// bytes — uploaded again, unprepared, and claimed.
     pub async fn add_from_message(
         &self,
@@ -323,7 +323,7 @@ impl PackModel {
     /// because nothing on the wire names the item a message was sent from: an item whose `size` and
     /// `mime` match, and whose bytes are the same.
     ///
-    /// A wrong "no" costs nothing. It offers "Add to family stickers" for something the pack
+    /// A wrong "no" costs nothing. It offers "Add to Family Stickers" for something the pack
     /// already has, and the server answers `200` with the item that was there.
     ///
     /// Not `fc_text::pack::could_be`, which lets an unknown size on either side through as a

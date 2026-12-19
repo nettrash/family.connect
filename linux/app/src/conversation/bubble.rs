@@ -922,7 +922,7 @@ fn reactions_row(ctx: &BubbleContext, message: &MessageDto, own: bool) -> Option
         })
         .css_classes(["fc-chat-reactions"])
         .build();
-    // Who chose each emoji, read exactly as "See who reacted" reads it (`reaction_details`, the
+    // Who chose each emoji, read exactly as "See Who Reacted" reads it (`reaction_details`, the
     // popover's own rows): "You" first and a blocked member not named, so a chip's tooltip and its
     // popover never name different people — the rule the Mac and Windows tooltips follow (#134).
     let names: HashMap<i64, String> = ctx

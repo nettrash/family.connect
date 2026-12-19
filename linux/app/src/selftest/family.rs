@@ -101,7 +101,7 @@ pub async fn run(h: &Harness) {
         .wait_until(WAIT, || {
             button(&open.dialog, "Rotate").is_some()
                 && button(&open.dialog, "Approve").is_some()
-                && button(&open.dialog, "Mark as handled").is_some()
+                && button(&open.dialog, "Mark as Handled").is_some()
         })
         .await;
     h.check(

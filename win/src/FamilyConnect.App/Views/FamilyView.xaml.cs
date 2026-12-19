@@ -125,7 +125,7 @@ public sealed partial class FamilyView : UserControl
         var say = services.Say;
 
         StickersHeading.Text = say.Get("Family Stickers");
-        AddStickerButton.Content = say.Get("Add a sticker");
+        AddStickerButton.Content = say.Get("Add a Sticker");
         StickersFootnote.Text = say.Get("Pictures everyone in the family can send as stickers in a chat.");
         AddStickerButton.Click += (_, _) => _ = AddStickersAsync();
 
@@ -149,7 +149,7 @@ public sealed partial class FamilyView : UserControl
         MemberInstructionsFootnote.Text = say.Get("Written by the family owner. They go with every question asked in this family.");
         FactsHeading.Text = say.Get("Family Facts");
         FactsLead.Text = say.Get("Things the family saved for the assistant to know.");
-        AddFactButton.Content = say.Get("Add a fact");
+        AddFactButton.Content = say.Get("Add a Fact");
         FactsEmptyTitle.Text = say.Get("No facts yet");
         FactsExplanation.Text = say.Get(
             "With each question, the assistant is sent the few facts closest to it. Everyone in the family can read these facts, and the assistant may repeat any of them to anyone in the family.");
@@ -877,7 +877,8 @@ public sealed partial class FamilyView : UserControl
         var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, VerticalAlignment = VerticalAlignment.Center };
         if (tools.Message)
         {
-            var message = new HyperlinkButton { Content = say.Get("Message") };
+            // A verb: "Message" alone translates as the noun (#221).
+            var message = new HyperlinkButton { Content = say.Get("Send Message") };
             AutomationProperties.SetName(message, say.Format("Message %@", member.DisplayName));
             message.Click += (_, _) => _ = MessageAsync(member.Id);
             actions.Children.Add(message);
@@ -2020,7 +2021,7 @@ public sealed partial class FamilyView : UserControl
             {
                 card.Children.Add(Secondary(carried));
             }
-            var handled = new HyperlinkButton { Content = say.Get("Mark as handled"), IsEnabled = resolving is null, Padding = new Thickness(0, 4, 0, 4) };
+            var handled = new HyperlinkButton { Content = say.Get("Mark as Handled"), IsEnabled = resolving is null, Padding = new Thickness(0, 4, 0, 4) };
             handled.Click += (_, _) => _ = ResolveAsync(report.Id);
             card.Children.Add(handled);
             ReportsList.Children.Add(card);

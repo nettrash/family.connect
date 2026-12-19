@@ -82,8 +82,8 @@ pub fn open_full_screen(message: &MessageDto, index: usize) {
     crate::viewer::open_message(message, index);
 }
 
-/// P3: the menu's text item for `message` — "Show text" exactly where the words under its recording
-/// offer it, "Hide text" while the text is open (`message_menu::text_item_for`).
+/// P3: the menu's text item for `message` — "Show Text" exactly where the words under its recording
+/// offer it, "Hide Text" while the text is open (`message_menu::text_item_for`).
 pub fn text_item(message: &MessageDto) -> fc_logic::message_menu::TextItem {
     crate::media::transcript::menu_item(message)
 }

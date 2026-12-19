@@ -4,7 +4,7 @@
 //! answers `assistant_consent_required` anyway, which is an answer withdrawn on another device that
 //! this one has not heard about. A second refusal after a yes is the failure it is, never a loop.
 //!
-//! The board's "Draw a backdrop" ([`crate::backdrop_consent`]) and a recording's "Show text" (the
+//! The board's "Draw a Backdrop" ([`crate::backdrop_consent`]) and a recording's "Show Text" (the
 //! transcript model) are both this, which is why the order lives in one place and is pinned once.
 //!
 //! The C#'s request answered a `(Value, Error)` pair; here it answers a `Result` — the pair's

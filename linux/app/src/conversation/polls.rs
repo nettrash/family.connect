@@ -2,7 +2,7 @@
 //! place, the bars, who chose what, the footer, the author's "Close poll" — and the two
 //! `adw::Dialog`s that are the Mac's sheets: the poll composer (`PollDraft`, the question a prose
 //! field with capitals and emoji typing, the options single-line fields with emoji typing) and
-//! "Open polls" (`OpenPollsModel`, oldest first, re-read after every action).
+//! "Open Polls" (`OpenPollsModel`, oldest first, re-read after every action).
 
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -181,14 +181,14 @@ fn voter_list(anchor: &gtk::Button, option: &str, voters: &[i64], name: &dyn Fn(
     popover.popup();
 }
 
-/// The poll composer ("New poll"): `send(question, options)` when Create is pressed on a draft
+/// The poll composer ("New Poll"): `send(question, options)` when Create is pressed on a draft
 /// `PollDraft::checked` takes.
 pub fn compose(parent: &impl IsA<gtk::Widget>, send: Rc<dyn Fn(String, Vec<String>)>) {
     let shell = Shell::get();
     let say = &shell.say;
     let draft = Rc::new(RefCell::new(PollDraft::new()));
     let dialog = adw::Dialog::builder()
-        .title(say.get("New poll"))
+        .title(say.get("New Poll"))
         .content_width(440)
         .build();
     let header = adw::HeaderBar::builder()
@@ -395,7 +395,7 @@ pub fn compose(parent: &impl IsA<gtk::Widget>, send: Rc<dyn Fn(String, Vec<Strin
     question.grab_focus();
 }
 
-/// "Open polls" (the Mac's `OpenPollsView`): every poll still open in the chat, oldest first, each
+/// "Open Polls" (the Mac's `OpenPollsView`): every poll still open in the chat, oldest first, each
 /// drawn as its card in the conversation — the bars, who chose what, the footer, the author's
 /// "Close poll" — voted on in place. A spinner while the list is read, "Couldn't load the polls"
 /// when it could not be, "Nothing to decide" when everything is decided. It redraws with the page
@@ -410,7 +410,7 @@ pub fn open_polls(parent: &impl IsA<gtk::Widget>, page: &Rc<ConversationPage>) {
         Rc::clone(&connection.api),
     ));
     let dialog = adw::Dialog::builder()
-        .title(say.get("Open polls"))
+        .title(say.get("Open Polls"))
         .content_width(480)
         .content_height(560)
         .build();

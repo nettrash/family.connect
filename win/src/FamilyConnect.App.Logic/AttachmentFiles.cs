@@ -114,14 +114,14 @@ public static class AttachmentFiles
     public static AttachmentDto? ShareTarget(IEnumerable<AttachmentDto> attachments) => attachments.FirstOrDefault(HasFile);
 
     /// <summary>
-    /// What "Save as…" lists when a message has several: each attachment with a file — a file by its own name, anything
+    /// What "Save As…" lists when a message has several: each attachment with a file — a file by its own name, anything
     /// else by its kind, numbered when the kind repeats ("Photo 1", "Photo 2"). The number follows the word with a plain
     /// space, which reads in every language the app speaks without a sentence of its own.
     /// </summary>
     public static IReadOnlyList<AttachmentChoice> Choices(IEnumerable<AttachmentDto> attachments, IStringCatalog say) =>
         Listed(attachments.Where(HasFile), say);
 
-    /// <summary>What "Open file" lists: the message's files, by their names.</summary>
+    /// <summary>What "Open File" lists: the message's files, by their names.</summary>
     public static IReadOnlyList<AttachmentChoice> Files(IEnumerable<AttachmentDto> attachments, IStringCatalog say) =>
         Listed(attachments.Where(attachment => attachment.Kind == "file"), say);
 

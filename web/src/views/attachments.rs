@@ -44,19 +44,19 @@ pub struct StackProps {
     pub my_user_id: i64,
 }
 
-/// One message's share of "Show text" (docs/protocol.md, "Transcripts on
+/// One message's share of "Show Text" (docs/protocol.md, "Transcripts on
 /// request"): which of its recordings offer it, what this device holds for
 /// them, and where a press goes.
 #[derive(Clone, PartialEq, Default)]
 pub struct Transcribing {
-    /// The attachments "Show text" is drawn under
+    /// The attachments "Show Text" is drawn under
     /// (`fc_text::transcript::offers_show_text`).
     pub offered: HashSet<i64>,
     /// What this device holds for this message's attachments.
     pub held: HashMap<i64, TranscriptState>,
-    /// "Show text", or "Try Again", by attachment id.
+    /// "Show Text", or "Try Again", by attachment id.
     pub on_show: Callback<i64>,
-    /// "Hide text", by attachment id.
+    /// "Hide Text", by attachment id.
     pub on_hide: Callback<i64>,
 }
 
@@ -472,7 +472,7 @@ pub fn speed_label(speed: f64) -> String {
 }
 
 /// The event every voice bubble on the page hears when the speed changes —
-/// from a chip, or the message menu's "Playback speed".
+/// from a chip, or the message menu's "Playback Speed".
 pub const SPEED_EVENT: &str = "fc-voice-speed";
 
 /// The marker of a voice bubble's player, which a change of speed applies to
@@ -558,7 +558,7 @@ pub fn along_the_wave(dx: f64, dy: f64) -> bool {
 /// adjusts as a slider; the time gone while it plays and the whole at rest,
 /// in tabular digits; a speed chip once it has started, paused part way
 /// included — 1×, 1.5×, 2×, the device's own; and an unplayed dot until this device has played it, never
-/// on one's own. "Show text" goes under it, as before.
+/// on one's own. "Show Text" goes under it, as before.
 #[function_component(AudioPlayer)]
 fn audio_player(props: &AudioProps) -> Html {
     let player = use_node_ref();
@@ -1036,7 +1036,7 @@ fn location_row(props: &LocationProps) -> Html {
 pub struct TranscriptProps {
     /// What this device holds for the recording, if anything.
     pub state: Option<TranscriptState>,
-    /// Whether "Show text" is offered for it at all.
+    /// Whether "Show Text" is offered for it at all.
     pub offered: bool,
     pub on_show: Callback<()>,
     pub on_hide: Callback<()>,
@@ -1046,10 +1046,10 @@ pub struct TranscriptProps {
     pub marker: Option<String>,
 }
 
-/// Under a recording's player, or a video's picture: "Show text", then
+/// Under a recording's player, or a video's picture: "Show Text", then
 /// "Getting the text…", then the text itself — selectable, and labelled as
 /// the recording's so that a screen reader does not read it as the message
-/// — with "Hide text".
+/// — with "Hide Text".
 /// Silence is "No speech", an answer and not a failure; a failure is one
 /// line, with "Try Again" only where asking again could help.
 #[function_component(TranscriptBlock)]
@@ -1077,7 +1077,7 @@ pub fn transcript_block(props: &TranscriptProps) -> Html {
         }
     };
     // A used-up month's line lasts until the month renews: drawn after that,
-    // it is "Show text" again, as though nothing had been asked
+    // it is "Show Text" again, as though nothing had been asked
     // (docs/protocol.md, "Transcripts on request").
     let now = js_sys::Date::now();
     let state = props
@@ -1086,7 +1086,7 @@ pub fn transcript_block(props: &TranscriptProps) -> Html {
         .filter(|state| !matches!(state, TranscriptState::Failed(failure) if failure.lapsed(now)));
     match state {
         None if props.offered => html! {
-            <div class="transcript">{ marker.clone().unwrap_or_default() }{ show_button(t("Show text")) }</div>
+            <div class="transcript">{ marker.clone().unwrap_or_default() }{ show_button(t("Show Text")) }</div>
         },
         None => Html::default(),
         Some(TranscriptState::Asking) => html! {
@@ -1095,7 +1095,7 @@ pub fn transcript_block(props: &TranscriptProps) -> Html {
             </div>
         },
         Some(TranscriptState::Hidden(_)) => html! {
-            <div class="transcript">{ marker.clone().unwrap_or_default() }{ show_button(t("Show text")) }</div>
+            <div class="transcript">{ marker.clone().unwrap_or_default() }{ show_button(t("Show Text")) }</div>
         },
         Some(TranscriptState::Shown(said)) => {
             // Selecting a word is a double-click, and a double-click on a
@@ -1118,7 +1118,7 @@ pub fn transcript_block(props: &TranscriptProps) -> Html {
                             <p {lang}>{ said.text.clone() }</p>
                         }
                     </div>
-                    <button type="button" class="link transcript-action" onclick={hide}>{ t("Hide text") }</button>
+                    <button type="button" class="link transcript-action" onclick={hide}>{ t("Hide Text") }</button>
                 </div>
             }
         }

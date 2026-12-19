@@ -442,7 +442,7 @@ struct AppSessionTransitionTests {
         // network probe on the boot path.
         #expect(session.phase == .needsAuth)
         // Persisted exactly like a user-entered URL, so the auth screen's
-        // footer and "Change server…" prefill see it.
+        // footer and "Change Server…" prefill see it.
         #expect(AppSettings.serverURL == defaultURL)
     }
 
@@ -473,7 +473,7 @@ struct AppSessionTransitionTests {
         await session.bootstrap()
         #expect(AppSettings.serverURL == URL(string: "https://fc.example"))
 
-        // "Change server…" → the normal setServer path (probe included).
+        // "Change Server…" → the normal setServer path (probe included).
         StubURLProtocol.register(host: "family-b.test") { _ in
             .json(401, #"{"error": {"code": "unauthorized", "message": "auth required"}}"#)
         }

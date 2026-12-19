@@ -531,7 +531,7 @@ struct MacSettingsView: View {
             }
         }
         .confirmationDialog(
-            "Log out?",
+            "Log Out?",
             isPresented: $confirmLogout,
             titleVisibility: .visible
         ) {

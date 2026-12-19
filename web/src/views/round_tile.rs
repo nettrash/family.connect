@@ -103,7 +103,7 @@ pub struct RoundProps {
     pub sending: bool,
     /// "Open Full Screen": the viewer, with scrubbing (S5.4).
     pub on_open: Callback<Attachment>,
-    /// "Show text" under it, outside its gestures (S5.5).
+    /// "Show Text" under it, outside its gestures (S5.5).
     #[prop_or_default]
     pub transcribing: Option<Transcribing>,
 }
@@ -460,7 +460,14 @@ pub fn round_video_tile(props: &RoundProps) -> Html {
                 <span id={(*reason_id).clone()} hidden=true>{ t(PLAY_AFTER) }</span>
             }
             if *failed {
-                <p class="round-failed" role="status" ondblclick={keep.clone()}>{ t("Couldn't load the video. Tap to try again.") }</p>
+                <p class="round-failed" role="status" ondblclick={keep.clone()}>{
+                    // What the hand does: a tap on a phone, a click on a computer (#221).
+                    if crate::views::attach::phone_like() {
+                        t("Couldn't load the video. Tap to try again.")
+                    } else {
+                        t("Couldn't load the video. Click to try again.")
+                    }
+                }</p>
             }
             if let Some(transcribing) = &props.transcribing {
                 <div class="round-transcript" ondblclick={keep}>

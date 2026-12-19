@@ -12,7 +12,7 @@
  * All of it is the CURRENT family's (docs/protocol.md, "Several
  * families"), and two things are new with several families: inviting the
  * members of the owner's OTHER families ("Invite…", the pending list,
- * "Withdraw Invitation"), and offering a password reset only for a member
+ * "Withdraw invitation"), and offering a password reset only for a member
  * whose `password_reset` says the owner may.
  *
  * iOS counterpart: ios/FamilyConnect/UI/FamilyAdmin/FamilyAdminViewModel.swift
@@ -379,7 +379,7 @@ class FamilyAdminViewModel @Inject constructor(
         familyRepository.invite(userId).also { if (it is ApiResult.Ok) loadInvitations() }
     }
 
-    /** "Withdraw Invitation". */
+    /** "Withdraw invitation". */
     fun withdrawInvitation(invitationId: Long) = mutate {
         familyRepository.withdrawInvitation(invitationId).also { if (it is ApiResult.Ok) loadInvitations() }
     }

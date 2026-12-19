@@ -364,7 +364,7 @@ fn a_cancel_is_a_cancel() {
     assert!(maker.asked().is_empty());
 }
 
-/// The whole of it, as the shell wires it (`device_source`): a video's "Show text" in the supplied
+/// The whole of it, as the shell wires it (`device_source`): a video's "Show Text" in the supplied
 /// form, the sound made from the cached file and sent as the one `audio` part.
 #[test]
 fn the_device_source_hands_the_model_the_sound() -> StoreResult<()> {

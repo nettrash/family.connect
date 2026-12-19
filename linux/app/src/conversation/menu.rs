@@ -1,6 +1,6 @@
 //! A message's menu (shell-design §5.2 "Menu"; `fc_logic::message_menu`): a
 //! `gtk::PopoverMenu::from_model` whose first item is a custom child — the reaction row (the quick
-//! set, the reader's own reaction appended, "More reactions…" opening the search picker) — and
+//! set, the reader's own reaction appended, "More Reactions…" opening the search picker) — and
 //! whose items are the `win.message-*` actions with the message id as target (`seams::actions`), in
 //! `message_menu::actions`' order, then the Safety group (Report…, Block / Unblock; an assistant's
 //! reply: Report this reply…). A row hidden from a blocked member offers the Safety group and
@@ -42,7 +42,7 @@ pub trait MessageActions {
     fn delete(&self, token: i64);
     fn report(&self, message_id: i64);
     fn block(&self, message_id: i64);
-    /// "See who reacted": every emoji, who chose it, the reader's own the way to take it off.
+    /// "See Who Reacted": every emoji, who chose it, the reader's own the way to take it off.
     fn reactors(&self, message_id: i64);
 }
 
@@ -118,7 +118,7 @@ pub struct MenuFacts {
     pub message: MessageDto,
     pub may_edit: bool,
     pub in_thread: bool,
-    /// "Show text", "Hide text" or neither, for a recording.
+    /// "Show Text", "Hide Text" or neither, for a recording.
     pub text_item: message_menu::TextItem,
     /// The reader may add one of the family's facts (`fc_text::facts::may_add`).
     pub may_add_fact: bool,
@@ -206,7 +206,7 @@ pub fn popup(facts: &MenuFacts, prefix: &str, anchor: &gtk::Widget, x: f64, y: f
     let reacted = message.reactions.as_deref().is_some_and(|r| !r.is_empty());
     if reacts && reacted {
         main.append_item(&item(
-            say.get("See who reacted"),
+            say.get("See Who Reacted"),
             prefix,
             actions::MESSAGE_REACTORS,
             id,
@@ -220,9 +220,9 @@ pub fn popup(facts: &MenuFacts, prefix: &str, anchor: &gtk::Widget, x: f64, y: f
             }
             MessageAction::ShowText => Some(item(
                 if facts.text_item == message_menu::TextItem::Hide {
-                    say.get("Hide text")
+                    say.get("Hide Text")
                 } else {
-                    say.get("Show text")
+                    say.get("Show Text")
                 },
                 prefix,
                 actions::MESSAGE_SHOW_TEXT,
@@ -278,7 +278,7 @@ pub fn popup(facts: &MenuFacts, prefix: &str, anchor: &gtk::Widget, x: f64, y: f
                 id,
             )),
             MessageAction::ViewThread => Some(item(
-                say.get("View thread"),
+                say.get("View Thread"),
                 prefix,
                 actions::MESSAGE_VIEW_THREAD,
                 id,
@@ -326,7 +326,7 @@ pub fn popup(facts: &MenuFacts, prefix: &str, anchor: &gtk::Widget, x: f64, y: f
         Safety::Assistant => {
             let safety = gio::Menu::new();
             safety.append_item(&item(
-                say.get("Report this reply…"),
+                say.get("Report This Reply…"),
                 prefix,
                 actions::MESSAGE_REPORT,
                 id,
@@ -351,7 +351,7 @@ pub fn popup(facts: &MenuFacts, prefix: &str, anchor: &gtk::Widget, x: f64, y: f
 }
 
 /// The quick reactions, the emoji the reader used last and uses most (#135), the reader's own
-/// appended, and "More reactions…".
+/// appended, and "More Reactions…".
 fn reaction_row(facts: &MenuFacts, prefix: &str, popover: &gtk::PopoverMenu) -> gtk::Widget {
     let shell = Shell::get();
     let say = &shell.say;
@@ -385,9 +385,9 @@ fn reaction_row(facts: &MenuFacts, prefix: &str, popover: &gtk::PopoverMenu) -> 
     let more = gtk::Button::builder()
         .icon_name("view-more-horizontal-symbolic")
         .css_classes(["flat"])
-        .tooltip_text(say.get("More reactions…"))
+        .tooltip_text(say.get("More Reactions…"))
         .build();
-    more.update_property(&[gtk::accessible::Property::Label(say.get("More reactions…"))]);
+    more.update_property(&[gtk::accessible::Property::Label(say.get("More Reactions…"))]);
     {
         let popover = popover.downgrade();
         let mine = facts.my_reaction.clone();

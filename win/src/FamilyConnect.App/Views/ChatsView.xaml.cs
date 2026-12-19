@@ -503,7 +503,7 @@ public sealed partial class ChatsView : UserControl
         AutomationProperties.SetName(ComposerBox, say.Get("Message"));
         ToolTipService.SetToolTip(AttachButton, say.Get("Attach a photo, video or file"));
         AutomationProperties.SetName(AttachButton, say.Get("Attach a photo, video or file"));
-        OpenPollsText.Text = say.Get("Open polls");
+        OpenPollsText.Text = say.Get("Open Polls");
 
         ChatList.SelectionChanged += OnChatPicked;
         WireSlot();
@@ -536,7 +536,7 @@ public sealed partial class ChatsView : UserControl
                 ShowStickerPanel(ThreadStickerButton, chain);
             }
         };
-        ViewerAddSticker.Content = say.Get("Add to family stickers");
+        ViewerAddSticker.Content = say.Get("Add to Family Stickers");
         ViewerAddSticker.Click += (_, _) => _ = AddViewedStickerAsync();
         // The paintbrush, a Segoe Fluent glyph inside the assistant chat's field. @ai has no button any more (#106): the
         // paperclip's "Ask the Assistant" and the first line of the @ strip write it.
@@ -615,8 +615,8 @@ public sealed partial class ChatsView : UserControl
                 Diagnostics.Write($"moving a video message: {failure.GetType().Name}");
             }
         };
-        ViewerRoundRetryText.Text = say.Get("Couldn't load the video. Tap to try again.");
-        AutomationProperties.SetName(ViewerRoundRetry, say.Get("Couldn't load the video. Tap to try again."));
+        ViewerRoundRetryText.Text = say.Get("Couldn't load the video. Click to try again.");
+        AutomationProperties.SetName(ViewerRoundRetry, say.Get("Couldn't load the video. Click to try again."));
         ViewerRoundRetry.Click += (_, _) => ShowViewerItem();
         ViewerOverlay.SizeChanged += (_, _) =>
         {
@@ -2109,7 +2109,7 @@ public sealed partial class ChatsView : UserControl
                 CancelLinkForHeart();
                 _ = ActAsync(() => React(chat, inThread, message.Id, Reactions.DoubleTap));
             }));
-            // "Show text" under the circle, outside its gestures (S5.5) — the sticker's branch has no footer, so this one
+            // "Show Text" under the circle, outside its gestures (S5.5) — the sticker's branch has no footer, so this one
             // adds its own — in the ink that reads on the chat background, since there is no balloon under it.
             if (TranscriptPanel(round, mine: false, message, kind) is { } text)
             {
@@ -2587,7 +2587,7 @@ public sealed partial class ChatsView : UserControl
     private FrameworkElement ChipsElement(ConversationModel chat, MessageDto message, ReactionDto[] reactions, ThreadModel? inThread)
     {
         var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
-        // Who chose each emoji, read once for the row and exactly as "See who reacted" reads it (WhoReacted below),
+        // Who chose each emoji, read once for the row and exactly as "See Who Reacted" reads it (WhoReacted below),
         // so a chip's tooltip and its flyout can never name different people (issue #134).
         var details = Reactions.Details(
             reactions, id => connection.Chats.Member(id)?.DisplayName, Reader,
@@ -2636,7 +2636,7 @@ public sealed partial class ChatsView : UserControl
         var say = services.Say;
         var blocked = connection.Chats.Blocked().ToHashSet();
         var panel = new StackPanel { Spacing = 6, MaxWidth = 320 };
-        panel.Children.Add(new TextBlock { Text = say.Get("See who reacted"), FontWeight = FontWeights.SemiBold });
+        panel.Children.Add(new TextBlock { Text = say.Get("See Who Reacted"), FontWeight = FontWeights.SemiBold });
         foreach (var detail in Reactions.Details(
                      reactions, id => connection.Chats.Member(id)?.DisplayName, Reader, blocked, say))
         {
@@ -2670,7 +2670,7 @@ public sealed partial class ChatsView : UserControl
     {
         var menu = new MenuFlyout();
         FillMenu(menu, chat, bubble, assistantChat, assistantId, anchor, inThread);
-        // Filled again as it opens: whether "Show text" can be asked, and whether it would show or hide, is decided then —
+        // Filled again as it opens: whether "Show Text" can be asked, and whether it would show or hide, is decided then —
         // the place for a recording's text is registered only once it is on screen, after this menu was made.
         menu.Opening += (_, _) => FillMenu(menu, chat, bubble, assistantChat, assistantId, anchor, inThread);
         return menu;
@@ -2719,10 +2719,10 @@ public sealed partial class ChatsView : UserControl
                 case MessageAction.ShowText when textHost is not null
                                                  && MessageMenu.TextItemFor(connection.Transcripts.Look(textHost.Attachment.Id)) is not TextItem.None:
                 {
-                    // "Show text" — or "Hide text" while it is shown — offered exactly where the words under the recording offer
+                    // "Show Text" — or "Hide Text" while it is shown — offered exactly where the words under the recording offer
                     // it: not while it is being asked for, nor after a failure the row offers no "Try Again" for.
                     var open = MessageMenu.TextItemFor(connection.Transcripts.Look(textHost.Attachment.Id)) == TextItem.Hide;
-                    var text = new MenuFlyoutItem { Text = say.Get(open ? "Hide text" : "Show text") };
+                    var text = new MenuFlyoutItem { Text = say.Get(open ? "Hide Text" : "Show Text") };
                     text.Click += (_, _) =>
                     {
                         if (open)
@@ -2740,7 +2740,7 @@ public sealed partial class ChatsView : UserControl
                 case MessageAction.PlaybackSpeed:
                 {
                     // The device's one speed, the current one checked: what the chip on a playing bubble goes round.
-                    var speed = new MenuFlyoutSubItem { Text = say.Get("Playback speed") };
+                    var speed = new MenuFlyoutSubItem { Text = say.Get("Playback Speed") };
                     foreach (var rate in VoiceSpeed.Rates)
                     {
                         var item = new RadioMenuFlyoutItem
@@ -2757,9 +2757,9 @@ public sealed partial class ChatsView : UserControl
                     break;
                 }
                 case MessageAction.Save:
-                    // "Save as…" (#185): the one attachment, or a list of them to pick from.
+                    // "Save As…" (#185): the one attachment, or a list of them to pick from.
                     menu.Items.Add(AttachmentItem(
-                        say.Get("Save as…"), AttachmentFiles.Choices(message.Media, say),
+                        say.Get("Save As…"), AttachmentFiles.Choices(message.Media, say),
                         attachment => _ = SaveAttachmentAsync(attachment, SaveName(attachment, message))));
                     break;
                 case MessageAction.Share when AttachmentFiles.ShareTarget(message.Media) is { } shared:
@@ -2772,7 +2772,7 @@ public sealed partial class ChatsView : UserControl
                 case MessageAction.OpenFile:
                     // What a click on the file does, here too (#185).
                     menu.Items.Add(AttachmentItem(
-                        say.Get("Open file"), AttachmentFiles.Files(message.Media, say),
+                        say.Get("Open File"), AttachmentFiles.Files(message.Media, say),
                         attachment => _ = OpenAttachmentAsync(attachment)));
                     break;
                 case MessageAction.OpenFullScreen when message.RoundVideo is { } circle:
@@ -2805,8 +2805,8 @@ public sealed partial class ChatsView : UserControl
                 }
                 case MessageAction.ViewThread:
                 {
-                    // "View thread" on any member of a chain — the root and every reply — opens the same chain.
-                    var chain = new MenuFlyoutItem { Text = say.Get("View thread") };
+                    // "View Thread" on any member of a chain — the root and every reply — opens the same chain.
+                    var chain = new MenuFlyoutItem { Text = say.Get("View Thread") };
                     chain.Click += (_, _) => _ = OpenThreadAsync(message.Id);
                     menu.Items.Add(chain);
                     break;
@@ -2854,7 +2854,7 @@ public sealed partial class ChatsView : UserControl
 
     /// <summary>
     /// React ▸: the capsule's emoji — the quick set, then the reader's habits (#135) — the reader's own checked, and
-    /// "More reactions…" for any other.
+    /// "More Reactions…" for any other.
     /// </summary>
     private MenuFlyoutSubItem ReactItem(MenuFlyout menu, ConversationModel chat, MessageDto message, FrameworkElement anchor, ThreadModel? inThread)
     {
@@ -2884,7 +2884,7 @@ public sealed partial class ChatsView : UserControl
             react.Items.Add(item);
         }
         react.Items.Add(new MenuFlyoutSeparator());
-        var more = new MenuFlyoutItem { Text = say.Get("More reactions…") };
+        var more = new MenuFlyoutItem { Text = say.Get("More Reactions…") };
         more.Click += (_, _) =>
         {
             var accountId = Reader;
@@ -3040,7 +3040,7 @@ public sealed partial class ChatsView : UserControl
         if (BubbleRules.MayReportAssistant(message, Reader, assistantChat, assistantId))
         {
             var assistantSafety = new MenuFlyoutSubItem { Text = services.Say.Get("Safety") };
-            var reportReply = new MenuFlyoutItem { Text = services.Say.Get("Report this reply…") };
+            var reportReply = new MenuFlyoutItem { Text = services.Say.Get("Report This Reply…") };
             reportReply.Click += (_, _) => _ = ReportAssistantReplyAsync(message);
             assistantSafety.Items.Add(reportReply);
             if (menu.Items.Count > 0)
@@ -3872,7 +3872,7 @@ public sealed partial class ChatsView : UserControl
 
     /// <summary>
     /// A sticker shown larger (docs/protocol.md, "Tapping one shows it larger"): its ORIGINAL bytes, moving where this
-    /// machine can — and "Add to family stickers" when the family's pack does not hold it.
+    /// machine can — and "Add to Family Stickers" when the family's pack does not hold it.
     /// </summary>
     private async Task LoadViewerStickerAsync(AttachmentDto item, int token)
     {
@@ -3915,7 +3915,7 @@ public sealed partial class ChatsView : UserControl
         }
     }
 
-    /// <summary>"Add to family stickers": the pack's own flow, with the message's bytes — uploaded again, unprepared, and claimed.</summary>
+    /// <summary>"Add to Family Stickers": the pack's own flow, with the message's bytes — uploaded again, unprepared, and claimed.</summary>
     private async Task AddViewedStickerAsync()
     {
         if (viewing is not { Current: { Sticker: true } item })
@@ -6672,7 +6672,7 @@ public sealed partial class ChatsView : UserControl
         };
         TargetOnly(chip);
         AutomationProperties.SetName(chip, VoiceSpeed.Name(voiceRate, services.Say));
-        ToolTipService.SetToolTip(chip, services.Say.Get("Playback speed"));
+        ToolTipService.SetToolTip(chip, services.Say.Get("Playback Speed"));
         return (chip, text);
     }
 
@@ -6784,14 +6784,14 @@ public sealed partial class ChatsView : UserControl
 
     /// <summary>
     /// Media Foundation is how this machine takes a sound track out of a file it holds (<see cref="SoundTracks"/>), and
-    /// every Windows this app runs on has it — the player beside "Show text" is Media Foundation too. A file it cannot
+    /// every Windows this app runs on has it — the player beside "Show Text" is Media Foundation too. A file it cannot
     /// read is "Couldn't read the sound in this file.", and one too long to fit "This recording is too long to turn into
     /// text.", decided per file once the click lands (<see cref="TranscriptSound"/>).
     /// </summary>
     private const bool ExtractsSound = true;
 
     /// <summary>
-    /// The player with "Show text" under it, where this member may ask (docs/protocol.md, "Transcripts on request").
+    /// The player with "Show Text" under it, where this member may ask (docs/protocol.md, "Transcripts on request").
     /// </summary>
     private FrameworkElement WithTranscript(
         FrameworkElement player, AttachmentDto attachment, bool mine, MessageDto message, string? chatKind)
@@ -6866,8 +6866,8 @@ public sealed partial class ChatsView : UserControl
     }
 
     /// <summary>
-    /// What is under one player: "Show text"; "Getting the text…" while it is asked for; the text itself — selectable, so
-    /// it can be copied — with "Hide text"; "No speech" for silence; or why it could not be had, with "Try Again" only
+    /// What is under one player: "Show Text"; "Getting the text…" while it is asked for; the text itself — selectable, so
+    /// it can be copied — with "Hide Text"; "No speech" for silence; or why it could not be had, with "Try Again" only
     /// where trying again could help.
     /// </summary>
     private void DrawTranscript(TranscriptHost host)
@@ -6913,7 +6913,7 @@ public sealed partial class ChatsView : UserControl
                 // A screen reader hears what this block IS, so it is not read as the message itself.
                 AutomationProperties.SetLocalizedControlType(words, say.Get("Text of the recording"));
                 panel.Children.Add(words);
-                panel.Children.Add(TranscriptAction(say.Get("Hide text"), actionInk, () => connection.Transcripts.Hide(id)));
+                panel.Children.Add(TranscriptAction(say.Get("Hide Text"), actionInk, () => connection.Transcripts.Hide(id)));
                 break;
             }
             case TranscriptPhase.Failed:
@@ -6938,7 +6938,7 @@ public sealed partial class ChatsView : UserControl
                 break;
             }
             default:
-                panel.Children.Add(TranscriptAction(say.Get("Show text"), actionInk, () => _ = AskTranscriptAsync(host)));
+                panel.Children.Add(TranscriptAction(say.Get("Show Text"), actionInk, () => _ = AskTranscriptAsync(host)));
                 break;
         }
     }
@@ -6961,7 +6961,7 @@ public sealed partial class ChatsView : UserControl
     }
 
     /// <summary>
-    /// "Show text" pressed: the kept text at once, or the question when <c>/me</c> says this member has not agreed, then
+    /// "Show Text" pressed: the kept text at once, or the question when <c>/me</c> says this member has not agreed, then
     /// the request — and the question again, once, if the server says agree first (the board backdrop's order). The
     /// recording's sound is the ASKER's to send, so it is the asker who is asked.
     /// </summary>
@@ -7781,11 +7781,11 @@ public sealed partial class ChatsView : UserControl
         timer.Start();
     }
 
-    /// <summary>"Show in folder": File Explorer at the saved file, selected.</summary>
+    /// <summary>"Show in Folder": File Explorer at the saved file, selected.</summary>
     private Hyperlink ShowInFolderLink(StorageFile file)
     {
         var link = new Hyperlink();
-        link.Inlines.Add(new Run { Text = services.Say.Get("Show in folder") });
+        link.Inlines.Add(new Run { Text = services.Say.Get("Show in Folder") });
         link.Click += async (_, _) =>
         {
             try
@@ -8847,7 +8847,7 @@ public sealed partial class ChatsView : UserControl
         {
             case AttachItem.PhotoOrVideo:
             {
-                var media = new MenuFlyoutItem { Text = say.Get("Photo or Video"), Icon = new SymbolIcon(Symbol.Pictures) };
+                var media = new MenuFlyoutItem { Text = say.Get("Photo or Video…"), Icon = new SymbolIcon(Symbol.Pictures) };
                 media.Click += (_, _) => _ = PickAsync(AttachMenu.PhotoOrVideoTypes);
                 return media;
             }
@@ -8859,7 +8859,7 @@ public sealed partial class ChatsView : UserControl
             }
             case AttachItem.File:
             {
-                var file = new MenuFlyoutItem { Text = say.Get("File"), Icon = new SymbolIcon(Symbol.Document) };
+                var file = new MenuFlyoutItem { Text = say.Get("File…"), Icon = new SymbolIcon(Symbol.Document) };
                 file.Click += (_, _) => _ = PickAsync(null);
                 return file;
             }
@@ -8922,7 +8922,7 @@ public sealed partial class ChatsView : UserControl
             default:
             {
                 // A bulleted list, in Segoe Fluent Icons.
-                var poll = new MenuFlyoutItem { Text = say.Get("Poll"), Icon = new FontIcon { Glyph = ((char)0xE8FD).ToString() } };
+                var poll = new MenuFlyoutItem { Text = say.Get("Poll…"), Icon = new FontIcon { Glyph = ((char)0xE8FD).ToString() } };
                 poll.Click += (_, _) => _ = AskPollAsync();
                 return poll;
             }
@@ -9397,7 +9397,7 @@ public sealed partial class ChatsView : UserControl
         // A failure leaves the poster, and says so under it (S5.3).
         var failure = new TextBlock
         {
-            Text = say.Get("Couldn't load the video. Tap to try again."),
+            Text = say.Get("Couldn't load the video. Click to try again."),
             TextWrapping = TextWrapping.Wrap,
             FontSize = 12,
             MaxWidth = Diameter,
@@ -9714,7 +9714,7 @@ public sealed partial class ChatsView : UserControl
         OpenRound(video);
     }
 
-    /// <summary>It could not be fetched or played: the poster, with "Couldn't load the video. Tap to try again." under it.</summary>
+    /// <summary>It could not be fetched or played: the poster, with "Couldn't load the video. Click to try again." under it.</summary>
     private void FailRound(int load)
     {
         if (roundPlayback.Id is not { } id)

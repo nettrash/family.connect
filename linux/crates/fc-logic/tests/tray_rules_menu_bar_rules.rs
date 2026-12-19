@@ -120,7 +120,7 @@ fn the_menu_is_the_macs_three_items() {
     let labels: Vec<String> = TrayItem::ALL.iter().map(|item| item.label(&say)).collect();
     assert_eq!(
         labels,
-        ["Open Family Connect", "Settings…", "Quit Family Connect"]
+        ["Open Family Connect", "Settings", "Quit Family Connect"]
     );
     let separated: Vec<bool> = TrayItem::ALL.iter().map(|item| item.separated()).collect();
     assert_eq!(separated, [false, false, true]);

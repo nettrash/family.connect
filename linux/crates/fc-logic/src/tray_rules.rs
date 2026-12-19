@@ -116,7 +116,7 @@ impl TrayItem {
     pub fn label(self, say: &dyn StringCatalog) -> String {
         match self {
             TrayItem::Open => say.get("Open Family Connect"),
-            TrayItem::Settings => say.get("Settings…"),
+            TrayItem::Settings => say.get("Settings"),
             TrayItem::Quit => say.get("Quit Family Connect"),
         }
         .to_string()

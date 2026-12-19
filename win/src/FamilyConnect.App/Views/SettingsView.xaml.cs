@@ -817,7 +817,7 @@ public sealed partial class SettingsView : UserControl
             // Two sentences, each its own key: the second is only ever added to the first.
             message = $"{message} {say.Get("What hasn't been sent yet is lost.")}";
         }
-        var dialog = Dialogs.Create(XamlRoot, say.Get("Log out?"), Text(message));
+        var dialog = Dialogs.Create(XamlRoot, say.Get("Log Out?"), Text(message));
         dialog.PrimaryButtonText = say.Get("Log Out");
         dialog.CloseButtonText = say.Get("Cancel");
         dialog.DefaultButton = ContentDialogButton.Close;

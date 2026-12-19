@@ -1,6 +1,6 @@
 //! The message menu's Safety items and Save… (shell-design §5.2): Report… — the four reasons, the
 //! disclosure that the family owner reads it, and the operator's contact where the server
-//! published one (Windows' `Dialogs.ReportAsync`); "Report this reply…" — the same reasons, an
+//! published one (Windows' `Dialogs.ReportAsync`); "Report This Reply…" — the same reasons, an
 //! optional note, and the operator as the reader (docs/protocol.md, "Reporting the assistant");
 //! Block / Unblock straight away, as the Mac's menu does (`FamilyModel::block`); and Save… for a
 //! message's first attachment through `gtk::FileDialog` (portal-friendly).
@@ -19,7 +19,7 @@ use crate::services::log;
 use crate::shell::{Connection, Shell};
 use crate::text::typing_hooks;
 
-/// Report… (a member's message) or "Report this reply…" (the assistant's), asked over `anchor`;
+/// Report… (a member's message) or "Report This Reply…" (the assistant's), asked over `anchor`;
 /// how it went is a toast over `said_over` — a widget inside the surface's toasts (#219).
 pub fn report(
     anchor: &impl IsA<gtk::Widget>,
@@ -37,7 +37,7 @@ pub fn report(
     };
     let (heading, question) = if assistant {
         (
-            say.get("Report this reply").to_string(),
+            say.get("Report This Reply").to_string(),
             say.get("What was wrong with this reply?").to_string(),
         )
     } else {

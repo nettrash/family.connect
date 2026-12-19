@@ -195,7 +195,7 @@ pub fn microphone_refusal(
         | CapabilityAccess::DeniedBySystem
         | CapabilityAccess::Unknown => (
             Some(
-                say.get("Family needs permission to use your microphone. Turn it on in Settings.")
+                say.get("Family Connect needs permission to use your microphone. Turn it on in your system's privacy settings.")
                     .to_string(),
             ),
             true,

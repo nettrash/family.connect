@@ -39,7 +39,7 @@ public static class PictureHint
         && AssistantText.BeginsPictureRequest(draft ?? string.Empty);
 
     /// <summary>
-    /// "Draw a backdrop" on an event — and the line beside it, since the title IS the description: the author's own event
+    /// "Draw a Backdrop" on an event — and the line beside it, since the title IS the description: the author's own event
     /// on a server that can draw at all (docs/protocol.md, "Board"; <c>pictures_unavailable</c> otherwise).
     /// </summary>
     /// <remarks>

@@ -7,9 +7,9 @@
  * the local clock only positions a message while it's in flight, so any
  * skew self-corrects the moment the ack lands.
  *
- * Formats: bubble time (HH:mm), date-separator pills (Today / Yesterday /
- * date), and chat-list relative times (HH:mm today, weekday this week,
- * date beyond).
+ * Formats: bubble time (the phone's clock), date-separator pills (Today /
+ * Yesterday / date), and chat-list relative times (the clock today, weekday
+ * this week, the language's short date beyond).
  *
  * Pure functions over injected clock/zone parameters — TimeFormat has no
  * Android dependencies and is directly unit-testable.
@@ -60,15 +60,39 @@ object TimeFormat {
             .recoverCatching { Instant.parse(raw).toEpochMilli() }
             .getOrNull()
 
-    /** Message-bubble time: 24h "17:03". */
+    /**
+     * The phone's clock: "17:03" or "5:03 PM", as its 12/24-hour setting
+     * and the reader's language have it — the iPhone's
+     * `.dateTime.hour().minute()`. The activity hands over Android's best
+     * pattern for that setting on every start ([useClock]), so a change in
+     * Settings is picked up on return; "HH:mm" until then, and in tests
+     * (#221: it used to be 24-hour whatever the phone said).
+     */
+    @Volatile
+    private var clock: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
+
+    /**
+     * Follows [pattern] — `DateFormat.getBestDateTimePattern(locale, "Hm")`
+     * or `"hm"` — from now on. A pattern java.time cannot read keeps
+     * 24-hour time rather than failing every bubble.
+     */
+    fun useClock(pattern: String, locale: Locale = Locale.getDefault()) {
+        clock = runCatching { DateTimeFormatter.ofPattern(pattern, locale) }
+            .getOrElse { DateTimeFormatter.ofPattern("HH:mm") }
+    }
+
+    /** Message-bubble time, on the phone's clock: "17:03" or "5:03 PM". */
     fun bubbleTime(epochMillis: Long, zone: ZoneId = ZoneId.systemDefault()): String =
-        Instant.ofEpochMilli(epochMillis).atZone(zone).format(HH_MM)
+        Instant.ofEpochMilli(epochMillis).atZone(zone).format(clock)
 
     /**
      * The date-separator pill's label. Today and yesterday are WORDS the
      * pill translates where it is drawn (this file has no resources);
      * any other day is the formatted date. It used to return "Today" and
      * "Yesterday" as English strings, which shipped in all nine languages.
+     * The date is [calendarDay]'s: the reader's own order and words, the
+     * year only when it is not this one (#221: it was "14 March 2026" in a
+     * fixed order, so Japanese read "14 3月 2026").
      */
     sealed interface DayLabel {
         data object Today : DayLabel
@@ -80,13 +104,14 @@ object TimeFormat {
         epochMillis: Long,
         nowMillis: Long = System.currentTimeMillis(),
         zone: ZoneId = ZoneId.systemDefault(),
+        locale: Locale = Locale.getDefault(),
     ): DayLabel {
         val day = Instant.ofEpochMilli(epochMillis).atZone(zone).toLocalDate()
         val today = Instant.ofEpochMilli(nowMillis).atZone(zone).toLocalDate()
         return when (day) {
             today -> DayLabel.Today
             today.minusDays(1) -> DayLabel.Yesterday
-            else -> DayLabel.Date(day.format(LONG_DATE))
+            else -> DayLabel.Date(calendarDay(epochMillis, nowMillis, zone, locale))
         }
     }
 
@@ -99,22 +124,25 @@ object TimeFormat {
         toLocalDate(aMillis, zone) == toLocalDate(bMillis, zone)
 
     /**
-     * Chat-list relative time: "17:03" today, "Tue" within the last week,
-     * "19.08.26" beyond.
+     * Chat-list relative time: the phone's clock today ("17:03", "5:03 PM"),
+     * "Tue" within the last week, the language's short date beyond
+     * ("8/19/26", "19.08.26", "2026/08/19" — #221: it was "19.08.26" in
+     * every language).
      */
     fun listTime(
         epochMillis: Long,
         nowMillis: Long = System.currentTimeMillis(),
         zone: ZoneId = ZoneId.systemDefault(),
+        locale: Locale = Locale.getDefault(),
     ): String {
         val moment = Instant.ofEpochMilli(epochMillis).atZone(zone)
         val day = moment.toLocalDate()
         val today = Instant.ofEpochMilli(nowMillis).atZone(zone).toLocalDate()
         return when {
-            day == today -> moment.format(HH_MM)
+            day == today -> moment.format(clock)
             day > today.minusDays(7) ->
-                day.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.getDefault())
-            else -> day.format(SHORT_DATE)
+                day.dayOfWeek.getDisplayName(TextStyle.SHORT, locale)
+            else -> day.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.SHORT).withLocale(locale))
         }
     }
 
@@ -275,10 +303,6 @@ object TimeFormat {
      */
     internal fun toLocalDate(epochMillis: Long, zone: ZoneId): LocalDate =
         Instant.ofEpochMilli(epochMillis).atZone(zone).toLocalDate()
-
-    private val HH_MM = DateTimeFormatter.ofPattern("HH:mm")
-    private val LONG_DATE = DateTimeFormatter.ofPattern("d MMMM yyyy")
-    private val SHORT_DATE = DateTimeFormatter.ofPattern("dd.MM.yy")
 }
 
 /**

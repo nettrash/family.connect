@@ -12,7 +12,7 @@
 //! - the LIST, in a dialog of its own like the statistics: read afresh on
 //!   every opening, because facts take no frame, with the add field at the
 //!   top for whoever may add and a Remove on each fact the reader may remove;
-//! - "Add a fact" from a message's menu, with the message's words in it.
+//! - "Add a Fact" from a message's menu, with the message's words in it.
 //!
 //! The rules — what fits, who may, what each refusal says — are
 //! fc_text::facts, shared with the other Rust client.
@@ -234,7 +234,7 @@ pub fn member_instructions(text: &str) -> Html {
 #[derive(Properties, PartialEq)]
 struct FactFieldProps {
     value: String,
-    /// "Add a fact" from a message cut the words to fit.
+    /// "Add a Fact" from a message cut the words to fit.
     #[prop_or_default]
     was_cut: bool,
     busy: bool,
@@ -618,7 +618,7 @@ pub fn facts_dialog(props: &FactsDialogProps) -> Html {
                 if props.may_add {
                     <FactField value={(*draft).clone()} busy={*busy} on_input={typed} />
                     <div class="dialog-actions">
-                        <button disabled={!can_add || *busy} onclick={add}>{ t("Add a fact") }</button>
+                        <button disabled={!can_add || *busy} onclick={add}>{ t("Add a Fact") }</button>
                     </div>
                 }
                 if let Some(words) = (*notice).clone() {
@@ -725,7 +725,7 @@ pub fn add_fact_dialog(props: &AddFactProps) -> Html {
     let cancel = props.on_close.reform(|_: MouseEvent| ());
     html! {
         <>
-            <Modal title={t("Add a fact")} class={classes!("facts-dialog")}
+            <Modal title={t("Add a Fact")} class={classes!("facts-dialog")}
                 on_cancel={props.on_close.clone()} busy={*busy}>
                 <FactField value={(*draft).clone()} was_cut={props.prefill.was_cut}
                     busy={*busy} on_input={typed} />
@@ -1019,7 +1019,7 @@ mod tests {
         type_fact(&root, &"a".repeat(501));
         settle().await;
         assert!(
-            button(&root, "Add a fact").has_attribute("disabled"),
+            button(&root, "Add a Fact").has_attribute("disabled"),
             "over the limit"
         );
         assert!(text(&root).contains("501 / 500"), "{}", text(&root));
@@ -1027,13 +1027,13 @@ mod tests {
         type_fact(&root, &"🙂".repeat(500));
         settle().await;
         assert!(
-            !button(&root, "Add a fact").has_attribute("disabled"),
+            !button(&root, "Add a Fact").has_attribute("disabled"),
             "500 emoji are 500 characters, not 1000"
         );
 
         type_fact(&root, "  Mia is allergic to peanuts.\r\n");
         settle().await;
-        button(&root, "Add a fact").click();
+        button(&root, "Add a Fact").click();
         settle().await;
         assert_eq!(*asked.borrow(), vec![Asked::Load], "nothing sent yet");
         assert!(
@@ -1049,7 +1049,7 @@ mod tests {
         .await;
         type_fact(&root, "  Mia is allergic to peanuts.\r\n");
         settle().await;
-        button(&root, "Add a fact").click();
+        button(&root, "Add a Fact").click();
         settle().await;
         assert_eq!(
             *asked.borrow(),
@@ -1081,7 +1081,7 @@ mod tests {
         .await;
         type_fact(&root, "One more.");
         settle().await;
-        button(&root, "Add a fact").click();
+        button(&root, "Add a Fact").click();
         settle().await;
         assert!(text(&root).contains(
             "The family has as many facts as this server keeps. Remove one to make room."

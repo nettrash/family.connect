@@ -1966,7 +1966,7 @@ struct MacConversationView: View {
                 voice.otherAction()
                 showPhotoPicker = true
             } label: {
-                Label("Photo or Video", systemImage: "photo.on.rectangle")
+                Label("Photo or Video…", systemImage: "photo.on.rectangle")
             }
         case .assistantPhoto:
             // The Mac's answer to the phone's assistant photo picker: its
@@ -1992,7 +1992,7 @@ struct MacConversationView: View {
             Button {
                 pickAttachment()
             } label: {
-                Label("File", systemImage: "doc")
+                Label("File…", systemImage: "doc")
             }
         case .paste:
             // Inside the menu on purpose: the guard on the menu disables
@@ -2054,7 +2054,7 @@ struct MacConversationView: View {
                 voice.otherAction()
                 showPollComposer = true
             } label: {
-                Label("Poll", systemImage: "chart.bar")
+                Label("Poll…", systemImage: "chart.bar")
             }
         }
     }
@@ -3747,10 +3747,7 @@ struct MacDayPill: View {
     }
 
     private var label: String {
-        let calendar = Calendar.current
-        if calendar.isDateInToday(day) { return String(localized: "Today") }
-        if calendar.isDateInYesterday(day) { return String(localized: "Yesterday") }
-        return day.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day())
+        DayPillText.label(for: day)
     }
 }
 

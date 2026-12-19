@@ -165,14 +165,14 @@ pub fn show(anchor: &impl IsA<gtk::Widget>, attachment: &AttachmentDto) {
     });
 }
 
-/// The footer's "Add to family stickers", and what became of it.
+/// The footer's "Add to Family Stickers", and what became of it.
 fn offer(footer: &gtk::Box, model: &Rc<fc_logic::pack::PackModel>, attachment: &AttachmentDto) {
     let say = Rc::clone(&Shell::get().say);
     while let Some(child) = footer.first_child() {
         footer.remove(&child);
     }
     let add = gtk::Button::builder()
-        .label(say.get("Add to family stickers"))
+        .label(say.get("Add to Family Stickers"))
         .css_classes(["pill", "suggested-action"])
         .build();
     footer.append(&add);

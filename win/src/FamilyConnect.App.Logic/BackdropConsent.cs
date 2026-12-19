@@ -3,7 +3,7 @@ using FamilyConnect.Core.Protocol;
 namespace FamilyConnect.App.Logic;
 
 /// <summary>
-/// "Draw a backdrop" is asked about exactly as a <c>/draw</c> is (docs/protocol.md, "Consenting to the assistant",
+/// "Draw a Backdrop" is asked about exactly as a <c>/draw</c> is (docs/protocol.md, "Consenting to the assistant",
 /// amended 2026-09-30): the event's title is the author's own words going to the model, so the server answers
 /// <c>assistant_consent_required</c> (403) and sends nothing until the author has agreed.
 /// </summary>
@@ -21,7 +21,7 @@ namespace FamilyConnect.App.Logic;
 /// </remarks>
 public static class BackdropConsent
 {
-    /// <summary>How a click on "Draw a backdrop" ended.</summary>
+    /// <summary>How a click on "Draw a Backdrop" ended.</summary>
     /// <param name="Drawn">The new picture, when one was drawn.</param>
     /// <param name="Error">Why nothing was drawn, to be said — null when drawn, and null when the member said Not Now.</param>
     /// <param name="Declined">The member was asked and did not agree: nothing was sent, and there is nothing to say.</param>

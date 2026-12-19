@@ -124,7 +124,7 @@
     <string name="s_your_family">あなたのファミリー</string>
     <string name="s_your_other_devices_will_be_signed_out_this_one_stays_signe">他の端末はサインアウトされます。この端末はサインインしたままです。</string>
     <string name="e_action_failed">操作に失敗しました</string>
-    <string name="e_already_in_family">すでにファミリーに参加しています。引いて更新してください</string>
+    <string name="e_already_in_family">すでにファミリーに参加しています。</string>
     <string name="e_already_in_that_family">すでにそのファミリーに参加しています。</string>
     <string name="e_change_password_failed">パスワードを変更できませんでした。</string>
     <string name="e_change_policy_failed">ルールを変更できませんでした</string>

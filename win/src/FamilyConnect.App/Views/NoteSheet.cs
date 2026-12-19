@@ -439,7 +439,7 @@ internal sealed class NoteSheet
             lines.Children.Add(row);
         }
         // Held to the server's ceiling here, where somebody can see why.
-        var add = new Button { Content = say.Get("Add a thing"), IsEnabled = draft.Lines.Count < NoteText.MaxTaskItems };
+        var add = new Button { Content = say.Get("Add a Thing"), IsEnabled = draft.Lines.Count < NoteText.MaxTaskItems };
         add.Click += (_, _) =>
         {
             draft.Lines.Add(new DraftLine(null, string.Empty));
@@ -948,7 +948,7 @@ internal sealed class NoteSheet
     }
 
     private string BackdropLabel(NoteDto note) =>
-        note.Attachment is null ? say.Get("Draw a backdrop") : say.Get("Draw another backdrop");
+        note.Attachment is null ? say.Get("Draw a Backdrop") : say.Get("Draw Another Backdrop");
 
     /// <summary>
     /// Add to Calendar: built HERE, out of the title, the times and the place — the server carries no

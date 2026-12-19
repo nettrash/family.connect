@@ -558,7 +558,7 @@ struct TranscriptStoreTests {
         let before = renewsAt.addingTimeInterval(-1)
         #expect(store.activity(for: 3, now: before) == .failed(.allowanceUsed(renewsAt: renewsAt)))
         #expect(store.menuRow(for: 3, door: .open, now: before) == nil)
-        // From the 1st the server takes it again: back to "Show text".
+        // From the 1st the server takes it again: back to "Show Text".
         #expect(store.activity(for: 3, now: renewsAt) == .idle)
         #expect(store.menuRow(for: 3, door: .open, now: renewsAt) == .show)
     }

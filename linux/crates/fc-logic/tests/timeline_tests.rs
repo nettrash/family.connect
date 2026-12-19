@@ -240,6 +240,29 @@ fn the_pill_says_today_yesterday_or_the_short_date() {
         )
         .starts_with("Mo, 17.")
     );
+    // Another year names its year (#221): last December is not this one.
+    assert_eq!(
+        "Mon, Dec 15, 2025",
+        timeline::day_label(date!(2025 - 12 - 15), today, &english, &say)
+    );
+    assert!(!timeline::day_label(date!(2026 - 03 - 02), today, &english, &say).contains("2026"));
+    let german = timeline::day_label(
+        date!(2025 - 12 - 15),
+        today,
+        &DateCulture::named("de-DE").expect("measured"),
+        &say,
+    );
+    assert!(
+        german.starts_with("Mo, 15.") && german.contains("2025"),
+        "{german}"
+    );
+    let japanese = timeline::day_label(
+        date!(2025 - 12 - 15),
+        today,
+        &DateCulture::named("ja-JP").expect("measured"),
+        &say,
+    );
+    assert!(japanese.contains("2025"), "{japanese}");
 
     assert_eq!("1 new message", timeline::divider_text(1, &say));
     assert_eq!("3 new messages", timeline::divider_text(3, &say));
@@ -297,9 +320,11 @@ fn the_pill_reads_as_dotnet_writes_it_in_every_culture() {
         ("zh-CN", date!(2027 - 05 - 09), "周日, 5月9日"),
     ];
     let say = common::english();
-    // A "today" none of the days is, nor the day after.
-    let today = date!(2030 - 01 - 15);
     for (name, day, printed) in PRINTED {
+        // A "today" in the day's own year that is neither the day nor the day after: the table is
+        // the same-year label .NET printed (another year adds the year, #221).
+        let today =
+            Date::from_calendar_date(day.year(), time::Month::December, 31).expect("a date");
         let culture = if name.is_empty() {
             DateCulture::invariant()
         } else {

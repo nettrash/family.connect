@@ -7,7 +7,7 @@
 //! change — and nothing here caches them. The rules are `fc_text::facts`' and the words
 //! `fc_core::text::family_facts`'.
 //!
-//! ONE ADD, TWO DOORS: the Family dialog's "Add a fact" and a message's "Add to Family Facts" open
+//! ONE ADD, TWO DOORS: the Family dialog's "Add a Fact" and a message's "Add to Family Facts" open
 //! the same dialog and save through the same [`save`], so the two cannot differ. Unlike Windows —
 //! whose window shows one dialog at a time, so its Add closed for the question and opened again —
 //! a libadwaita dialog takes the consent question OVER it: the field stays where it is, with the

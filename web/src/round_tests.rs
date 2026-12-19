@@ -367,7 +367,7 @@ async fn a_circle_that_cannot_load_says_so_and_a_tap_tries_again() {
     );
     assert_eq!(
         query(&root, ".round-failed").text_content().as_deref(),
-        Some("Couldn't load the video. Tap to try again.")
+        Some("Couldn't load the video. Click to try again.")
     );
     assert!(
         root.query_selector(".round-poster").unwrap().is_some(),

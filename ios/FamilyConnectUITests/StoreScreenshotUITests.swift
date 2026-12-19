@@ -264,7 +264,7 @@ final class StoreScreenshotUITests: XCTestCase {
         }
 
         // 5 — EVERY OPEN POLL IN ONE PLACE, the family chat's toolbar.
-        let openPolls = app.buttons["Open polls"].firstMatch
+        let openPolls = app.buttons["Open Polls"].firstMatch
         if openPolls.waitForExistence(timeout: 10) {
             openPolls.tap()
             XCTAssertTrue(app.staticTexts[pollQuestion].waitForExistence(timeout: 10),

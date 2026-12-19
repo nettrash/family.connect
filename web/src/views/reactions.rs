@@ -1,5 +1,5 @@
-//! Reactions: the chips under a bubble, "See who reacted", and the full
-//! "More reactions…" catalogue — drawn from the rules ported from the Apple
+//! Reactions: the chips under a bubble, "See Who Reacted", and the full
+//! "More Reactions…" catalogue — drawn from the rules ported from the Apple
 //! app (fc_text::reactions, fc_text::emoji), so a message's reactions read
 //! the same everywhere.
 
@@ -51,7 +51,7 @@ pub fn chips(reactions: &[Reaction], me: i64) -> Vec<Chip> {
         .collect()
 }
 
-/// The rows of "See who reacted": the chips' order, "You" first, and a
+/// The rows of "See Who Reacted": the chips' order, "You" first, and a
 /// blocked reactor left out of the NAMES (the chip still counts them).
 pub fn details(
     reactions: &[Reaction],

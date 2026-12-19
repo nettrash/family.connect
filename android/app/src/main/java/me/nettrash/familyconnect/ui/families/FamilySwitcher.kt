@@ -6,7 +6,7 @@
  * — "Switching"): on the phone the family's name at the top of the chat
  * list opens a sheet listing every family with its unread count, the
  * pending join requests ("Waiting for approval"), the invitations to answer,
- * and the two doors to another family — "New Family…" and "Join Another
+ * and the two doors to another family — "New family…" and "Join Another
  * Family…". The invitation banner over the chat list is here too.
  *
  * Shown only when there is something to switch to or answer
@@ -87,7 +87,7 @@ data class FamiliesUi(
 
 /**
  * The chat list's title when there is a switcher: the current family's
- * name, which opens it. Its button label is "Switch Family".
+ * name, which opens it. Its button label is "Switch family".
  */
 @Composable
 fun FamilySwitcherTitle(name: String, onClick: () -> Unit) {

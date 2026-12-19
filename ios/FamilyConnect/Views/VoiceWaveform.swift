@@ -208,7 +208,7 @@ struct VoiceSpeedChip: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(Text(String(localized: "Playback speed, \(speed.label)")))
-        .help(Text("Playback speed"))
+        .help(Text("Playback Speed"))
     }
 }
 

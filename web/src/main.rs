@@ -112,7 +112,7 @@ fn app() -> Html {
     .clone();
     let channels: Shared<Option<Channels>> = use_mut_ref(|| None);
     // Signing out from the bar or Settings asks first (ios MacSettingsView
-    // "Log out?"): one stray click would otherwise end the session, and
+    // "Log Out?"): one stray click would otherwise end the session, and
     // with it anything this tab had not sent yet.
     let confirming_sign_out = use_state(|| false);
     let last_typing = use_mut_ref(HashMap::<i64, f64>::new);
@@ -644,7 +644,7 @@ fn app() -> Html {
                     { board_button.unwrap_or_default() }
                     { family_button.unwrap_or_default() }
                     { settings_button.unwrap_or_default() }
-                    <button class="signout" onclick={sign_out_click}>{ t("Log out") }</button>
+                    <button class="signout" onclick={sign_out_click}>{ t("Log Out") }</button>
                 </span>
             </header>
             // A call is a BAND under the bar rather than a panel over the
@@ -781,7 +781,7 @@ fn app() -> Html {
             { sticker_view.unwrap_or_default() }
             if *confirming_sign_out {
                 <Confirm
-                    title={t("Log out?")}
+                    title={t("Log Out?")}
                     message={sign_out_message(leaving_loses_something(&state))}
                     confirm={t("Log Out")}
                     on_confirm={{

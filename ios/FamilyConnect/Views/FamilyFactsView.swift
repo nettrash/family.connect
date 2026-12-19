@@ -74,7 +74,7 @@ struct FamilyFactsView: View {
                     Button {
                         startAdding()
                     } label: {
-                        Label("Add a fact", systemImage: "plus")
+                        Label("Add a Fact", systemImage: "plus")
                     }
                     .disabled(busy)
                 }
@@ -143,7 +143,7 @@ struct FamilyFactsView: View {
                         Image(systemName: "plus")
                     }
                     .disabled(busy)
-                    .accessibilityLabel("Add a fact")
+                    .accessibilityLabel("Add a Fact")
                 }
             }
             #endif
@@ -430,7 +430,7 @@ struct FamilyFactAddSheet: View {
                 }
             }
             .formStyle(.grouped)
-            .navigationTitle("Add a fact")
+            .navigationTitle("Add a Fact")
             .inlineNavigationTitle()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

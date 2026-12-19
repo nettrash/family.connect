@@ -1,4 +1,4 @@
-//! Emoji-only messages, the quick reaction set, and the "More reactions…"
+//! Emoji-only messages, the quick reaction set, and the "More Reactions…"
 //! catalogue.
 //!
 //! Ported from the Apple app — ios/FamilyConnect/Models/EmojiOnly.swift,
@@ -319,7 +319,7 @@ pub fn capsule_emojis<'a>(mine: Option<&'a str>, extras: &'a [String]) -> Vec<&'
 
 // MARK: - The catalogue
 
-/// One section of the "More reactions…" picker: a canonical name and its
+/// One section of the "More Reactions…" picker: a canonical name and its
 /// emoji, in canonical order.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct EmojiCategory {
@@ -332,7 +332,7 @@ pub struct EmojiCategory {
     pub emoji: &'static [&'static str],
 }
 
-/// The full picker behind "More reactions…": eight sections, 771 emoji.
+/// The full picker behind "More Reactions…": eight sections, 771 emoji.
 ///
 /// Transcribed by script from ios/FamilyConnect/Models/EmojiCatalog.swift,
 /// which is byte-identical to Android's EmojiCatalog.kt — same sections,

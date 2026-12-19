@@ -199,7 +199,7 @@ public sealed class TranscriptRulesTests
     }
 
     /// <summary>
-    /// "Show text" ON VIDEOS AND UNSUPPORTED AUDIO, under exactly the same rule as a voice note: your own anywhere;
+    /// "Show Text" ON VIDEOS AND UNSUPPORTED AUDIO, under exactly the same rule as a voice note: your own anywhere;
     /// another member's in the family chat with the owner's switch on; the other person's in a direct chat; never the
     /// assistant's.
     /// </summary>
@@ -282,7 +282,7 @@ public sealed class TranscriptRulesTests
         Assert.NotEqual(
             "Couldn't read the sound in this file.",
             TranscriptRules.FailureSentence(TranscriptSound.Unreadable, russian));
-        foreach (var key in new[] { "Show text", "Hide text", "Getting the text…", "Text of the recording", "Voice and video as text" })
+        foreach (var key in new[] { "Show Text", "Hide Text", "Getting the text…", "Text of the recording", "Voice and video as text" })
         {
             Assert.NotEqual(key, russian.Get(key));
         }

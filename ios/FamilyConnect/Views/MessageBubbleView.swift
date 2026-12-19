@@ -575,7 +575,7 @@ struct MessageBubbleView: View {
                 .accessibilityLabel("\(chip.emoji) \(chip.count)")
                 .accessibilityHint(chip.includesMe ? "Shows who reacted" : "Reacts with \(chip.emoji)")
                 .accessibilityAction { chipPrimaryAction(chip) }
-                .accessibilityAction(named: "See who reacted") {
+                .accessibilityAction(named: "See Who Reacted") {
                     showsReactionDetails = true
                 }
             }
@@ -1065,7 +1065,7 @@ struct MessageBubbleView: View {
     /// files, audio or location stack under it as the rows they have
     /// always been. The pile opens its first item; the viewer pages from
     /// there. No new image pipeline — the pile draws the same previews.
-    /// The message, as "Show text" under a voice note, an audio file or a
+    /// The message, as "Show Text" under a voice note, an audio file or a
     /// video needs it (docs/protocol.md, "Transcripts on request").
     private var transcriptSubject: TranscriptSubject {
         TranscriptSubject(
@@ -1098,7 +1098,7 @@ struct MessageBubbleView: View {
                         onLongPress: { onLongPress() },
                         onDoubleTap: { toggleQuickHeart() },
                         isMine: attachmentsOnTint)
-                    // Each video in the pile gets its own "Show text" under
+                    // Each video in the pile gets its own "Show Text" under
                     // the pile, numbered when there are several so each
                     // says which it is the text of.
                     ForEach(TranscriptDoor.pileVideos(media)) { video in
@@ -1158,7 +1158,7 @@ struct MessageBubbleView: View {
             .accessibilityAction { onOpenAttachment(attachment) }
     }
 
-    /// A video message: the circle alone, with no balloon, and "Show text"
+    /// A video message: the circle alone, with no balloon, and "Show Text"
     /// under it, outside its gestures (#79, S5.2, S5.5). The sticker branch
     /// skips the transcript footer; this one adds its own, in the colour
     /// that reads on the chat background.

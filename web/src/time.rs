@@ -168,8 +168,9 @@ pub fn clock(rfc3339: &str) -> String {
 }
 
 /// The pill between day sections: "Today", "Yesterday", otherwise the
-/// weekday, month and day abbreviated — "Mon, Aug 17" — with no year, the
-/// same three labels the apps draw (ios MacDayPill).
+/// weekday, month and day abbreviated — "Mon, Aug 17" — and the year when the
+/// day is not in this one, so last December's "Mon, Dec 15" is not read as
+/// this December's (#221): the same three labels the apps draw (ios DayPillText).
 pub fn day_label(day: Day, now_ms: f64) -> String {
     let today = today(now_ms);
     if day == today {
@@ -179,11 +180,12 @@ pub fn day_label(day: Day, now_ms: f64) -> String {
         return t("Yesterday").to_string();
     }
     let date = Date::new_with_year_month_day(day.year, day.month as i32, day.day as i32);
-    date.to_locale_date_string(
-        &locale(),
-        &options(&[("weekday", "short"), ("month", "short"), ("day", "numeric")]),
-    )
-    .into()
+    let mut parts = vec![("weekday", "short"), ("month", "short"), ("day", "numeric")];
+    if day.year != today.year {
+        parts.push(("year", "numeric"));
+    }
+    date.to_locale_date_string(&locale(), &options(&parts))
+        .into()
 }
 
 /// The short time on a chat row: the clock for today, "Yesterday", the
@@ -443,7 +445,17 @@ mod tests {
         assert_eq!(day_label(yesterday, now), "Yesterday");
         let label = day_label(older, now);
         assert!(label != "Today" && label != "Yesterday" && !label.is_empty());
-        assert!(!label.contains("2026"), "no year on a day pill: {label}");
+        assert!(
+            !label.contains("2026"),
+            "no year on this year's pill: {label}"
+        );
+        // Another year names its year (#221): last December is not this one.
+        let last_year = day(&local_iso(2025, 11, 15, 9, 0)).expect("a day");
+        let label = day_label(last_year, now);
+        assert!(
+            label.contains("2025"),
+            "the year on last year's pill: {label}"
+        );
     }
 
     /// The input's local time goes out as the same instant in UTC, and

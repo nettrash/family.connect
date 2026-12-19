@@ -2,7 +2,7 @@
 //  TranscriptDoor.swift
 //  FamilyConnect
 //
-//  What "Show text" is under one recording: there or not, and whether the
+//  What "Show Text" is under one recording: there or not, and whether the
 //  member is asked the consent question first (docs/protocol.md,
 //  "Transcripts on request" and "Consenting to the assistant").
 //
@@ -24,7 +24,7 @@
 //  video, an Ogg file, a type outside the provider's list or a recording
 //  over the ceiling goes by sound THIS device takes out of the file and
 //  sends with the request (`TranscriptSound`). The reader sees the same
-//  "Show text" either way.
+//  "Show Text" either way.
 //
 //  THE ACTION IS NEVER HIDDEN FOR A REASON OF THE SOUND. Whether this
 //  device can take the sound out of a file, and whether it then fits, is
@@ -99,7 +99,7 @@ nonisolated enum TranscriptDoor: Equatable {
         }
     }
 
-    /// One video of an album pile with its own "Show text" under the pile.
+    /// One video of an album pile with its own "Show Text" under the pile.
     nonisolated struct PileVideo: Equatable, Identifiable {
         let attachment: AttachmentDTO
         /// Its place among the pile's videos, counted from 1 — drawn as
@@ -241,7 +241,7 @@ nonisolated enum TranscriptFailure: Equatable, Sendable {
 
     /// Whether this is still the row's answer at `now`. Only a used-up month
     /// runs out: from the renewal it named, the server takes the request
-    /// again, and the row is back to "Show text" (docs/protocol.md,
+    /// again, and the row is back to "Show Text" (docs/protocol.md,
     /// "Transcripts on request").
     func holds(at now: Date) -> Bool {
         if case .allowanceUsed(let renewsAt) = self { return now < renewsAt }

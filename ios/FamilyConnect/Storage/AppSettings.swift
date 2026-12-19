@@ -641,7 +641,7 @@ nonisolated enum AppSettings {
     }
 
     /// Whether this server has a transcription deployment — the whole of
-    /// the server's half of "Show text" (protocol.md, "Transcripts on
+    /// the server's half of "Show Text" (protocol.md, "Transcripts on
     /// request"). False here means the action is ABSENT, not disabled.
     static var assistantTranscribe: Bool {
         get { defaults.bool(forKey: Key.assistantTranscribe) }

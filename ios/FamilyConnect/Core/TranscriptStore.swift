@@ -52,7 +52,7 @@ nonisolated struct KeptTranscript: Codable, Equatable, Sendable {
     let text: String
     let language: String?
     let source: Source
-    /// The reader folded it away with "Hide text". Kept with the text so a
+    /// The reader folded it away with "Hide Text". Kept with the text so a
     /// fold survives a relaunch like the text does.
     var hidden: Bool = false
 
@@ -139,7 +139,7 @@ final class TranscriptStore {
 
     /// What the row is doing at `now`. A failure that has run out
     /// (`TranscriptFailure.holds`) is idle again — redrawn after the 1st, a
-    /// used-up month offers "Show text" without anybody asking first.
+    /// used-up month offers "Show Text" without anybody asking first.
     func activity(for attachmentID: Int64, now: Date = .now) -> TranscriptActivity {
         switch activities[attachmentID] {
         case .failed(let failure) where !failure.holds(at: now): .idle
@@ -148,7 +148,7 @@ final class TranscriptStore {
         }
     }
 
-    /// "Show text" chosen from a message's menu rather than under it (#79):
+    /// "Show Text" chosen from a message's menu rather than under it (#79):
     /// bumped per attachment, and the recording's TranscriptSection — the
     /// one that owns the consent sheet — answers by asking, exactly as its
     /// own button does. Never on disk.
@@ -306,7 +306,7 @@ final class TranscriptStore {
             for: attachmentID)
     }
 
-    /// "Hide text" / show it again. The text stays on the device either way.
+    /// "Hide Text" / show it again. The text stays on the device either way.
     func setHidden(_ hidden: Bool, for attachmentID: Int64) {
         guard var value = kept(attachmentID), value.hidden != hidden else { return }
         value.hidden = hidden

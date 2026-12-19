@@ -3,7 +3,7 @@ using FamilyConnect.Core.Protocol;
 namespace FamilyConnect.Core.Tests.Text;
 
 /// <summary>
-/// What a reaction chip says when the pointer rests on it (issue #134): the names "See who reacted" gives that emoji,
+/// What a reaction chip says when the pointer rests on it (issue #134): the names "See Who Reacted" gives that emoji,
 /// and nothing at all when it may name nobody.
 /// </summary>
 public class ReactionsTests

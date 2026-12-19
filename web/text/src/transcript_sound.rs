@@ -26,7 +26,7 @@
 //!   without the work. No sound track at all, or a browser that cannot
 //!   encode AAC where it would have to: [`Extraction::Unreadable`].
 //!
-//! Neither of the last two is decided before "Show text" is pressed: what a
+//! Neither of the last two is decided before "Show Text" is pressed: what a
 //! file holds is only known once the file is read, and no client downloads
 //! every video in a chat to decide whether to draw a button. So the action
 //! is drawn, and the answer to pressing it is one terminal line — the

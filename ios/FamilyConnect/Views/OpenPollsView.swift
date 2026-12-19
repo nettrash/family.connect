@@ -66,7 +66,7 @@ struct OpenPollsView: View {
     var body: some View {
         NavigationStack {
             content
-                .navigationTitle("Open polls")
+                .navigationTitle("Open Polls")
                 .inlineNavigationTitle()
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
@@ -335,9 +335,9 @@ struct OpenPollsToolbarButton: View {
         // ONE literal: a ternary of two string literals is inferred as
         // `String`, which `.help` takes verbatim and never localizes — the
         // count is on the capsule and, for VoiceOver, in the value below.
-        .help("Open polls")
+        .help("Open Polls")
         #else
-        .accessibilityLabel("Open polls")
+        .accessibilityLabel("Open Polls")
         #endif
         .accessibilityValue(count > 0 ? Text("\(count) to answer") : Text(""))
     }
@@ -345,7 +345,7 @@ struct OpenPollsToolbarButton: View {
     @ViewBuilder
     private var label: some View {
         #if os(macOS)
-        Label("Open polls", systemImage: "chart.bar.doc.horizontal")
+        Label("Open Polls", systemImage: "chart.bar.doc.horizontal")
         #else
         Image(systemName: "chart.bar.doc.horizontal")
         #endif

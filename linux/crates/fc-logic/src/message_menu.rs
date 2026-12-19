@@ -42,9 +42,9 @@ pub enum MessageAction {
 pub enum TextItem {
     /// No item: the text is being asked for, or could not be had and asking again would not help.
     None,
-    /// "Show text": asks for it — as the words under the recording do.
+    /// "Show Text": asks for it — as the words under the recording do.
     Show,
-    /// "Hide text": folds it away.
+    /// "Hide Text": folds it away.
     Hide,
 }
 
@@ -63,7 +63,7 @@ pub fn recording(message: &MessageDto) -> Option<RecordingKind> {
 }
 
 /// The text item for a recording whose text stands at `look` — offered EXACTLY where the words
-/// under the recording offer the same thing: "Hide text" while it is open, "Show text" while it is
+/// under the recording offer the same thing: "Hide Text" while it is open, "Show Text" while it is
 /// folded away or after a failure that trying again could help (the row's "Try Again"), and nothing
 /// while it is being asked for ("Getting the text…") or after a failure the row deliberately offers
 /// no way past.
@@ -89,7 +89,7 @@ pub fn text_item_for(look: &TranscriptLook) -> TextItem {
 
 /// The items, in order. `may_edit`: whether the reader may edit it
 /// (`ConversationModel::may_edit`). `in_thread`: the menu is the thread panel's, where Edit and View
-/// thread are not offered. `offers_text`: "Show text" can be asked for here — the recording's place
+/// thread are not offered. `offers_text`: "Show Text" can be asked for here — the recording's place
 /// for its text is drawn. `may_add_fact`: the reader may add one of the family's facts
 /// (`fc_text::facts::may_add`) — "Add to Family Facts" follows Copy on a message with words, where
 /// iOS, the Mac, Android, Windows and the web put it.

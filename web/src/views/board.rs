@@ -74,7 +74,7 @@ pub struct BoardProps {
     pub processor: Option<String>,
     /// Whether this member has agreed that their words may go to the model
     /// (`assistant_consent_at` on `GET /me`). An event's title is their
-    /// words, so until they have, "Draw a backdrop" asks that first —
+    /// words, so until they have, "Draw a Backdrop" asks that first —
     /// exactly as a `/draw` does (docs/protocol.md, "Consenting to the
     /// assistant").
     #[prop_or_default]
@@ -532,7 +532,7 @@ pub fn board_pane(props: &BoardProps) -> Html {
                 <h2 class="board-title">{ t("Board") }</h2>
                 <div class="board-actions">
                     <button class="secondary" onclick={open_new(Kind::Text)} title={t("Add a note")}>{ t("Add Note") }</button>
-                    <button class="secondary" onclick={open_new(Kind::Event)} title={t("Add an event")}>{ t("Add Event") }</button>
+                    <button class="secondary" onclick={open_new(Kind::Event)} title={t("Add Event")}>{ t("Add Event") }</button>
                     <button class="secondary" onclick={open_new(Kind::Tasks)} title={t("Add a task list")}>{ t("Add List") }</button>
                     <button class="secondary" onclick={pick_photo} disabled={busy} aria-busy={busy.then_some("true")} title={t("Pin a photo")}>
                         { if busy { t("Pinning…") } else { t("Pin a Photo") } }
@@ -1548,7 +1548,7 @@ struct SheetProps {
     names: HashMap<i64, String>,
     /// Whether the assistant can draw this event a backdrop.
     can_draw: bool,
-    /// Whether pressing "Draw a backdrop" asks for consent instead
+    /// Whether pressing "Draw a Backdrop" asks for consent instead
     /// (`assistant_consent::is_required_for_backdrop`).
     asks_consent: bool,
     /// Who the model's answer comes from, for the line that says so while
@@ -2437,7 +2437,7 @@ fn note_sheet(props: &SheetProps) -> Html {
                 if editable {
                     <button type="button" class="secondary" onclick={add_line.clone()}
                         disabled={now.draft.lines.len() >= rules::MAX_TASK_ITEMS}>
-                        { t("Add a thing") }
+                        { t("Add a Thing") }
                     </button>
                 }
             </fieldset>
@@ -2591,9 +2591,9 @@ fn note_sheet(props: &SheetProps) -> Html {
                 { if drawing {
                     t("Drawing…")
                 } else if has_one {
-                    t("Draw another backdrop")
+                    t("Draw Another Backdrop")
                 } else {
-                    t("Draw a backdrop")
+                    t("Draw a Backdrop")
                 } }
             </button>
         }

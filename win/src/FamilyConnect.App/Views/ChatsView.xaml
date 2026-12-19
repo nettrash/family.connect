@@ -464,7 +464,7 @@
                     </StackPanel>
                 </ScrollViewer>
                 <TextBlock x:Name="ViewerProblem" Grid.Row="2" Grid.ColumnSpan="2" Margin="0,6,0,0" TextWrapping="Wrap" Foreground="#FFFFA8A8" Visibility="Collapsed" />
-                <!-- What an "Add to family stickers" came to when it was not a problem, or the result of Copy Image. -->
+                <!-- What an "Add to Family Stickers" came to when it was not a problem, or the result of Copy Image. -->
                 <TextBlock x:Name="ViewerNotice" Grid.Row="2" Grid.ColumnSpan="2" Margin="0,6,0,0" TextWrapping="Wrap" Foreground="#E6FFFFFF" AutomationProperties.LiveSetting="Polite" Visibility="Collapsed" />
             </Grid>
             <ScrollViewer

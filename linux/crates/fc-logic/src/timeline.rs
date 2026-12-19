@@ -142,7 +142,8 @@ pub fn open_anchor(
 }
 
 /// The pill between day sections: "Today", "Yesterday", otherwise the short weekday and the month
-/// and day — no year — the three labels the apps draw.
+/// and day — and the year when the day is not in this one, so last December's "Mon, Dec 15" is not
+/// read as this December's (#221) — the three labels the apps draw.
 pub fn day_label(day: Date, today: Date, culture: &DateCulture, say: &dyn StringCatalog) -> String {
     if day == today {
         return say.get("Today").to_string();
@@ -150,9 +151,14 @@ pub fn day_label(day: Date, today: Date, culture: &DateCulture, say: &dyn String
     if today.previous_day() == Some(day) {
         return say.get("Yesterday").to_string();
     }
-    // The culture's own month-and-day order, with the month shortened: "Aug 17", "17. Aug.",
-    // "8月17日".
-    let month_day = culture.month_day_pattern.replace("MMMM", "MMM");
+    // The culture's own order, with the month shortened: "Aug 17", "17. Aug.", "8月17日"; in another
+    // year its long date without the weekday: "Dec 15, 2025", "15. Dez. 2025", "2025年12月15日".
+    let month_day = if day.year() == today.year() {
+        culture.month_day_pattern.clone()
+    } else {
+        culture.day_month_year_pattern()
+    }
+    .replace("MMMM", "MMM");
     let weekday = usize::from(day.weekday().number_days_from_sunday());
     format!(
         "{}, {}",

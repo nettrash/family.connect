@@ -4594,7 +4594,7 @@ final class ChatSyncCoordinator {
             // that cannot say where the words go cannot ask the question
             // (protocol.md, "Consenting to the assistant").
             AppSettings.assistantProcessor = mine.assistant?.processor
-            // Whether "Show text" exists at all, and how big a stored
+            // Whether "Show Text" exists at all, and how big a stored
             // recording may be to be sent as it is (protocol.md,
             // "Transcripts on request"). False/nil when the object is
             // absent, which takes the action away rather than leaving one
@@ -5839,7 +5839,7 @@ final class ChatSyncCoordinator {
     /// The kind of a chat this device holds — `"family"`, `"direct"`, `"ai"`
     /// or `"group"` — or nil when it holds no such chat. For the one rule that
     /// needs it from inside a bubble, which knows its chat only by id:
-    /// whether "Show text" is offered under a recording (`TranscriptDoor`).
+    /// whether "Show Text" is offered under a recording (`TranscriptDoor`).
     func chatKind(of chatID: Int64) -> String? {
         fetchChat(chatID)?.kind
     }

@@ -126,7 +126,7 @@
     <string name="s_your_family">Ta famille</string>
     <string name="s_your_other_devices_will_be_signed_out_this_one_stays_signe">Tes autres appareils seront déconnectés. Celui-ci reste connecté.</string>
     <string name="e_action_failed">Échec de l’action</string>
-    <string name="e_already_in_family">Tu es déjà dans une famille — tire pour actualiser</string>
+    <string name="e_already_in_family">Tu es déjà dans une famille.</string>
     <string name="e_already_in_that_family">Vous faites déjà partie de cette famille.</string>
     <string name="e_change_password_failed">Impossible de changer ton mot de passe.</string>
     <string name="e_change_policy_failed">Impossible de changer la règle</string>

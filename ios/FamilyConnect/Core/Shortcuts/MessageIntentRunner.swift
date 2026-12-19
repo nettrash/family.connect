@@ -310,7 +310,8 @@ extension MessageIntentRunner.Failure: CustomLocalizedStringResourceConvertible 
         case .refusedByStore:
             return "The message could not be queued."
         case .notDelivered:
-            return "The message wasn't sent. Open the chat and tap it to retry."
+            // Said on the Mac too, where nothing is tapped: the failed bubble has Try Again (#221).
+            return "The message wasn't sent. Open the chat to try again."
         }
     }
 }

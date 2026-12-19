@@ -149,9 +149,9 @@ class SettingsViewModel @Inject constructor(
          * that direct chats stay with anyone shared elsewhere.
          */
         val familyCount: Int = 0,
-        /** "New Family…" — the way in to a second family, when it is allowed. */
+        /** "New family…" — the way in to a second family, when it is allowed. */
         val canStartAnother: Boolean = false,
-        /** "Join Another Family…", while under the cap. */
+        /** "Join another family…", while under the cap. */
         val canJoinAnother: Boolean = false,
     ) {
         /** The member's lookup row ([AssistantLookups.settingsRow]). */
@@ -248,7 +248,7 @@ class SettingsViewModel @Inject constructor(
     }
 
     /**
-     * "Agree With Lookups", or — for a member who already agreed to the
+     * "Agree with lookups", or — for a member who already agreed to the
      * assistant — "I Agree" on the lookup-only screen: whichever consents
      * are still missing, the assistant's first (docs/protocol.md,
      * "Consenting to the assistant", amended 2026-10-03). A failure of
@@ -278,7 +278,7 @@ class SettingsViewModel @Inject constructor(
     }
 
     /**
-     * "Stop Lookups": withdraws the lookup consent alone; the assistant
+     * "Stop lookups": withdraws the lookup consent alone; the assistant
      * consent stands. Nothing is deleted on the server.
      */
     fun stopLookups() {

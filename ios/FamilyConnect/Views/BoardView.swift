@@ -76,7 +76,7 @@ private struct NoteDraft: Identifiable {
     var items: [TaskItemDTO] = []
     /// The backdrop this event already has, if any: the picture is drawn in
     /// the note that is open, and its presence is the difference between
-    /// "Draw a backdrop" and "Draw another" (docs/protocol.md, "Board").
+    /// "Draw a Backdrop" and "Draw another" (docs/protocol.md, "Board").
     var backdropID: Int64?
     var hasBackdrop: Bool { backdropID != nil }
     var x: Double
@@ -226,7 +226,7 @@ struct BoardView: View {
                     } label: {
                         Image(systemName: "calendar.badge.plus")
                     }
-                    .accessibilityLabel("Add an event")
+                    .accessibilityLabel("Add Event")
                 }
                 ToolbarItem(placement: .topBarLeading) {
                     Button {
@@ -1142,7 +1142,7 @@ private struct NoteEditor: View {
                 Button {
                     lines.append(DraftTaskLine())
                 } label: {
-                    Label("Add a thing", systemImage: "plus.circle")
+                    Label("Add a Thing", systemImage: "plus.circle")
                 }
                 // Held to the server's ceiling here, where somebody can
                 // see why: a twenty-first line typed and then refused is
@@ -1300,9 +1300,9 @@ private struct NoteEditor: View {
                                 if drawing {
                                     Label("Drawing…", systemImage: "paintbrush")
                                 } else if draft.hasBackdrop || drewBackdrop != nil {
-                                    Label("Draw another backdrop", systemImage: "paintbrush")
+                                    Label("Draw Another Backdrop", systemImage: "paintbrush")
                                 } else {
-                                    Label("Draw a backdrop", systemImage: "paintbrush")
+                                    Label("Draw a Backdrop", systemImage: "paintbrush")
                                 }
                             }
                             .disabled(drawing)

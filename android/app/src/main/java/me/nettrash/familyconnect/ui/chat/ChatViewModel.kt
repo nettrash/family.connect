@@ -1308,7 +1308,7 @@ class ChatViewModel @Inject constructor(
             // in the box — which nobody asked to send — stays there.
             val notSentSend = notSentAwaitingConsent
             notSentAwaitingConsent = null
-            // "Agree With Lookups" records the lookup consent too, after the
+            // "Agree with lookups" records the lookup consent too, after the
             // first one (the server refuses it otherwise). If only that
             // second write fails the send still goes — answered as it would
             // be without lookups, which is the safe direction.

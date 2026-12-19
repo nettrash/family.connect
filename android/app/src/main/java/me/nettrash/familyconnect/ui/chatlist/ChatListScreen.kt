@@ -121,9 +121,9 @@ fun ChatListScreen(
     onOpenBoard: () -> Unit,
     /** The chat open beside this list in the two-pane shape, drawn as selected; null on the phone. */
     selectedChatId: Long? = null,
-    /** The switcher's "New Family…". */
+    /** The switcher's "New family…". */
     onNewFamily: () -> Unit = {},
-    /** The switcher's "Join Another Family…". */
+    /** The switcher's "Join another family…". */
     onJoinFamily: () -> Unit = {},
     viewModel: ChatListViewModel = hiltViewModel(),
 ) {

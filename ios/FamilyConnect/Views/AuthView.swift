@@ -128,7 +128,7 @@ struct AuthView: View {
                 }
 
                 Section {
-                    Button("Change server…") {
+                    Button("Change Server…") {
                         session.requestServerChange()
                     }
                     .font(.footnote)

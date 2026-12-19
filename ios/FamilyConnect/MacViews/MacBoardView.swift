@@ -137,9 +137,9 @@ struct MacBoardView: View {
                 Button {
                     startComposing(.event)
                 } label: {
-                    Label("Add an event", systemImage: "calendar.badge.plus")
+                    Label("Add Event", systemImage: "calendar.badge.plus")
                 }
-                .help("Add an event")
+                .help("Add Event")
             }
             ToolbarItem {
                 Button {
@@ -389,7 +389,7 @@ struct MacBoardView: View {
             onDrawBackdrop: { drawBackdrop(noteID: note.noteID) })
     }
 
-    /// What "Draw a backdrop" is on this note: the phone's rule
+    /// What "Draw a Backdrop" is on this note: the phone's rule
     /// (`BackdropDoor`), from the same facts.
     private func backdropDoor(for note: NoteEntity) -> BackdropDoor {
         BackdropDoor.of(
@@ -503,7 +503,7 @@ fileprivate struct MacNoteView: View {
     /// Every name this family has, for naming who is coming
     /// (docs/protocol.md, "Board").
     var names: (Int64) -> String = { _ in "" }
-    /// What "Draw a backdrop" is on this note (`BackdropDoor`): absent,
+    /// What "Draw a Backdrop" is on this note (`BackdropDoor`): absent,
     /// or offered — and whether a tap asks the consent question first is
     /// the board's business, which holds the sheet.
     var backdropDoor: BackdropDoor = .absent
@@ -769,8 +769,8 @@ fileprivate struct MacNoteView: View {
                         drawingBackdrop
                             ? "Drawing…"
                             : note.attachmentID == nil
-                                ? "Draw a backdrop"
-                                : "Draw another backdrop",
+                                ? "Draw a Backdrop"
+                                : "Draw Another Backdrop",
                         action: onDrawBackdrop)
                     .disabled(drawingBackdrop)
                     // The backdrop is drawn from the note's TITLE, and the
@@ -951,7 +951,7 @@ private struct MacNoteEditor: View {
             Button {
                 lines.append(DraftTaskLine())
             } label: {
-                Label("Add a thing", systemImage: "plus.circle")
+                Label("Add a Thing", systemImage: "plus.circle")
             }
             .disabled(lines.count >= NoteText.maxTaskItems)
         }

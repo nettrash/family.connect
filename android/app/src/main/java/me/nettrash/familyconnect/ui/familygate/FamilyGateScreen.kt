@@ -6,7 +6,7 @@
  * The code field uppercases as you type — codes are displayed uppercase
  * everywhere.
  *
- * Also the screen behind "New Family…" and "Join Another Family…" (#88;
+ * Also the screen behind "New family…" and "Join another family…" (#88;
  * docs/protocol.md, "Several families"): the same field and button, one
  * card each, under a back arrow — [FamilyGateMode].
  *
@@ -75,10 +75,10 @@ enum class FamilyGateMode {
     /** No family at all: both cards, today's gate. */
     GATE,
 
-    /** "New Family…" from inside the app: the create card, with why. */
+    /** "New family…" from inside the app: the create card, with why. */
     NEW_FAMILY,
 
-    /** "Join Another Family…": the join card. */
+    /** "Join another family…": the join card. */
     JOIN_FAMILY,
 }
 
@@ -187,7 +187,7 @@ fun FamilyGateScreen(
             //
             // A server that charges for families, to a caller with no active
             // subscription, gets the sentence in the same place — on the gate
-            // and behind "New Family…" alike (docs/protocol.md, "Paid
+            // and behind "New family…" alike (docs/protocol.md, "Paid
             // families"). CreateDoor holds the order.
             if (createDoor == CreateDoor.CLOSED_SERVER) {
                 ClosedServerCard()

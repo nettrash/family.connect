@@ -290,7 +290,7 @@ internal static class Dialogs
             content.Children.Add(new TextBlock { Text = supportContact, TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true });
             content.Children.Add(Footnote(say.Get("This server's operator published this contact.")));
         }
-        var dialog = Create(root, say.Get("Report this reply"), content);
+        var dialog = Create(root, say.Get("Report This Reply"), content);
         dialog.PrimaryButtonText = say.Get("Report");
         dialog.CloseButtonText = say.Get("Cancel");
         return await dialog.ShowAsync() == ContentDialogResult.Primary
@@ -322,7 +322,7 @@ internal static class Dialogs
         content.Children.Add(box);
         content.Children.Add(Footnote(say.Get("A few words for a screen reader. They are never drawn over the picture.")));
         content.Children.Add(problem);
-        var dialog = Create(root, say.Get("Add a sticker"), content);
+        var dialog = Create(root, say.Get("Add a Sticker"), content);
         dialog.PrimaryButtonText = say.Get("Add");
         dialog.CloseButtonText = say.Get("Cancel");
         void Judge()
@@ -410,7 +410,7 @@ internal static class Dialogs
     }
 
     /// <summary>
-    /// The same question, asked from INSIDE a dialog — the board's note sheet, whose "Draw a backdrop" sends the event's
+    /// The same question, asked from INSIDE a dialog — the board's note sheet, whose "Draw a Backdrop" sends the event's
     /// title to the model (docs/protocol.md, "Consenting to the assistant", amended 2026-09-30). A flyout over the
     /// sheet and not a second dialog, because two cannot be open at once; everything on it is what
     /// <see cref="AssistantConsentAsync"/> shows, built by the same method, with the same answers. Dismissing it

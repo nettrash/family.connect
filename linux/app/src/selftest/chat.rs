@@ -808,7 +808,7 @@ async fn gate(
     );
     h.screenshot("sign-in").await;
     if !probed {
-        // The Server page's probe through the Sign In page's "Change server…": `GET /me` with no
+        // The Server page's probe through the Sign In page's "Change Server…": `GET /me` with no
         // token answers the protocol's own `401 unauthorized`, so the probe takes the fake and the
         // server is opened from the form — no `Shell::open_server` behind the page's back.
         let slot = main.page_slot(GatePage::SignIn);
@@ -819,7 +819,7 @@ async fn gate(
                 .count()
         };
         let me_before = asked_me(&world.fake);
-        let change = button(&slot, shell.say.get("Change server…"));
+        let change = button(&slot, shell.say.get("Change Server…"));
         let pressed = match &change {
             Some(change) if h.input() => h.click_middle(window, change).await,
             Some(change) => {

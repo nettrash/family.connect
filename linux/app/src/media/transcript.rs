@@ -1,7 +1,7 @@
 //! A recording's text under its player (docs/protocol.md, "Transcripts on request"; the Mac's
-//! `TranscriptSection`): "Show text" under a voice note and a circle where `transcript_rules::offers`
+//! `TranscriptSection`): "Show Text" under a voice note and a circle where `transcript_rules::offers`
 //! says so, "Getting the text…" while it is asked for, then the text — selectable, "No speech" for
-//! silence — with "Hide text"; a failure says why under the player, with "Show text" again only
+//! silence — with "Hide Text"; a failure says why under the player, with "Show Text" again only
 //! where trying again could help.
 //!
 //! **What is drawn is the `TranscriptModel`'s**: a row is rebuilt on every redraw, so the section
@@ -26,7 +26,7 @@ use crate::composer::consent;
 use crate::services::log;
 use crate::shell::{Connection, Shell};
 
-/// The recording of `message` whose text "Show text" asks for: its circle, or its one voice note.
+/// The recording of `message` whose text "Show Text" asks for: its circle, or its one voice note.
 pub fn recording(message: &MessageDto) -> Option<&AttachmentDto> {
     match message_menu::recording(message)? {
         message_menu::RecordingKind::Round => message.round_video(),
@@ -34,7 +34,7 @@ pub fn recording(message: &MessageDto) -> Option<&AttachmentDto> {
     }
 }
 
-/// Whether "Show text" is offered for `attachment` of `message` now: text this device holds, or a
+/// Whether "Show Text" is offered for `attachment` of `message` now: text this device holds, or a
 /// server that transcribes, the rule, and a form to ask in.
 fn offered(connection: &Connection, message: &MessageDto, attachment: &AttachmentDto) -> bool {
     let state = connection.session.state();
@@ -58,8 +58,8 @@ fn offered(connection: &Connection, message: &MessageDto, attachment: &Attachmen
     )
 }
 
-/// The message menu's text item: "Show text" exactly where the words under the recording offer it,
-/// "Hide text" while the text is open (`message_menu::text_item_for`), nothing while it is asked for.
+/// The message menu's text item: "Show Text" exactly where the words under the recording offer it,
+/// "Hide Text" while the text is open (`message_menu::text_item_for`), nothing while it is asked for.
 pub fn menu_item(message: &MessageDto) -> TextItem {
     let Some(connection) = Shell::try_get().and_then(|shell| shell.connection()) else {
         return TextItem::None;
@@ -88,7 +88,7 @@ pub fn toggle(anchor: &impl IsA<gtk::Widget>, message: &MessageDto) {
     }
 }
 
-/// "Show text" for `attachment` of `message`; the consent question, when it is asked, over
+/// "Show Text" for `attachment` of `message`; the consent question, when it is asked, over
 /// `anchor`'s window. Spawned on the main context: the section redraws from the model.
 pub fn ask(anchor: &impl IsA<gtk::Widget>, message: &MessageDto, attachment: &AttachmentDto) {
     let shell = Shell::get();
@@ -235,7 +235,7 @@ fn fill(
     let say = Shell::get().say.clone();
     let look = connection.transcripts.look(attachment.id);
     let show = || {
-        let button = action(say.get("Show text"));
+        let button = action(say.get("Show Text"));
         let (message, attachment) = (message.clone(), attachment.clone());
         button.connect_clicked(move |button| ask(button, &message, &attachment));
         button
@@ -271,7 +271,7 @@ fn fill(
                     .build()
             };
             root.append(&text);
-            let hide = action(say.get("Hide text"));
+            let hide = action(say.get("Hide Text"));
             let (model, id) = (Rc::clone(&connection.transcripts), attachment.id);
             hide.connect_clicked(move |_| model.hide(id));
             root.append(&hide);
@@ -307,7 +307,7 @@ fn fill(
     root.set_visible(root.first_child().is_some());
 }
 
-/// "Show text" / "Hide text": a small flat action in the link's colour (white in the own balloon).
+/// "Show Text" / "Hide Text": a small flat action in the link's colour (white in the own balloon).
 fn action(label: &str) -> gtk::Button {
     gtk::Button::builder()
         .label(label)

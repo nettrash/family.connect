@@ -1798,7 +1798,7 @@ nonisolated struct AssistantDTO: Codable, Equatable, Sendable {
     /// no assistant at all there — see `AssistantConsent.isAvailable`.
     let processor: String?
     /// This SERVER has a transcription deployment (protocol.md,
-    /// "Transcripts on request"). A client offers "Show text" only when it
+    /// "Transcripts on request"). A client offers "Show Text" only when it
     /// is true. Absent — false — on a server that predates it.
     let transcribe: Bool
     /// The most bytes of sound one transcript request may send, present

@@ -155,7 +155,7 @@ pub fn thread_panel(props: &ThreadPanelProps) -> Html {
             <StickerMenu {items} busy={None::<String>} {on_pick} on_busy={Callback::noop()} />
         }
     });
-    // "Show text" under a recording: a thread's rows are the chat's, and
+    // "Show Text" under a recording: a thread's rows are the chat's, and
     // so is what they offer (`Transcription`).
     let transcription =
         crate::views::bubble::Transcription::of(props.assistant.as_ref(), props.family.as_ref(), {

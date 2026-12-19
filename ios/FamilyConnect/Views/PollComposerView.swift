@@ -61,7 +61,7 @@ struct PollComposerView: View {
     var body: some View {
         #if os(macOS)
         VStack(alignment: .leading, spacing: 0) {
-            Text("New poll")
+            Text("New Poll")
                 .font(.headline)
                 .padding(.horizontal, 20)
                 .padding(.top, 20)
@@ -85,7 +85,7 @@ struct PollComposerView: View {
         #else
         NavigationStack {
             form
-                .navigationTitle("New poll")
+                .navigationTitle("New Poll")
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
