@@ -280,6 +280,11 @@ private struct MacAttachmentViewerMedia: View {
                 .scrollDisabled(zoom <= 1)
             }
             .background(Color.black.opacity(0.85))
+        } else if store.isGone(id: attachment.id) {
+            // The server has neither size any more: said, not a spinner
+            // that never stops (#213).
+            ContentUnavailableView("Attachment unavailable", systemImage: "photo")
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
             ProgressView()
                 .frame(maxWidth: .infinity, maxHeight: .infinity)

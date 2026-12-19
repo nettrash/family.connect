@@ -675,7 +675,7 @@ struct FamilyConnectApp: App {
         WindowGroup(id: MacWindow.conversation, for: Int64.self) { $chatID in
             windowContents {
                 if let chatID {
-                    MacConversationView(chatID: chatID)
+                    MacConversationView(chatID: chatID, isStandalone: true)
                         .id(chatID)
                         // Its own window, so its own recorder over it (#79,
                         // S8.3).

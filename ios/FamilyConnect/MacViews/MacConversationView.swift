@@ -53,6 +53,11 @@ import SwiftUI
 
 struct MacConversationView: View {
     let chatID: Int64
+    /// In a window of its own ("Open in New Window") rather than the main
+    /// window's detail pane. A name clicked there opens its chat in another
+    /// window: the main window's selection, which is all a route changes,
+    /// may be hidden behind this one or closed (#213).
+    let isStandalone: Bool
 
     @Environment(ChatSyncCoordinator.self) private var coordinator
 
@@ -147,6 +152,13 @@ struct MacConversationView: View {
     /// The message being rewritten; mutually exclusive with a reply, the
     /// same rule the phone has — you are answering or rewriting, not both.
     @State private var editTarget: (messageID: Int64, original: String)?
+    /// An edit on its way: Return again would send it twice.
+    @State private var editInFlight = false
+    /// Whether a chat with nothing cached has had its first page answered,
+    /// and whether that failed: until then it is not "No messages yet",
+    /// and after a failure it is not either (#213).
+    @State private var firstPageLoaded = false
+    @State private var firstPageFailed = false
     @Environment(\.openWindow) private var openWindow
     @FocusState private var composerFocused: Bool
     /// The voice half of the composer (#79, Phase 1): the recorder, the
@@ -210,10 +222,13 @@ struct MacConversationView: View {
         case failed(String)
         /// An attachment was saved here: "Saved", with Show in Finder.
         case saved(URL)
+        /// Something from a message's menu went through — "Report sent." —
+        /// said for a moment (#213).
+        case done(String)
 
         var text: String {
             switch self {
-            case .busy(let text), .failed(let text): return text
+            case .busy(let text), .failed(let text), .done(let text): return text
             case .saved: return String(localized: "Saved")
             }
         }
@@ -329,8 +344,9 @@ struct MacConversationView: View {
     private static let bottomAnchor = "mac-thread-bottom"
 
 
-    init(chatID: Int64) {
+    init(chatID: Int64, isStandalone: Bool = false) {
         self.chatID = chatID
+        self.isStandalone = isStandalone
         _messages = Query(
             filter: #Predicate<MessageEntity> { $0.chatID == chatID },
             sort: [SortDescriptor(\MessageEntity.createdAt), SortDescriptor(\MessageEntity.localID)])
@@ -423,10 +439,55 @@ struct MacConversationView: View {
               !member.hasLeft, !member.accountDeleted
         else { return }
         Task {
-            if let chatID = try? await coordinator.openDirectChat(with: userID) {
-                session.pendingPushRoute = .chat(chatID)
+            do {
+                show(chatID: try await coordinator.openDirectChat(with: userID))
+            } catch {
+                mediaNotice = .failed(ChatSyncCoordinator.openChatFailure(error))
             }
         }
+    }
+
+    /// Another chat, where this one is: the main window's selection, or a
+    /// window of its own from a window of its own.
+    private func show(chatID: Int64) {
+        if isStandalone {
+            openWindow(id: MacWindow.conversation, value: chatID)
+        } else {
+            session.pendingPushRoute = .chat(chatID)
+        }
+    }
+
+    /// A chat with nothing to show: still reading its first page, couldn't
+    /// read it, or — only once it has been read — empty (#213).
+    @ViewBuilder
+    private var emptyThread: some View {
+        if !firstPageLoaded {
+            ProgressView()
+        } else if firstPageFailed {
+            ContentUnavailableView {
+                Label("Couldn't load the messages", systemImage: "bubble.left.and.exclamationmark.bubble.right")
+            } description: {
+                Text("Check your connection and try again.")
+            } actions: {
+                Button("Retry") {
+                    Task {
+                        firstPageFailed = await coordinator.loadOlderPage(chatID: chatID) == nil
+                    }
+                }
+            }
+        } else {
+            ContentUnavailableView(
+                "No messages yet",
+                systemImage: "bubble.left.and.bubble.right",
+                description: Text("Say something to get started."))
+        }
+    }
+
+    /// A report closes its sheet at once; this says how it went.
+    private func reportOutcome(sent: Bool) {
+        mediaNotice = sent
+            ? .done(String(localized: "Report sent."))
+            : .failed(String(localized: "Couldn't send the report. Try again."))
     }
 
     /// The chain this message belongs to, on its own sheet: the root it
@@ -572,10 +633,11 @@ struct MacConversationView: View {
                 onSubmit: { reason, note in
                     assistantReportTarget = nil
                     Task {
-                        await coordinator.reportAssistant(
+                        let sent = await coordinator.reportAssistant(
                             messageID: target.messageID,
                             reason: reason.rawValue,
                             note: note)
+                        reportOutcome(sent: sent)
                     }
                 },
                 onCancel: { assistantReportTarget = nil })
@@ -589,10 +651,11 @@ struct MacConversationView: View {
                 onSubmit: { reason in
                     reportTarget = nil
                     Task {
-                        await coordinator.report(
+                        let sent = await coordinator.report(
                             reportedUserID: target.senderID,
                             reason: reason.rawValue,
                             messageID: target.messageID)
+                        reportOutcome(sent: sent)
                     }
                 },
                 onCancel: { reportTarget = nil })
@@ -689,7 +752,13 @@ struct MacConversationView: View {
         }
         .sheet(isPresented: $showsOpenPolls) { openPollsSheet }
         .sheet(item: $threadTarget) { target in
-            ThreadView(chatID: target.chatID, rootID: target.rootID)
+            // A name clicked in the thread closes it and opens the chat
+            // where the thread was — not in a main window that may be
+            // behind this one (#213).
+            ThreadView(chatID: target.chatID, rootID: target.rootID) { chatID in
+                threadTarget = nil
+                show(chatID: chatID)
+            }
         }
         // Presence is ONE value and a Mac can have several conversation
         // windows, so ownership has to be explicit: the frontmost window
@@ -1011,6 +1080,9 @@ struct MacConversationView: View {
                                             isPrivateThread: isAssistantChat)
                                     }
                                 },
+                                onBlockFailed: {
+                                    mediaNotice = .failed(String(localized: "Couldn't change that right now. Try again."))
+                                },
                                 isAssistantChat: isAssistantChat,
                                 isHiddenByBlock: row.isHiddenByBlock,
                                 isRevealed: revealedMessageIDs.contains(row.message.localID),
@@ -1181,7 +1253,10 @@ struct MacConversationView: View {
                     // sentinel is a scroll-position mechanism this window
                     // does not need yet.
                     loadOlder: {
-                        if messages.isEmpty { _ = await coordinator.loadOlder(chatID: chatID) }
+                        if messages.isEmpty {
+                            firstPageFailed = await coordinator.loadOlderPage(chatID: chatID) == nil
+                        }
+                        firstPageLoaded = true
                     },
                     // Decide where this open lands, and go there if it is
                     // not the bottom. After the page above, because the
@@ -1222,10 +1297,7 @@ struct MacConversationView: View {
             }
             .overlay {
                 if messages.isEmpty {
-                    ContentUnavailableView(
-                        "No messages yet",
-                        systemImage: "bubble.left.and.bubble.right",
-                        description: Text("Say something to get started."))
+                    emptyThread
                 }
             }
             // A send for this chat failed. Whichever composer is on screen
@@ -1738,6 +1810,17 @@ struct MacConversationView: View {
                     .task(id: url) {
                         try? await Task.sleep(for: .seconds(8))
                         if mediaNotice == .saved(url) { mediaNotice = nil }
+                    }
+            } else if case .done(let text) = mediaNotice {
+                Label(text, systemImage: "checkmark.circle")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    // Long enough to read; and only if nothing has
+                    // replaced it meanwhile.
+                    .task(id: text) {
+                        try? await Task.sleep(for: .seconds(4))
+                        if mediaNotice == .done(text) { mediaNotice = nil }
                     }
             } else if let mediaNotice {
                 HStack(spacing: 6) {
@@ -2543,14 +2626,21 @@ struct MacConversationView: View {
         // server takes it — a refused edit leaves the text there to fix,
         // which is the phone's rule too.
         if let target = editTarget {
-            guard !body.isEmpty else { return }
+            guard !body.isEmpty, !editInFlight else { return }
+            editInFlight = true
             Task {
-                if await coordinator.edit(
-                    messageServerID: target.messageID, in: chatID, body: body) == nil
-                {
-                    editTarget = nil
-                    draft = target.original
+                let refusal = await coordinator.edit(
+                    messageServerID: target.messageID, in: chatID, body: body)
+                editInFlight = false
+                // A refusal is said, with the words left to fix — it used
+                // to leave the banner up and say nothing (#213).
+                if let refusal {
+                    mediaNotice = .failed(refusal.notice)
+                    return
                 }
+                if mediaNotice?.isFailure == true { mediaNotice = nil }
+                editTarget = nil
+                draft = target.original
             }
             return
         }
@@ -2607,7 +2697,11 @@ struct MacConversationView: View {
         guard coordinator.sendPoll(
             question: question, options: options, in: chatID, replyTo: quote,
             mentions: resolvedMentions(in: question)) != nil
-        else { return }
+        else {
+            // Nothing was queued — no row will say so either.
+            mediaNotice = .failed(String(localized: "Couldn't send that — try again."))
+            return
+        }
         replyDraft = nil
         owesSendPin = true
     }
