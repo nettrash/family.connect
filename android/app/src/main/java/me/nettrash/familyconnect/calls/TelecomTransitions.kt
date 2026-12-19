@@ -31,7 +31,7 @@ object TelecomTransitions {
         data object SetActive : Command
 
         /** Telecom's `disconnect(cause)`: the session is over. */
-        data class Disconnect(val cause: Cause) : Command
+        data class Disconnect(val cause: Cause, val requestedBySystem: Boolean = false) : Command
     }
 
     /**
@@ -71,6 +71,9 @@ class TelecomMirror(private val callId: String, incoming: Boolean) {
     @Volatile
     private var over = false
 
+    @Volatile
+    private var systemDisconnected = false
+
     /**
      * Telecom answered the call itself (a watch, a headset): it moves the
      * call to active on its own, so neither Answer nor SetActive is owed.
@@ -80,16 +83,26 @@ class TelecomMirror(private val callId: String, incoming: Boolean) {
         active = true
     }
 
+    /** The platform already owns this disconnect; the mirror only has to close its collectors. */
+    fun systemDisconnected() {
+        systemDisconnected = true
+    }
+
     fun next(state: CallState): List<TelecomTransitions.Command> {
         if (over) return emptyList()
         val commands = mutableListOf<TelecomTransitions.Command>()
         when (state) {
             is CallState.Idle -> commands += disconnect(TelecomTransitions.Cause.LOCAL)
-            is CallState.Ended -> commands += disconnect(TelecomTransitions.cause(state))
+            is CallState.Ended -> when {
+                state.callId != callId -> commands += disconnect(TelecomTransitions.Cause.LOCAL)
+                !state.playingInterruptionCue -> commands += disconnect(TelecomTransitions.cause(state))
+                else -> Unit
+            }
             is CallState.Live -> when {
                 // The manager moved on to another call without an Ended
                 // for ours: this session must not outlive its call.
                 state.callId != callId -> commands += disconnect(TelecomTransitions.Cause.LOCAL)
+                systemDisconnected -> Unit
                 state is CallState.Connecting -> if (state.incoming && !answered) {
                     answered = true
                     commands += TelecomTransitions.Command.Answer(state.video)
@@ -112,6 +125,6 @@ class TelecomMirror(private val callId: String, incoming: Boolean) {
 
     private fun disconnect(cause: TelecomTransitions.Cause): TelecomTransitions.Command {
         over = true
-        return TelecomTransitions.Command.Disconnect(cause)
+        return TelecomTransitions.Command.Disconnect(cause, requestedBySystem = systemDisconnected)
     }
 }

@@ -29,6 +29,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.media.AudioAttributes
 import android.media.RingtoneManager
+import android.net.Uri
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
@@ -129,11 +130,17 @@ object CallNotifications {
     }
 
     /** The full-screen ringing notification for [callerName]. */
-    fun incoming(context: Context, callerName: String, peerUserId: Long, video: Boolean): Notification {
+    fun incoming(
+        context: Context,
+        callerName: String,
+        peerUserId: Long,
+        video: Boolean,
+        callId: String,
+    ): Notification {
         val person = Person.Builder().setName(callerName).setKey(peerUserId.toString()).build()
         val open = activityIntent(context, action = null, requestCode = 10)
         val answer = activityIntent(context, action = ACTION_ANSWER, requestCode = 11)
-        val decline = serviceIntent(context, CallService.ACTION_DECLINE, requestCode = 12)
+        val decline = serviceIntent(context, CallService.ACTION_DECLINE, requestCode = 12, callId = callId)
         val builder = NotificationCompat.Builder(context, CHANNEL_RINGING)
             .setSmallIcon(R.drawable.ic_notification)
             .setColor(ContextCompat.getColor(context, R.color.ic_launcher_background))
@@ -159,10 +166,16 @@ object CallNotifications {
     }
 
     /** The silent notification the call runs behind; [status] is the timer or "Connecting…". */
-    fun ongoing(context: Context, peerName: String, peerUserId: Long, status: String): Notification {
+    fun ongoing(
+        context: Context,
+        peerName: String,
+        peerUserId: Long,
+        status: String,
+        callId: String?,
+    ): Notification {
         val person = Person.Builder().setName(peerName).setKey(peerUserId.toString()).build()
         val open = activityIntent(context, action = null, requestCode = 10)
-        val hangUp = serviceIntent(context, CallService.ACTION_HANG_UP, requestCode = 13)
+        val hangUp = serviceIntent(context, CallService.ACTION_HANG_UP, requestCode = 13, callId = callId)
         val builder = NotificationCompat.Builder(context, CHANNEL_ONGOING)
             .setSmallIcon(R.drawable.ic_notification)
             .setColor(ContextCompat.getColor(context, R.color.ic_launcher_background))
@@ -187,7 +200,7 @@ object CallNotifications {
      * background and may not start one (Android 12+). The call still
      * rings; it just is not pinned to a service.
      */
-    fun showIncoming(context: Context, callerName: String, peerUserId: Long, video: Boolean) {
+    fun showIncoming(context: Context, callerName: String, peerUserId: Long, video: Boolean, callId: String) {
         // Inline rather than through canNotify: lint's MissingPermission
         // check only sees a permission check in the SAME method.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
@@ -197,7 +210,7 @@ object CallNotifications {
             return
         }
         NotificationManagerCompat.from(context)
-            .notify(INCOMING_ID, incoming(context, callerName, peerUserId, video))
+            .notify(INCOMING_ID, incoming(context, callerName, peerUserId, video, callId))
     }
 
     fun cancelAll(context: Context) {
@@ -224,8 +237,11 @@ object CallNotifications {
         )
     }
 
-    private fun serviceIntent(context: Context, action: String, requestCode: Int): PendingIntent {
+    private fun serviceIntent(context: Context, action: String, requestCode: Int, callId: String?): PendingIntent {
+        // Intent data is part of PendingIntent identity, so a replaced notification
+        // cannot retarget an already queued End action to the next call.
         val intent = Intent(context, CallService::class.java).setAction(action)
+        if (callId != null) intent.data = Uri.fromParts("familyconnect-call", callId, null)
         return PendingIntent.getService(
             context,
             requestCode,

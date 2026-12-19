@@ -63,9 +63,10 @@ class CallService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        val callId = intent?.data?.schemeSpecificPart
         when (intent?.action) {
-            ACTION_DECLINE -> callManager.decline()
-            ACTION_HANG_UP -> callManager.hangUp()
+            ACTION_DECLINE -> callManager.decline(callId)
+            ACTION_HANG_UP -> callManager.hangUp(callId)
         }
         // startForegroundService demands a startForeground within seconds,
         // whatever the state; the collector above also runs on the first
@@ -86,7 +87,7 @@ class CallService : Service() {
                 val name = state.callerName ?: nameOf(state.peerUserId, state.video)
                 promote(
                     CallNotifications.INCOMING_ID,
-                    CallNotifications.incoming(this, name, state.peerUserId, state.video),
+                    CallNotifications.incoming(this, name, state.peerUserId, state.video, state.callId),
                 )
             }
             is CallState.Live -> {
@@ -96,7 +97,13 @@ class CallService : Service() {
                 }
                 promote(
                     CallNotifications.ONGOING_ID,
-                    CallNotifications.ongoing(this, nameOf(state.peerUserId, state.video), state.peerUserId, status),
+                    CallNotifications.ongoing(
+                        this,
+                        nameOf(state.peerUserId, state.video),
+                        state.peerUserId,
+                        status,
+                        state.callId,
+                    ),
                 )
             }
             is CallState.Ended -> {
@@ -111,6 +118,7 @@ class CallService : Service() {
                                 ?: getString(CallNotifications.kindTextRes(state.video)),
                             state.peerUserId ?: 0L,
                             getString(CallNotifications.endedTextRes(state.reason, state.outgoing, state.video)),
+                            state.callId,
                         ),
                     )
                 }
