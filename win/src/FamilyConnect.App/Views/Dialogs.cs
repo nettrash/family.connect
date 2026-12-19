@@ -76,6 +76,25 @@ internal static class Dialogs
     }
 
     /// <summary>
+    /// Told, with OK alone (#215): a failure has nothing to cancel, and a Cancel default made it read like a question.
+    /// Another dialog already open is written down rather than thrown — the sentence is not worth a crash.
+    /// </summary>
+    public static async Task NoticeAsync(XamlRoot root, IStringCatalog say, string title, string what)
+    {
+        var dialog = Create(root, title, string.Empty);
+        dialog.CloseButtonText = say.Get("OK");
+        dialog.DefaultButton = ContentDialogButton.Close;
+        try
+        {
+            await dialog.ShowAsync();
+        }
+        catch (Exception e)
+        {
+            Diagnostics.Write($"{what}: {e.GetType().Name}");
+        }
+    }
+
+    /// <summary>
     /// The question before a recording of ten seconds or more is deleted (docs/audio-video-messages-2026-10-04.md, S2.5,
     /// S2.8): "Delete this recording?" [Delete] [Keep]. Keep is the default, so a reflex Enter keeps what cannot be
     /// recorded again. Handed back unshown, so whoever asks can take the question away again when something else ends it.

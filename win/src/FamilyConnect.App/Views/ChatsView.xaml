@@ -378,37 +378,48 @@
                     Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
                     BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
                     BorderThickness="1">
-                    <Grid ColumnSpacing="6">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <Grid VerticalAlignment="Bottom">
-                            <TextBox x:Name="ThreadComposer" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="44" MaxHeight="120" VerticalAlignment="Bottom" />
-                            <Button x:Name="ThreadStickerButton" Width="44" Height="44" Padding="0" HorizontalAlignment="Right" VerticalAlignment="Bottom" Background="Transparent" BorderThickness="0" Visibility="Collapsed">
-                                <FontIcon Glyph="&#xE899;" FontSize="16" />
+                    <StackPanel>
+                        <!--
+                            Over the row, as over the chat's (#215): the members a half-typed @ could mean — never the assistant, which a
+                            reply in a thread does not ask — and the panel's own notice line, so what fails here is said here and not
+                            under the chat's composer, behind the panel. Margins rather than Spacing: neither takes room while hidden.
+                        -->
+                        <ScrollViewer x:Name="ThreadSuggestionScroller" Margin="0,0,0,6" HorizontalScrollMode="Enabled" HorizontalScrollBarVisibility="Auto" VerticalScrollMode="Disabled" VerticalScrollBarVisibility="Disabled" Visibility="Collapsed">
+                            <StackPanel x:Name="ThreadSuggestionStrip" Orientation="Horizontal" Spacing="6" />
+                        </ScrollViewer>
+                        <TextBlock x:Name="ThreadComposerNotice" Margin="1,0,1,6" TextWrapping="Wrap" Style="{StaticResource CaptionTextBlockStyle}" AutomationProperties.LiveSetting="Polite" Visibility="Collapsed" />
+                        <Grid ColumnSpacing="6">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <Grid VerticalAlignment="Bottom">
+                                <TextBox x:Name="ThreadComposer" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="44" MaxHeight="120" VerticalAlignment="Bottom" />
+                                <Button x:Name="ThreadStickerButton" Width="44" Height="44" Padding="0" HorizontalAlignment="Right" VerticalAlignment="Bottom" Background="Transparent" BorderThickness="0" Visibility="Collapsed">
+                                    <FontIcon Glyph="&#xE899;" FontSize="16" />
+                                </Button>
+                            </Grid>
+                            <Button
+                                x:Name="ThreadSend"
+                                Grid.Column="1"
+                                VerticalAlignment="Bottom"
+                                Width="44"
+                                Height="44"
+                                Padding="0"
+                                CornerRadius="22"
+                                Background="Transparent"
+                                BorderThickness="0">
+                                <!-- Disabled is drawn on the disc itself (DrawThreadSend), as the slot's is: no grey ring around it. -->
+                                <Button.Resources>
+                                    <SolidColorBrush x:Key="ButtonBackgroundDisabled" Color="Transparent" />
+                                </Button.Resources>
+                                <Grid x:Name="ThreadSendLook" Width="40" Height="40">
+                                    <Ellipse Fill="{ThemeResource AccentFillColorDefaultBrush}" />
+                                    <FontIcon Glyph="&#xE724;" FontSize="16" Foreground="{ThemeResource TextOnAccentFillColorPrimaryBrush}" />
+                                </Grid>
                             </Button>
                         </Grid>
-                        <Button
-                            x:Name="ThreadSend"
-                            Grid.Column="1"
-                            VerticalAlignment="Bottom"
-                            Width="44"
-                            Height="44"
-                            Padding="0"
-                            CornerRadius="22"
-                            Background="Transparent"
-                            BorderThickness="0">
-                            <!-- Disabled is drawn on the disc itself (DrawThreadSend), as the slot's is: no grey ring around it. -->
-                            <Button.Resources>
-                                <SolidColorBrush x:Key="ButtonBackgroundDisabled" Color="Transparent" />
-                            </Button.Resources>
-                            <Grid x:Name="ThreadSendLook" Width="40" Height="40">
-                                <Ellipse Fill="{ThemeResource AccentFillColorDefaultBrush}" />
-                                <FontIcon Glyph="&#xE724;" FontSize="16" Foreground="{ThemeResource TextOnAccentFillColorPrimaryBrush}" />
-                            </Grid>
-                        </Button>
-                    </Grid>
+                    </StackPanel>
                 </Border>
             </Grid>
         </Border>

@@ -381,6 +381,11 @@ public sealed partial class BoardView : UserControl
             {
                 ShowStatus(services.Say.Get("Couldn't move the note."));
             }
+            else if (error is null)
+            {
+                // A move that worked: an older failure has nothing more to say.
+                HideStatus();
+            }
             if (Hand(noteId).Answered() is not { } waiting)
             {
                 break;
@@ -479,7 +484,7 @@ public sealed partial class BoardView : UserControl
             return;
         }
         preparingPhoto = true;
-        StatusText.Visibility = Visibility.Collapsed;
+        HideStatus();
         PinPhotoButton.IsEnabled = false;
         PinPhotoButton.Content = say.Get("Pinning…");
         try
@@ -529,10 +534,39 @@ public sealed partial class BoardView : UserControl
         }
     }
 
+    /// <summary>How long a failure stays under the toolbar by itself (#215): long enough to read twice.</summary>
+    private static readonly TimeSpan StatusLasts = TimeSpan.FromSeconds(10);
+
+    /// <summary>How many sentences have been shown — so one only takes itself away, never a later one.</summary>
+    private int statusShown;
+
+    /// <summary>
+    /// A failure under the toolbar — gone by itself after <see cref="StatusLasts"/>, or sooner when the next action works,
+    /// rather than standing over the wall for good (#215).
+    /// </summary>
     private void ShowStatus(string sentence)
     {
         StatusText.Text = sentence;
         StatusText.Visibility = Visibility.Visible;
+        var shown = ++statusShown;
+        var timer = DispatcherQueue.CreateTimer();
+        timer.Interval = StatusLasts;
+        timer.IsRepeating = false;
+        timer.Tick += (_, _) =>
+        {
+            timer.Stop();
+            if (shown == statusShown)
+            {
+                HideStatus();
+            }
+        };
+        timer.Start();
+    }
+
+    private void HideStatus()
+    {
+        statusShown++;
+        StatusText.Visibility = Visibility.Collapsed;
     }
 
     /// <summary>One sheet at a time: an existing note, or a blank of <paramref name="kind"/>. The wall is drawn again when it closes.</summary>

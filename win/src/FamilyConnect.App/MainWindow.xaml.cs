@@ -58,6 +58,9 @@ public sealed partial class MainWindow : Window
     private int attentionQueued;
     private ChatsView? chats;
     private Gate? shown;
+
+    /// <summary>The offline screen's own retries, while it is up (#215).</summary>
+    private OfflineRetry? offlineRetry;
     private NavigationViewItem chatsItem = null!;
     private NavigationViewItem boardItem = null!;
     private NavigationViewItem familyItem = null!;
@@ -160,36 +163,104 @@ public sealed partial class MainWindow : Window
             Show(Gate.SignedOut);
             return;
         }
-        Screen.Content = null;
+        // Not a blank window while the server is asked who this is (#215).
+        Screen.Content = Connecting();
         await RefreshAsync(next);
+    }
+
+    /// <summary>What the window shows while the launch's <c>GET /me</c> is on its way: a spinner, and what it is waiting for.</summary>
+    private FrameworkElement Connecting()
+    {
+        var words = services.Say.Get("Connecting…");
+        var ring = new ProgressRing { IsActive = true, Width = 32, Height = 32 };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(ring, words);
+        var panel = new StackPanel
+        {
+            Spacing = 12,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        panel.Children.Add(ring);
+        panel.Children.Add(new TextBlock
+        {
+            Text = words,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            Foreground = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"],
+        });
+        return panel;
     }
 
     /// <summary>
     /// A stored token is not a session: `GET /me` decides. But A FLAKY NETWORK IS NOT A SIGN-OUT —
-    /// a launch that cannot reach the server shows that, with a way to try again, rather than a
+    /// a launch that cannot reach the server shows that, and goes on trying, rather than a
     /// sign-in form for somebody who is signed in.
     /// </summary>
     private async Task RefreshAsync(Connection current)
     {
-        var error = await current.Session.RefreshAsync();
+        var reached = await ReachedAsync(current, CancellationToken.None);
         if (current != connection)
         {
             return;
         }
-        if (error is { SessionGone: false }
-            && current.Session.State.Gate == Gate.SignedOut
-            && current.HasToken)
+        if (!reached)
         {
-            shown = null;
-            Nav.IsPaneVisible = false;
-            Screen.Content = new OfflineView(
-                services,
-                retry: () => _ = RefreshAsync(current),
-                changeServer: () => ShowServer(current.Server));
+            ShowOffline(current);
             return;
         }
         Show(current.Session.State.Gate);
     }
+
+    /// <summary>One launch check, under its own deadline (#215): whether the server answered, whatever it said.</summary>
+    private static async Task<bool> ReachedAsync(Connection current, CancellationToken ct)
+    {
+        var error = await LaunchCheck.RefreshWithinAsync(current.Session.RefreshAsync, LaunchCheck.Deadline, ct);
+        return !LaunchCheck.StillOffline(error, current.Session.State.Gate, current.HasToken);
+    }
+
+    /// <summary>
+    /// Offline at launch (#215): the screen that says so, trying again by itself — on a growing schedule, at once when the
+    /// network changes or the window comes forward — with a spinner while each attempt runs, and Try Again for the impatient.
+    /// The session's own change puts up the screen it lands on; the retries end with this screen.
+    /// </summary>
+    private void ShowOffline(Connection current)
+    {
+        StopOfflineRetry();
+        shown = null;
+        Nav.IsPaneVisible = false;
+        var retry = new OfflineRetry(ct => ReachedAsync(current, ct), Task.Delay);
+        var view = new OfflineView(
+            services,
+            retry: retry.Nudge,
+            changeServer: () => ShowServer(current.Server));
+        retry.Changed += () => DispatcherQueue.TryEnqueue(() => view.ShowBusy(retry.Busy));
+        retry.Reached += () => DispatcherQueue.TryEnqueue(() =>
+        {
+            if (offlineRetry == retry && connection == current)
+            {
+                StopOfflineRetry();
+                Show(current.Session.State.Gate);
+            }
+        });
+        offlineRetry = retry;
+        Windows.Networking.Connectivity.NetworkInformation.NetworkStatusChanged += OnNetworkChanged;
+        Screen.Content = view;
+        retry.Start();
+    }
+
+    private void StopOfflineRetry()
+    {
+        if (offlineRetry is not { } retry)
+        {
+            return;
+        }
+        offlineRetry = null;
+        Windows.Networking.Connectivity.NetworkInformation.NetworkStatusChanged -= OnNetworkChanged;
+        retry.Stop();
+    }
+
+    /// <summary>Windows says the network changed — raised on a thread of its own, and several times for one change.</summary>
+    private void OnNetworkChanged(object sender) =>
+        DispatcherQueue.TryEnqueue(() => offlineRetry?.Nudge());
 
     private void OnSessionChanged(SessionState state) =>
         DispatcherQueue.TryEnqueue(() =>
@@ -290,6 +361,7 @@ public sealed partial class MainWindow : Window
             return;
         }
         shown = gate;
+        StopOfflineRetry();
         Startup.Step($"screen {gate}");
         var member = gate is Gate.Member or Gate.Owner;
         if (!member)
@@ -510,6 +582,7 @@ public sealed partial class MainWindow : Window
 
     private void ShowServer(Uri? prefill)
     {
+        StopOfflineRetry();
         shown = null;
         Nav.IsPaneVisible = false;
         Screen.Content = new ServerView(services, prefill, UseServerAsync);
@@ -517,6 +590,7 @@ public sealed partial class MainWindow : Window
 
     private void Detach()
     {
+        StopOfflineRetry();
         if (calls is { } engine)
         {
             // A window leaving its server leaves its call: the far side is told, and the microphone goes out.
@@ -902,6 +976,8 @@ public sealed partial class MainWindow : Window
         }
         if (services.Foreground)
         {
+            // Offline at launch: coming back to the window is a moment to look again (#215).
+            offlineRetry?.Nudge();
             Flush(SendRules.FlushTrigger.WindowActivated);
             chats?.ReaderReturned();
             (Screen.Content as BoardView)?.ReaderReturned();
