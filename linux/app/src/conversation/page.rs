@@ -29,6 +29,7 @@ use fc_text::reactions::{Reaction, my_reaction};
 use super::bubble::{self, BubbleContext, BubbleHost};
 use super::menu::{self, MenuFacts, MessageActions, Safety};
 use super::{polls, safety, thread};
+use crate::chats::banners;
 use crate::chats::subs::Subscriptions;
 use crate::composer::{Composer, ComposerKind};
 use crate::services::log;
@@ -77,6 +78,8 @@ pub struct ConversationPage {
     /// new poll), as the Mac's list is a live query.
     polls_redraw: RefCell<Option<Rc<dyn Fn()>>>,
     opened: Cell<bool>,
+    /// How the newest page stands — what an empty chat's row says meanwhile (#219).
+    first_page: Cell<FirstPage>,
     loading_older: Cell<bool>,
     closed: Cell<bool>,
     typing_tick: RefCell<Option<glib::SourceId>>,
@@ -225,6 +228,7 @@ impl ConversationPage {
                 polls_button: RefCell::new(None),
                 polls_redraw: RefCell::new(None),
                 opened: Cell::new(false),
+                first_page: Cell::new(FirstPage::Loading),
                 loading_older: Cell::new(false),
                 closed: Cell::new(false),
                 typing_tick: RefCell::new(None),
@@ -509,17 +513,41 @@ impl ConversationPage {
     fn start(self: &Rc<Self>) {
         self.redraw();
         self.timeline.scroll_to_bottom();
+        self.load_first();
+    }
+
+    /// The newest page, on opening — and again from the failure's Try Again (#219). Until it is
+    /// in, a chat this device holds nothing of shows a spinner, not "No messages yet".
+    fn load_first(self: &Rc<Self>) {
+        self.first_page.set(FirstPage::Loading);
+        self.schedule();
         let weak = Rc::downgrade(self);
         glib::spawn_future_local(async move {
             let Some(model) = weak.upgrade().map(|page| Rc::clone(&page.model)) else {
                 return;
             };
-            if let Ok(Some(error)) = model.open().await {
-                crate::fc_info!("conversation: the first page failed ({})", error.code);
-            }
+            let failed = match model.open().await {
+                Ok(None) => false,
+                Ok(Some(error)) => {
+                    crate::fc_info!("conversation: the first page failed ({})", error.code);
+                    true
+                }
+                Err(error) => {
+                    crate::fc_warn!(
+                        "conversation: the cache refused ({})",
+                        log::store_error(&error)
+                    );
+                    true
+                }
+            };
             let Some(page) = weak.upgrade() else {
                 return;
             };
+            page.first_page.set(if failed {
+                FirstPage::Failed
+            } else {
+                FirstPage::Done
+            });
             let me = page.connection.chats.reader();
             if let (Ok(Some(row)), Ok(bubbles)) = (
                 page.connection.chats.chat(page.chat_id),
@@ -853,19 +881,28 @@ impl ConversationPage {
             ));
         }
         let empty = rows.is_empty() && pending.is_empty();
+        let first_page = self.first_page.get();
         if empty {
-            marks.push(RowMark::new(conversation_rows::EMPTY_KEY, ""));
+            // Drawn again as the first page moves on: a spinner, a failure, or an empty chat.
+            marks.push(RowMark::new(
+                conversation_rows::EMPTY_KEY,
+                format!("{first_page:?}"),
+            ));
         }
         let message_rows = rows.len();
         self.timeline.update(marks, |index| {
             if empty {
-                return empty_row(&self.shell);
+                return match first_page {
+                    FirstPage::Loading => loading_row(),
+                    FirstPage::Failed => self.failed_row(),
+                    FirstPage::Done => empty_row(&self.shell),
+                };
             }
             if index < message_rows {
                 bubble::row_widget(&ctx, &rows[index], joins[index])
             } else {
                 let at = index - message_rows;
-                self.pending_row(&pending[at], at == 0)
+                self.pending_row(&pending[at], at == 0, "win")
             }
         });
     }
@@ -875,7 +912,9 @@ impl ConversationPage {
     /// server, so nobody else has to know — it asks nothing, as the Mac's does not).
     /// `first`: the first of the sends on their way, which starts a group of its own: the newest
     /// message's time stands above it, with that message, not as this one's caption.
-    fn pending_row(&self, row: &OutboxRow, first: bool) -> gtk::Widget {
+    /// `surface`: the action prefix Delete goes through — `win` here, `thread` in the thread
+    /// dialog, which draws its refused replies with this same row (#219).
+    pub(super) fn pending_row(&self, row: &OutboxRow, first: bool, surface: &str) -> gtk::Widget {
         let say = &self.shell.say;
         let token = self.token_for(&row.client_msg_id);
         let column = gtk::Box::new(gtk::Orientation::Vertical, 2);
@@ -952,7 +991,7 @@ impl ConversationPage {
                 .label(say.get("Delete"))
                 .css_classes(["flat", "fc-chat-pending", "error"])
                 .action_name(format!(
-                    "win.{}",
+                    "{surface}.{}",
                     crate::seams::actions::MESSAGE_DELETE.name
                 ))
                 .action_target(&token.to_variant())
@@ -1294,16 +1333,24 @@ impl ConversationPage {
         dialog.set_default_response(Some("cancel"));
         dialog.set_close_response("cancel");
         let (model, weak) = (Rc::clone(&self.model), self.me.clone());
+        let over = parent.clone();
         dialog.connect_response(None, move |_, response| {
             if response != "close" {
                 return;
             }
-            let (model, weak) = (Rc::clone(&model), weak.clone());
+            let (model, weak, over) = (Rc::clone(&model), weak.clone(), over.clone());
             glib::spawn_future_local(async move {
                 let answer = model.close_poll(message_id).await;
                 if let Some(page) = weak.upgrade() {
                     if let Ok(Some(error)) = answer {
                         crate::fc_info!("close poll: refused ({})", error.code);
+                        // Said where it was asked: the chat, or the thread over it (#219).
+                        page.say_problem_over(
+                            &over,
+                            page.shell
+                                .say
+                                .get("Couldn't change that right now. Try again."),
+                        );
                     }
                     page.schedule();
                 }
@@ -1312,22 +1359,52 @@ impl ConversationPage {
         dialog.present(Some(parent));
     }
 
-    /// A mention that opens: the direct chat with that member (made when there is none yet).
-    pub fn open_member(&self, user_id: i64) {
+    /// A problem said where the reader is acting: above the thread's composer when `over` is the
+    /// thread dialog, else above this chat's (#219).
+    pub fn say_problem_over(&self, over: &gtk::Widget, text: &str) {
+        match self.thread() {
+            Some(thread) if thread.is_over(over) => thread.say_problem(text),
+            _ => self.say_problem(text),
+        }
+    }
+
+    /// A mention that opens: the direct chat with that member (made when there is none yet). A
+    /// chat that cannot be had is said where the mention was clicked — `over`, this page or the
+    /// thread over it — never left as a click that did nothing (#219).
+    pub fn open_member(&self, user_id: i64, over: &gtk::Widget) {
         let connection = Rc::clone(&self.connection);
+        let (weak, over) = (self.me.clone(), over.clone());
         glib::spawn_future_local(async move {
-            match connection.api.direct_chat(user_id).await.into_result() {
-                Ok(answer) => {
-                    if let Err(error) = connection.chats.upsert(&answer.chat) {
+            // Whether the server refused (true) or this device's cache did (false).
+            let refused = match connection.api.direct_chat(user_id).await.into_result() {
+                Ok(answer) => match connection.chats.upsert(&answer.chat) {
+                    Ok(()) => {
+                        Shell::get().chat_routes.get().open_chat(answer.chat.id);
+                        return;
+                    }
+                    Err(error) => {
                         crate::fc_warn!(
                             "direct chat: the cache refused ({})",
                             log::store_error(&error)
                         );
-                        return;
+                        false
                     }
-                    Shell::get().chat_routes.get().open_chat(answer.chat.id);
+                },
+                Err(error) => {
+                    crate::fc_info!("direct chat: refused ({})", error.code);
+                    true
                 }
-                Err(error) => crate::fc_info!("direct chat: refused ({})", error.code),
+            };
+            if let Some(page) = weak.upgrade() {
+                let say = &page.shell.say;
+                page.say_problem_over(
+                    &over,
+                    if refused {
+                        say.get("The server couldn't open a chat with them. Try again.")
+                    } else {
+                        say.get("Something went wrong. Try again.")
+                    },
+                );
             }
         });
     }
@@ -1470,7 +1547,7 @@ impl BubbleHost for Host {
     }
     fn open_member(&self, user_id: i64) {
         if let Some(page) = self.0.upgrade() {
-            page.open_member(user_id);
+            page.open_member(user_id, page.root.upcast_ref());
         }
     }
     fn menu(&self, message: &MessageDto, anchor: &gtk::Widget, x: f64, y: f64) {
@@ -1532,6 +1609,8 @@ impl MessageActions for ConversationPage {
     fn copy(&self, message_id: i64) {
         if let Some(message) = self.message(message_id) {
             self.root.clipboard().set_text(&message.body);
+            // Said over the conversation, so a copy is never a click that did nothing (#219).
+            banners::toast(self.timeline.widget(), self.shell.say.get("Copied"));
         }
     }
 
@@ -1595,6 +1674,7 @@ impl MessageActions for ConversationPage {
             let facts = self.menu_facts(&message, false, self.model.revealed(message.id));
             safety::report(
                 &self.root,
+                self.timeline.widget(),
                 &self.connection,
                 &message,
                 facts.safety == Safety::Assistant,
@@ -1607,6 +1687,52 @@ impl MessageActions for ConversationPage {
             safety::block(&self.root, &self.connection, message.sender_id);
         }
     }
+}
+
+/// Where the newest page of a chat stands (#219).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum FirstPage {
+    Loading,
+    Failed,
+    Done,
+}
+
+impl ConversationPage {
+    /// What an empty chat draws when its first page did not come: why, and the way to ask again.
+    fn failed_row(&self) -> gtk::Widget {
+        let say = &self.shell.say;
+        let again = gtk::Button::builder()
+            .label(say.get("Try Again"))
+            .halign(gtk::Align::Center)
+            .css_classes(["pill"])
+            .build();
+        let weak = self.me.clone();
+        again.connect_clicked(move |_| {
+            if let Some(page) = weak.upgrade() {
+                page.load_first();
+            }
+        });
+        adw::StatusPage::builder()
+            .icon_name("dialog-warning-symbolic")
+            .title(say.get("Couldn't load the messages"))
+            .child(&again)
+            .css_classes(["compact"])
+            .vexpand(true)
+            .build()
+            .upcast()
+    }
+}
+
+/// What an empty chat draws while its first page is read: a spinner, never "No messages yet".
+fn loading_row() -> gtk::Widget {
+    adw::Spinner::builder()
+        .width_request(32)
+        .height_request(32)
+        .halign(gtk::Align::Center)
+        .valign(gtk::Align::Center)
+        .vexpand(true)
+        .build()
+        .upcast()
 }
 
 /// The line an empty chat draws (the Mac's `ContentUnavailableView`).

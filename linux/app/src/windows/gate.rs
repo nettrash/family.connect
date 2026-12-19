@@ -762,10 +762,17 @@ pub fn family_forms(shell: &Rc<Shell>, which: FamilyForms, done: Rc<dyn Fn()>) -
                     match answer {
                         Ok(None) => done(),
                         Ok(Some(refused)) => say_error(&error, Some(&refused)),
-                        Err(failure) => crate::fc_warn!(
-                            "join: the cache refused ({})",
-                            log::store_error(&failure)
-                        ),
+                        Err(failure) => {
+                            crate::fc_warn!(
+                                "join: the cache refused ({})",
+                                log::store_error(&failure)
+                            );
+                            // Said, as sign-in says it: never a form that just stops (#219).
+                            say_error(
+                                &error,
+                                Some(shell.say.get("Something went wrong. Try again.")),
+                            );
+                        }
                     }
                 });
             })
@@ -858,10 +865,16 @@ pub fn family_forms(shell: &Rc<Shell>, which: FamilyForms, done: Rc<dyn Fn()>) -
                         match answer {
                             Ok(None) => done(),
                             Ok(Some(refused)) => say_error(&error, Some(&refused)),
-                            Err(failure) => crate::fc_warn!(
-                                "create family: the cache refused ({})",
-                                log::store_error(&failure)
-                            ),
+                            Err(failure) => {
+                                crate::fc_warn!(
+                                    "create family: the cache refused ({})",
+                                    log::store_error(&failure)
+                                );
+                                say_error(
+                                    &error,
+                                    Some(shell.say.get("Something went wrong. Try again.")),
+                                );
+                            }
                         }
                     });
                 })

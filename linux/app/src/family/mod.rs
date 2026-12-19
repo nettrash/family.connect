@@ -434,8 +434,12 @@ impl FamilyDialog {
             .sensitive(code.is_some())
             .build();
         {
-            let code = code.clone().unwrap_or_default();
-            copy.connect_clicked(move |button| button.clipboard().set_text(&code));
+            let (code, toasts) = (code.clone().unwrap_or_default(), self.toasts.clone());
+            copy.connect_clicked(move |button| {
+                button.clipboard().set_text(&code);
+                // Said, so a copy is never a click that did nothing (#219).
+                ui::toast(&toasts, Shell::get().say.get("Copied"));
+            });
         }
         let rotate = gtk::Button::builder()
             .label(say.get("Rotate"))

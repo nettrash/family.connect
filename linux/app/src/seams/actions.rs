@@ -40,7 +40,7 @@
 //! | `win.message-edit` | `x` | — | Edit | P1 |
 //! | `win.message-delete` | `x` pending row's token (< 0) | — | give up a REFUSED send (the protocol deletes no message): the target is the pending row's negative token; a positive id does nothing | P1 |
 //! | `win.message-report` | `x` | — | Report… | P1 (+P4) |
-//! | `win.message-block` | `x` | — | Block the sender (asks) | P1 |
+//! | `win.message-block` | `x` | — | Block the sender — at once, as the Mac and Windows do; Unblock undoes it | P1 |
 //!
 //! Escape is never an accelerator (§3.4): the composer, the recorder and dialogs take it in a
 //! bubble-phase `gtk::EventControllerKey`. F10 opens the primary menu (libadwaita's, on the menu

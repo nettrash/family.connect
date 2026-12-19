@@ -163,6 +163,18 @@ pub fn alert(anchor: &impl IsA<gtk::Widget>, text: &str) {
     dialog.present(Some(anchor));
 }
 
+/// `text` as a toast over the nearest `adw::ToastOverlay` around `anchor` (the anchor itself
+/// included), or as an [`alert`] where there is none: a word that needs no answer (#219).
+pub fn toast(anchor: &impl IsA<gtk::Widget>, text: &str) {
+    match anchor
+        .ancestor(adw::ToastOverlay::static_type())
+        .and_downcast::<adw::ToastOverlay>()
+    {
+        Some(toasts) => toasts.add_toast(adw::Toast::new(text)),
+        None => alert(anchor, text),
+    }
+}
+
 /// The connection line's words for the link and the network, or `None` when nothing is wrong.
 pub fn connection_text(link: Link, network: bool, say: &dyn StringCatalog) -> Option<String> {
     if !network {
