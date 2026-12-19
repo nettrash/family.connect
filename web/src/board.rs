@@ -34,6 +34,9 @@ pub struct Board {
     /// Whether this session has read the whole wall. Until it has there is
     /// nothing to catch up FROM.
     pub loaded: bool,
+    /// The last whole read failed and none has landed since: the board
+    /// says so, with Try Again, rather than "Loading" for good (#217).
+    pub failed: bool,
     /// Whether the board has caught up on the CURRENT connection. Until it
     /// has, a frame applies its note and moves no cursor: a frame for seq 130
     /// arriving before a catch-up from 100 had read its cursor would have the
@@ -134,6 +137,7 @@ impl Board {
         }
         self.cursor = self.cursor.max(max_board_seq);
         self.loaded = true;
+        self.failed = false;
     }
 
     /// A note known to be gone — this device's own delete was answered, or

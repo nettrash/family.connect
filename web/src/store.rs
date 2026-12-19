@@ -574,6 +574,9 @@ pub struct Store {
     pub transcripts: fc_text::transcript::Transcripts,
     /// What was being typed in a chat the reader left.
     pub drafts: HashMap<i64, String>,
+    /// What was being typed in a thread whose panel closed, by chat and
+    /// root: back in the box when the thread opens again (#217).
+    pub thread_drafts: HashMap<(i64, i64), String>,
     pub thread_view: Option<ThreadView>,
     /// How many threads have been opened this session — the next
     /// `ThreadView::generation`. Counted here rather than on the view, which
@@ -2386,6 +2389,7 @@ impl Store {
         self.typing.remove(&chat_id);
         self.peer_read.remove(&chat_id);
         self.drafts.remove(&chat_id);
+        self.thread_drafts.retain(|(chat, _), _| *chat != chat_id);
         self.staged.remove(&chat_id);
         self.not_sent.remove(&chat_id);
         let gone: Vec<i64> = self

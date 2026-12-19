@@ -105,7 +105,9 @@ pub fn refusal(error: &ApiError) -> String {
         Some("attachment_expired") => {
             t("Not sent: its attachments expired on the server. Attach them again.").to_string()
         }
-        _ => t1("Not sent: %@", &error.detail()),
+        // A refusal with no sentence of its own: never the server's English
+        // after the colon (#217).
+        _ => t("Not sent.").to_string(),
     }
 }
 

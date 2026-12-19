@@ -37,6 +37,7 @@ use yew::prelude::*;
 use crate::model::{Assistant, Member, Mention};
 use crate::recorder::now_ms;
 use crate::store::Draft;
+use crate::views::attach::phone_like;
 use crate::views::capitals;
 use crate::views::consent::AssistantConsentBar;
 use crate::views::quiet::LiveRegion;
@@ -835,7 +836,9 @@ pub fn composer(props: &ComposerProps) -> Html {
 
     // Enter sends, Enter with Shift, Ctrl, Alt or Cmd makes a line (#95),
     // Esc gives up a reply or an edit — and while the roster is offered, the
-    // arrows walk it and Enter or Tab takes the highlighted name.
+    // arrows walk it and Enter or Tab takes the highlighted name. On a phone
+    // or a tablet Return is the keyboard's own new line, and Send is the
+    // button (#106 2.3, #217): its keyboard has no Shift+Return.
     let on_key = {
         let send = send.clone();
         let accept = accept.clone();
@@ -870,6 +873,11 @@ pub fn composer(props: &ComposerProps) -> Html {
                 }
             }
             if key == "Enter" && !event.is_composing() {
+                if !makes_line(&event) && phone_like() {
+                    // The browser's own: the line goes in where the
+                    // keyboard put the caret, autocorrect and all.
+                    return;
+                }
                 event.prevent_default();
                 if makes_line(&event) {
                     new_line(&event);
@@ -2820,6 +2828,59 @@ mod tests {
         gloo_timers::future::TimeoutFuture::new(20).await;
         assert_eq!(heard.sent.borrow().len(), 1, "Enter alone sends");
         assert_eq!(heard.sent.borrow()[0].body, "milk\n\n\n\neggs");
+        mounted.gone();
+    }
+
+    /// #217: on a phone or a tablet — a coarse pointer — Return alone is the
+    /// keyboard's: the composer neither sends nor takes the key, so the
+    /// browser puts the line in. A modified one is still the composer's.
+    #[wasm_bindgen_test]
+    async fn return_on_a_phone_is_a_new_line_and_sends_nothing() {
+        let run = |source: &str| {
+            js_sys::Function::new_no_args(source)
+                .call0(&wasm_bindgen::JsValue::NULL)
+                .unwrap();
+        };
+        run("window.__fcMatchMedia = window.matchMedia; \
+             window.matchMedia = (query) => ({ matches: query === '(pointer: coarse)', \
+               media: query, addListener() {}, removeListener() {}, \
+               addEventListener() {}, removeEventListener() {} });");
+        let heard = Rc::new(Heard::default());
+        let mounted = Mounted::with(slot_props(&heard, None)).await;
+        mounted.type_in("milk").await;
+        let area: HtmlTextAreaElement = mounted
+            .root
+            .query_selector("textarea")
+            .unwrap()
+            .unwrap()
+            .dyn_into()
+            .unwrap();
+        area.focus().unwrap();
+        let alone = key(area.unchecked_ref(), "Enter", false);
+        gloo_timers::future::TimeoutFuture::new(20).await;
+        let sent = heard.sent.borrow().len();
+        area.set_selection_range(4, 4).unwrap();
+        let modified = {
+            let init = web_sys::KeyboardEventInit::new();
+            init.set_key("Enter");
+            init.set_shift_key(true);
+            init.set_bubbles(true);
+            init.set_cancelable(true);
+            let event = web_sys::KeyboardEvent::new_with_keyboard_event_init_dict("keydown", &init)
+                .unwrap();
+            area.dispatch_event(&event).unwrap();
+            event
+        };
+        gloo_timers::future::TimeoutFuture::new(20).await;
+        run("window.matchMedia = window.__fcMatchMedia; delete window.__fcMatchMedia;");
+        assert!(!alone.default_prevented(), "Return is the keyboard's own");
+        assert_eq!(sent, 0, "Return sends nothing on a phone");
+        assert!(
+            modified.default_prevented(),
+            "Shift+Return is still the composer's"
+        );
+        assert_eq!(area.value(), "milk\n");
+        assert!(heard.sent.borrow().is_empty());
         mounted.gone();
     }
 

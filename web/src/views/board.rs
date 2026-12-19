@@ -52,6 +52,9 @@ pub struct BoardProps {
     pub notes: Vec<Note>,
     /// Whether the wall has been read yet this session.
     pub loaded: bool,
+    /// Its last whole read failed, and none has landed since (#217).
+    #[prop_or_default]
+    pub failed: bool,
     pub my_user_id: i64,
     pub names: HashMap<i64, String>,
     /// The LIVE roster: who a note may name, and who a name may open a
@@ -587,7 +590,14 @@ pub fn board_pane(props: &BoardProps) -> Html {
                         }) }
                     </>
                 }
-                if !props.loaded {
+                if !props.loaded && props.failed {
+                    // Said, with the way to ask again — not "Loading" for
+                    // good after one failed read (#217).
+                    <div class="board-empty is-failed" role="alert">
+                        <p>{ t("Couldn't load the board") }</p>
+                        <button class="link" onclick={props.on_action.reform(|_: MouseEvent| Action::RetryBoard)}>{ t("Try Again") }</button>
+                    </div>
+                } else if !props.loaded {
                     <p class="board-empty">{ t("Loading the board…") }</p>
                 } else if props.notes.is_empty() {
                     <div class="board-empty">
@@ -3058,6 +3068,7 @@ mod tests {
             members: Vec::new(),
             notes,
             loaded: true,
+            failed: false,
             my_user_id: ME,
             names: HashMap::from([(ANNA, "Anna".to_string())]),
             blocked: blocked.iter().copied().collect(),
@@ -3248,6 +3259,52 @@ mod tests {
             .map(|author| author.text_content().unwrap_or_default())
             .collect();
         assert_eq!(authors, vec!["You".to_string(), "Anna".to_string()]);
+        handle.destroy();
+        root.remove();
+    }
+
+    /// #217: a board whose read failed says so, with Try Again — which
+    /// asks for the read again — rather than "Loading" for good; while it
+    /// is read again it says it is loading.
+    #[wasm_bindgen_test]
+    async fn a_board_that_failed_to_load_says_so_and_tries_again() {
+        let log = Log::default();
+        let mut failed = props(Vec::new(), &[], &log);
+        failed.loaded = false;
+        failed.failed = true;
+        let (root, handle) = render(failed).await;
+        let said = one(&root, ".board-empty");
+        assert!(said
+            .text_content()
+            .unwrap_or_default()
+            .contains("Couldn't load the board"));
+        assert_eq!(said.get_attribute("role").as_deref(), Some("alert"));
+        let again = one(&root, ".board-empty button");
+        assert_eq!(
+            web_sys::window()
+                .unwrap()
+                .get_computed_style(&again)
+                .unwrap()
+                .unwrap()
+                .get_property_value("pointer-events")
+                .unwrap(),
+            "auto",
+            "the button takes the click the words let through"
+        );
+        again.click();
+        assert_eq!(*log.borrow(), vec![Action::RetryBoard]);
+        handle.destroy();
+        root.remove();
+
+        let mut loading = props(Vec::new(), &[], &log);
+        loading.loaded = false;
+        let (root, handle) = render(loading).await;
+        assert_eq!(
+            one(&root, ".board-empty")
+                .text_content()
+                .unwrap_or_default(),
+            "Loading the board…"
+        );
         handle.destroy();
         root.remove();
     }

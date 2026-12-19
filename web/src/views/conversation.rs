@@ -12,7 +12,7 @@ use web_sys::{Element, File};
 use yew::prelude::*;
 
 use crate::actions::Action;
-use crate::live::Opening;
+use crate::live::{Opening, PageLoad};
 use crate::location;
 use crate::model::{AiFailure, Assistant, ChatListItem, Family, Member, Message, PackItem};
 use crate::pack::Gate;
@@ -83,6 +83,13 @@ pub struct ConversationProps {
     pub typing: Vec<String>,
     /// There is older history to fetch.
     pub can_load_more: bool,
+    /// This chat's newest page, while it is read on opening a chat this tab
+    /// held nothing of, and after that read failed (#217).
+    #[prop_or_default]
+    pub first_page: Option<PageLoad>,
+    /// "Earlier messages", while its page is read and after it failed.
+    #[prop_or_default]
+    pub older_page: Option<PageLoad>,
     /// Open polls in this chat the reader has not voted in.
     pub unanswered_polls: usize,
     /// What was being typed here when the reader last left.
@@ -1970,11 +1977,23 @@ pub fn conversation(props: &ConversationProps) -> Html {
                 // At the top of what is HELD only: with rows held above the
                 // window, scrolling up draws those first.
                 if props.can_load_more && start == 0 {
-                    <button class="load-more" onclick={
-                        let on_action = props.on_action.clone();
-                        Callback::from(move |_: MouseEvent| on_action.emit(Action::LoadMore { chat_id }))
-                    }>{ t("Earlier messages") }</button>
+                    if props.older_page == Some(PageLoad::Failed) {
+                        { page_failed(props.on_action.reform(move |_: MouseEvent| Action::LoadMore { chat_id }), false) }
+                    } else {
+                        // Busy while its page is read: a second click
+                        // would ask for the same page again (#217).
+                        <button
+                            class="load-more"
+                            disabled={props.older_page == Some(PageLoad::Loading)}
+                            onclick={props.on_action.reform(move |_: MouseEvent| Action::LoadMore { chat_id })}
+                        >{
+                            if props.older_page == Some(PageLoad::Loading) { t("Loading…") } else { t("Earlier messages") }
+                        }</button>
+                    }
                 }
+                // What the list says while it holds nothing: never a blank
+                // that reads as an empty chat (#217).
+                { list_state(props.first_page, rows.is_empty(), props.on_action.reform(move |_: MouseEvent| Action::RetryFirstPage { chat_id })) }
                 // The rows in a list of their OWN: keys only count in a list
                 // where every child has one, and "Earlier messages" above
                 // has none — mixed in with it, the rows would be matched up by
@@ -2160,6 +2179,36 @@ pub fn conversation(props: &ConversationProps) -> Html {
                 />
             }
         </section>
+    }
+}
+
+/// What the list says at its top or in its middle, by how its newest page
+/// stands (#217): loading while it holds nothing, what went wrong with Try
+/// Again, and for a chat with no messages at all what the chat list says of
+/// it. Nothing once the page has landed on a chat that has messages.
+fn list_state(first_page: Option<PageLoad>, empty: bool, retry: Callback<MouseEvent>) -> Html {
+    match first_page {
+        Some(PageLoad::Loading) if empty => html! {
+            <p class="list-state is-alone" role="status">{ t("Loading…") }</p>
+        },
+        Some(PageLoad::Failed) => page_failed(retry, empty),
+        None if empty => html! {
+            <div class="list-state is-alone">
+                <p class="list-state-title">{ t("No messages yet") }</p>
+                <p>{ t("Say something to get started.") }</p>
+            </div>
+        },
+        _ => Html::default(),
+    }
+}
+
+/// A page that did not come, and the way to ask again.
+fn page_failed(retry: Callback<MouseEvent>, alone: bool) -> Html {
+    html! {
+        <div class={classes!("list-state", alone.then_some("is-alone"))} role="alert">
+            <p>{ t("Couldn't load the messages") }</p>
+            <button class="link" onclick={retry}>{ t("Try Again") }</button>
+        </div>
     }
 }
 

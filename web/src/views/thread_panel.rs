@@ -37,6 +37,9 @@ pub struct ThreadPanelProps {
     /// The chain as held, root first.
     /// The thread's rows, shared with the store (`store::Messages`).
     pub messages: Messages,
+    /// What was typed here when this thread's panel last closed (#217).
+    #[prop_or_default]
+    pub draft: String,
     pub my_user_id: i64,
     /// The chat's kind as the server sent it — a thread lives in the chat
     /// of its root, and offers what that chat offers (fc_text::groups).
@@ -244,6 +247,54 @@ pub fn thread_panel(props: &ThreadPanelProps) -> Html {
         let focus = focus.clone();
         Callback::from(move |_: i64| focus.set(*focus + 1))
     };
+    // The panel takes focus as it opens — on another thread too — so Esc
+    // reaches it without a click first (#217); a keyboard that opened it
+    // from a message's menu goes on from here.
+    {
+        let panel_ref = panel_ref.clone();
+        use_effect_with(root_id, move |_| {
+            if let Some(panel) = panel_ref.cast::<HtmlElement>() {
+                let _ = panel.focus();
+            }
+        });
+    }
+    // At the newest reply on opening, and kept there while the reader is
+    // there as replies come — and always after the reader's own (#217), as
+    // the chat does. Scrolled up to read, the reader is left there.
+    let list = use_node_ref();
+    // Which thread the reader is following along in, if they are: another
+    // thread in the same panel opens at its own newest reply.
+    let following = use_mut_ref(|| (root_id, true));
+    let on_scroll = {
+        let list = list.clone();
+        let following = following.clone();
+        Callback::from(move |_: Event| {
+            if let Some(list) = list.cast::<HtmlElement>() {
+                *following.borrow_mut() = (root_id, at_the_bottom(&list));
+            }
+        })
+    };
+    {
+        let list = list.clone();
+        let following = following.clone();
+        let newest = props.messages.last().map(|message| {
+            (
+                row_key(message, props.my_user_id),
+                message.sender_id == props.my_user_id,
+            )
+        });
+        let count = props.messages.len();
+        use_effect_with((root_id, count, newest), move |(root_id, _, newest)| {
+            let mine = newest.as_ref().is_some_and(|(_, mine)| *mine);
+            let (followed, along) = *following.borrow();
+            if along || followed != *root_id || mine {
+                if let Some(list) = list.cast::<HtmlElement>() {
+                    list.set_scroll_top(list.scroll_height());
+                    *following.borrow_mut() = (*root_id, true);
+                }
+            }
+        });
+    }
     let replies = props.messages.len().saturating_sub(1);
     // Once a draw, for every row (conversation::QuotedKinds), and the shared
     // sets every bubble is handed.
@@ -258,7 +309,7 @@ pub fn thread_panel(props: &ThreadPanelProps) -> Html {
                 <h2>{ tn("%lld replies", replies as i64) }</h2>
                 <button class="link" onclick={close} aria-label={t("Close the thread")}>{ "✕" }</button>
             </header>
-            <div class="thread-messages">
+            <div class="thread-messages" ref={list} onscroll={on_scroll}>
                 { for props.messages.iter().map(|message| {
                     let hidden = timeline::is_hidden_by_block(message, props.my_user_id, &props.blocked)
                         && !props.revealed.contains(&message.id);
@@ -319,12 +370,14 @@ pub fn thread_panel(props: &ThreadPanelProps) -> Html {
                 }}
                 replying={None}
                 editing={None}
-                initial={String::new()}
+                initial={props.draft.clone()}
                 {on_send}
                 on_save_edit={Callback::from(|_: (i64, String)| {})}
                 on_cancel={Callback::from(|_: ()| {})}
                 on_typing={props.on_action.reform(move |_: ()| Action::Typing { chat_id })}
-                on_draft={Callback::from(|_: String| {})}
+                // Kept when the panel closes — by ✕ as by Esc — and back
+                // when the thread opens again (#217).
+                on_draft={props.on_action.reform(move |text: String| Action::SaveThreadDraft { chat_id, root_id, text })}
                 in_thread={true}
                 stickers={sticker_menu.unwrap_or_default()}
                 focus={*focus}
@@ -333,4 +386,9 @@ pub fn thread_panel(props: &ThreadPanelProps) -> Html {
             { consent_dialog.unwrap_or_default() }
         </aside>
     }
+}
+
+/// Within a few pixels of the end: a reader there is following along.
+fn at_the_bottom(list: &HtmlElement) -> bool {
+    list.scroll_top() + list.client_height() >= list.scroll_height() - 24
 }

@@ -1061,6 +1061,36 @@ pub fn drag_carries_something(data: &DataTransfer) -> bool {
     })
 }
 
+/// Put text on the clipboard, and answer with the action that says how it
+/// went (#217): "Copied", or that it could not be. The write starts HERE, in
+/// the click that asked — Safari lets one begin only inside the gesture —
+/// and is heard out later. Absent outside a secure context (a server on
+/// http://), where calling into it would throw: that is a failure to say,
+/// not a click that does nothing.
+pub fn copy_text(text: &str, on_action: Callback<crate::actions::Action>) {
+    let writing = web_sys::window()
+        .and_then(|window| {
+            js_sys::Reflect::get(
+                &window.navigator(),
+                &wasm_bindgen::JsValue::from_str("clipboard"),
+            )
+            .ok()
+        })
+        .filter(|clipboard| !clipboard.is_undefined() && !clipboard.is_null())
+        .map(|clipboard| {
+            clipboard
+                .unchecked_into::<web_sys::Clipboard>()
+                .write_text(text)
+        });
+    wasm_bindgen_futures::spawn_local(async move {
+        let copied = match writing {
+            Some(promise) => JsFuture::from(promise).await.is_ok(),
+            None => false,
+        };
+        on_action.emit(crate::actions::Action::Copied(copied));
+    });
+}
+
 /// What the clipboard held, asked for by the menu's Paste.
 pub enum Clip {
     Files(Vec<File>),
