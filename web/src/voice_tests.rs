@@ -1177,6 +1177,7 @@ async fn a_threads_box_has_no_microphone_and_the_send_disc() {
         chat_id: 42,
         root_id: 1,
         messages: vec![message(1)].into(),
+        draft: String::new(),
         my_user_id: 7,
         chat_kind: "family".into(),
         names: Default::default(),

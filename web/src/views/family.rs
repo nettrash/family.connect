@@ -296,9 +296,10 @@ pub fn family_pane(props: &FamilyProps) -> Html {
         let code = family.invite_code.clone();
         let copy = {
             let code = code.clone();
+            let on_action = props.on_action.clone();
             Callback::from(move |_: MouseEvent| {
-                if let (Some(code), Some(window)) = (code.clone(), web_sys::window()) {
-                    let _ = window.navigator().clipboard().write_text(&code);
+                if let Some(code) = &code {
+                    crate::views::attach::copy_text(code, on_action.clone());
                 }
             })
         };

@@ -550,6 +550,16 @@
       "sr-Latn": "Povezano",
       "zh-Hans": "已连接"
     },
+    "Copied": {
+      "de": "Kopiert",
+      "es": "Copiado",
+      "fr": "Copié",
+      "ja": "コピーしました",
+      "ru": "Скопировано",
+      "sr": "Копирано",
+      "sr-Latn": "Kopirano",
+      "zh-Hans": "已复制"
+    },
     "Couldn't copy the image.": {
       "de": "Bild konnte nicht kopiert werden.",
       "es": "No se pudo copiar la imagen.",
@@ -559,6 +569,16 @@
       "sr": "Копирање слике није успело.",
       "sr-Latn": "Kopiranje slike nije uspelo.",
       "zh-Hans": "无法复制图片"
+    },
+    "Couldn't copy the text.": {
+      "de": "Text konnte nicht kopiert werden.",
+      "es": "No se pudo copiar el texto.",
+      "fr": "Impossible de copier le texte.",
+      "ja": "テキストをコピーできませんでした",
+      "ru": "Не удалось скопировать текст.",
+      "sr": "Копирање текста није успело.",
+      "sr-Latn": "Kopiranje teksta nije uspelo.",
+      "zh-Hans": "无法复制文本"
     },
     "Couldn't move the note.": {
       "de": "Die Notiz konnte nicht verschoben werden.",

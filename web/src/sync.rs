@@ -701,6 +701,14 @@ fn on_this_link(state: &AppState, link: Option<u64>) -> bool {
 ///
 /// One family's board, on that family's own cursor, wherever the family is
 /// held — on screen or away (docs/protocol.md, "Several families").
+fn set_board_failed(live: &Live, session: u64, family_id: i64, failed: bool) {
+    live.update(session, |state| {
+        if let Some(board) = state.store.board_mut(family_id) {
+            board.failed = failed && !board.loaded;
+        }
+    });
+}
+
 pub async fn sync_board(
     live: &Live,
     session: u64,
@@ -719,7 +727,11 @@ pub async fn sync_board(
     };
     let family = Some(family_id);
     if !loaded {
+        // Loading again, whatever the last read did; and if this one fails
+        // too, the board says so rather than "Loading" for good (#217).
+        set_board_failed(live, session, family_id, false);
         let Ok(read) = api::board(token, family).await else {
+            set_board_failed(live, session, family_id, true);
             return;
         };
         if live
@@ -2025,6 +2037,40 @@ mod tests {
             assert!(pack.gone.contains(&1));
             assert_eq!(pack.cursor, 301, "the highest seq of the last page");
             assert!(pack.caught_up);
+        });
+    }
+
+    /// #217: a whole read of the board that fails is said — the board is
+    /// not "Loading" for good — and the next read, landing, takes it back.
+    #[wasm_bindgen_test]
+    async fn a_board_that_fails_to_load_says_so_until_it_loads() {
+        use std::cell::Cell;
+        use std::rc::Rc;
+        let down = Rc::new(Cell::new(true));
+        let _server = {
+            let down = down.clone();
+            FakeServer::answering(move |asked| {
+                if asked.path != "/families/3/board" {
+                    Answer::refusal(404, "not_found")
+                } else if down.get() {
+                    Answer::Nothing
+                } else {
+                    Answer::Json(200, json!({"notes": [], "max_board_seq": 4}))
+                }
+            })
+        };
+        let live = signed_in();
+        let session = live.session();
+        sync_board(&live, session, "t", 3, 0, None).await;
+        live.read(|state| {
+            assert!(!state.store.board.loaded);
+            assert!(state.store.board.failed, "said, not loading for good");
+        });
+        down.set(false);
+        sync_board(&live, session, "t", 3, 0, None).await;
+        live.read(|state| {
+            assert!(state.store.board.loaded);
+            assert!(!state.store.board.failed);
         });
     }
 

@@ -699,11 +699,10 @@ pub fn bubble(props: &BubbleProps) -> Html {
         let copy = {
             let body = message.body.clone();
             let menu_open = menu_open.clone();
+            let on_action = props.on_action.clone();
             Callback::from(move |_: MouseEvent| {
                 menu_open.set(false);
-                if let Some(window) = web_sys::window() {
-                    let _ = window.navigator().clipboard().write_text(&body);
-                }
+                crate::views::attach::copy_text(&body, on_action.clone());
             })
         };
         let add_fact = props

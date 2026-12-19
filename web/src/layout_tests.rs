@@ -19,7 +19,7 @@ use web_sys::{Document, Element, HtmlElement, HtmlInputElement, HtmlTextAreaElem
 use yew::Callback;
 
 use crate::actions::Action;
-use crate::live::Opening;
+use crate::live::{Opening, PageLoad};
 use crate::model::{Chat, ChatListItem, Member, Mention, Message};
 use crate::views::conversation::{Conversation, ConversationProps};
 
@@ -357,6 +357,8 @@ pub(crate) fn props_with(
         peer_read: 0,
         typing: Vec::new(),
         can_load_more: false,
+        first_page: None,
+        older_page: None,
         unanswered_polls: 0,
         draft: String::new(),
         support_contact: None,
@@ -372,6 +374,68 @@ pub(crate) fn props_with(
 
 fn is_at_newest(messages: &Element) -> bool {
     messages.scroll_top() + messages.client_height() >= messages.scroll_height() - 2
+}
+
+/// #217: what a chat's list says while it holds nothing — loading, a
+/// failed first page with Try Again, or an empty chat — and "Earlier
+/// messages" busy while its page is read, or a failure with Try Again in
+/// its place. Never a blank pane.
+#[wasm_bindgen_test]
+async fn a_list_that_holds_nothing_says_why() {
+    install_stylesheet();
+    let root = fixed_root(
+        "position:fixed;top:0;left:0;width:600px;height:320px;\
+         display:grid;grid-template-rows:minmax(0,1fr);",
+    );
+    let (log, on_action) = recorder();
+    let with = |messages: Vec<Message>, first: Option<PageLoad>, older: Option<PageLoad>| {
+        let mut props = props_with(messages, None, on_action.clone());
+        props.first_page = first;
+        props.older_page = older;
+        props
+    };
+    let said = |root: &Element| visible_text(&query(root, ".messages"));
+    let mut handle = yew::Renderer::<Conversation>::with_root_and_props(
+        root.clone().into(),
+        with(Vec::new(), Some(PageLoad::Loading), None),
+    )
+    .render();
+    TimeoutFuture::new(30).await;
+    assert_eq!(said(&root).trim(), "Loading…");
+
+    handle.update(with(Vec::new(), Some(PageLoad::Failed), None));
+    TimeoutFuture::new(30).await;
+    assert!(said(&root).contains("Couldn't load the messages"));
+    click_labelled(&root, ".list-state button", "Try Again");
+    assert_eq!(
+        log.borrow().last(),
+        Some(&Action::RetryFirstPage { chat_id: 42 })
+    );
+
+    handle.update(with(Vec::new(), None, None));
+    TimeoutFuture::new(30).await;
+    assert!(said(&root).contains("No messages yet"));
+    assert!(said(&root).contains("Say something to get started."));
+
+    let mut held = with(vec![message(1), message(2)], None, Some(PageLoad::Loading));
+    held.can_load_more = true;
+    handle.update(held);
+    TimeoutFuture::new(30).await;
+    let earlier = query(&root, ".load-more");
+    assert!(earlier.has_attribute("disabled"), "one page at a time");
+    assert_eq!(earlier.text_content().as_deref(), Some("Loading…"));
+    assert!(!said(&root).contains("No messages yet"));
+
+    let mut failed = with(vec![message(1), message(2)], None, Some(PageLoad::Failed));
+    failed.can_load_more = true;
+    handle.update(failed);
+    TimeoutFuture::new(30).await;
+    assert!(root.query_selector(".load-more").unwrap().is_none());
+    click_labelled(&root, ".list-state button", "Try Again");
+    assert_eq!(log.borrow().last(), Some(&Action::LoadMore { chat_id: 42 }));
+
+    handle.destroy();
+    root.remove();
 }
 
 /// Opening a chat lands on its newest message, and a message that arrives
@@ -1131,6 +1195,7 @@ async fn a_threads_box_says_what_goes_to_the_assistant() {
         chat_id: 42,
         root_id: 10,
         messages: vec![photo_root].into(),
+        draft: String::new(),
         my_user_id: 7,
         chat_kind: "family".into(),
         names: Default::default(),
@@ -2683,6 +2748,7 @@ async fn esc_in_a_thread_keeps_its_draft() {
         chat_id: 42,
         root_id: 1,
         messages: vec![message(1)].into(),
+        draft: String::new(),
         my_user_id: 7,
         chat_kind: "family".into(),
         names: Default::default(),
@@ -2731,6 +2797,110 @@ async fn esc_in_a_thread_keeps_its_draft() {
     TimeoutFuture::new(20).await;
     assert_eq!(closed(&log), 2, "an empty box: one Esc");
     handle.destroy();
+    root.remove();
+}
+
+/// #217: the thread panel takes focus as it opens, so Esc reaches it;
+/// opens at its newest reply and follows new ones while the reader is
+/// there, leaves a reader scrolled up where they are — except for their own
+/// reply, which it always goes to; and its draft comes back and goes back.
+#[wasm_bindgen_test]
+async fn a_thread_follows_its_replies_and_keeps_its_draft() {
+    use crate::views::thread_panel::{ThreadPanel, ThreadPanelProps};
+    let root = pane();
+    let (log, on_action) = recorder();
+    let replies = |count: i64, last_sender: i64| -> crate::store::Messages {
+        let mut held: Vec<Message> = (1..=count)
+            .map(|id| Message {
+                sender_id: 9,
+                thread_root_id: (id > 1).then_some(1),
+                ..message(id)
+            })
+            .collect();
+        if let Some(last) = held.last_mut() {
+            last.sender_id = last_sender;
+        }
+        held.into()
+    };
+    let props = |messages: crate::store::Messages| ThreadPanelProps {
+        chat_id: 42,
+        root_id: 1,
+        messages,
+        draft: "half a reply".into(),
+        my_user_id: 7,
+        chat_kind: "family".into(),
+        names: Default::default(),
+        members: Vec::new(),
+        chat_members: Vec::new(),
+        assistant: None,
+        blocked: Default::default(),
+        revealed: Default::default(),
+        revealed_quotes: Default::default(),
+        failed: Default::default(),
+        ai_failed: Default::default(),
+        family: None,
+        stickers: None,
+        agreed_to_assistant: true,
+        transcripts: Default::default(),
+        on_action: on_action.clone(),
+    };
+    let mut handle = yew::Renderer::<ThreadPanel>::with_root_and_props(
+        root.clone().into(),
+        props(replies(30, 9)),
+    )
+    .render();
+    TimeoutFuture::new(50).await;
+    let panel = query(&root, ".thread-panel");
+    assert_eq!(
+        document().active_element().as_ref(),
+        Some(&panel),
+        "focused as it opens"
+    );
+    let list = query(&root, ".thread-messages");
+    assert!(
+        list.scroll_height() > list.client_height(),
+        "the fixture overflows"
+    );
+    assert!(is_at_newest(&list), "opens at its newest reply");
+    assert_eq!(
+        query(&root, ".thread-panel textarea")
+            .dyn_ref::<HtmlTextAreaElement>()
+            .unwrap()
+            .value(),
+        "half a reply",
+        "the draft is back"
+    );
+
+    handle.update(props(replies(31, 9)));
+    TimeoutFuture::new(50).await;
+    assert!(
+        is_at_newest(&list),
+        "follows a reply while the reader is there"
+    );
+
+    scroll_to(&list, 0);
+    TimeoutFuture::new(50).await;
+    handle.update(props(replies(32, 9)));
+    TimeoutFuture::new(50).await;
+    assert!(list.scroll_top() < 10, "a reader scrolled up stays");
+    handle.update(props(replies(33, 7)));
+    TimeoutFuture::new(50).await;
+    assert!(
+        is_at_newest(&list),
+        "the reader's own reply is always in view"
+    );
+
+    handle.destroy();
+    TimeoutFuture::new(20).await;
+    assert_eq!(
+        log.borrow().last(),
+        Some(&Action::SaveThreadDraft {
+            chat_id: 42,
+            root_id: 1,
+            text: "half a reply".into(),
+        }),
+        "the box's words go back as the panel goes"
+    );
     root.remove();
 }
 

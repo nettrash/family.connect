@@ -75,18 +75,26 @@ pub enum ApiError {
 }
 
 impl ApiError {
-    /// What to put in front of a person. The protocol's `message` is
-    /// English and meant for developers, so the caller decides whether to
-    /// use it; this is the fallback when there is nothing better.
+    /// What to put in front of a person when the caller has no words of its
+    /// own for the failure — in this client's words, always. The protocol's
+    /// `message` is English and meant for developers, and a lost network's
+    /// text is the browser's ("TypeError: Failed to fetch"): neither is said
+    /// here (#217). A caller that has a sentence for a code says it first;
+    /// one that means to show the server's sentence for a rule it names
+    /// (sign-in, the gate) takes `message` itself.
     pub fn detail(&self) -> String {
         match self {
             ApiError::Unauthorized => t("Your session has expired.").to_string(),
-            ApiError::Server { message, .. } => message.clone(),
+            // The server's own trouble, not a refusal of the request.
+            ApiError::Server { code, .. } if code == "internal" => {
+                t("The server had a problem. Try again in a moment.").to_string()
+            }
+            ApiError::Server { .. } => t("That didn't work. Try again.").to_string(),
             ApiError::Throttled { .. } => {
                 t("The server is busy. Try again in a moment.").to_string()
             }
             ApiError::Answered { status } => t1("The server answered %lld.", &status.to_string()),
-            ApiError::Network(detail) => detail.clone(),
+            ApiError::Network(_) => t("Can't reach the server. Check your connection.").to_string(),
         }
     }
 

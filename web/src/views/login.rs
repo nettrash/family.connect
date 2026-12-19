@@ -163,6 +163,10 @@ pub fn login(props: &LoginProps) -> Html {
                     autocomplete="username"
                     autocapitalize="none"
                     spellcheck="false"
+                    // An empty field is the browser's to name, in its own
+                    // language, with the cursor put there — not a Log In
+                    // that silently does nothing (#217).
+                    required={true}
                     value={(*username).clone()}
                     oninput={field(&username)}
                 />
@@ -172,6 +176,7 @@ pub fn login(props: &LoginProps) -> Html {
                         id="display-name"
                         type="text"
                         autocomplete="name"
+                        required={true}
                         value={(*display_name).clone()}
                         oninput={field(&display_name)}
                     />
@@ -181,6 +186,7 @@ pub fn login(props: &LoginProps) -> Html {
                     id="password"
                     type="password"
                     autocomplete={if registering { "new-password" } else { "current-password" }}
+                    required={true}
                     value={(*password).clone()}
                     oninput={field(&password)}
                 />
@@ -246,6 +252,43 @@ mod tests {
             code: code.into(),
             message: message.into(),
         }
+    }
+
+    /// #217: Log In over an empty field is the browser's to refuse — it
+    /// names the field and puts the cursor there — so the form never sends
+    /// and nothing is silently ignored.
+    #[wasm_bindgen_test]
+    async fn an_empty_field_stops_the_form_in_the_browser() {
+        use wasm_bindgen::JsCast;
+        let document = web_sys::window().unwrap().document().unwrap();
+        let root = document.create_element("div").unwrap();
+        document.body().unwrap().append_child(&root).unwrap();
+        let app = yew::Renderer::<Login>::with_root_and_props(
+            root.clone(),
+            LoginProps {
+                on_signed_in: Callback::noop(),
+            },
+        )
+        .render();
+        gloo_timers::future::TimeoutFuture::new(20).await;
+        let field = |id: &str| -> HtmlInputElement {
+            root.query_selector(&format!("#{id}"))
+                .unwrap()
+                .unwrap()
+                .dyn_into()
+                .unwrap()
+        };
+        for id in ["username", "password"] {
+            assert!(field(id).required(), "{id}");
+            assert!(
+                !field(id).check_validity(),
+                "{id} empty: the form does not go"
+            );
+            field(id).set_value("filled in");
+            assert!(field(id).check_validity(), "{id} filled: it goes");
+        }
+        app.destroy();
+        root.remove();
     }
 
     #[wasm_bindgen_test]

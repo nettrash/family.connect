@@ -444,6 +444,7 @@ fn app() -> Html {
                 {chat_id}
                 {root_id}
                 messages={view.thread.messages.clone()}
+                draft={store.thread_drafts.get(&(chat_id, root_id)).cloned().unwrap_or_default()}
                 my_user_id={store.my_user_id}
                 chat_kind={item.map(|item| AttrValue::from(item.chat.kind.clone())).unwrap_or_default()}
                 names={store.names.clone()}
@@ -700,6 +701,7 @@ fn app() -> Html {
                     <BoardPane
                         notes={store.board.drawn()}
                         loaded={store.board.loaded}
+                        failed={store.board.failed}
                         my_user_id={store.my_user_id}
                         // Whether this SERVER can make a picture at all,
                         // and says who makes it — what the backdrop action
@@ -731,6 +733,8 @@ fn app() -> Html {
                         key={item.chat.id.to_string()}
                         messages={store.threads.get(&item.chat.id).map(|thread| thread.messages.clone()).unwrap_or_default()}
                         can_load_more={store.threads.get(&item.chat.id).is_some_and(|thread| thread.more_above)}
+                        first_page={state.paging.first_of(item.chat.id)}
+                        older_page={state.paging.older_of(item.chat.id)}
                         my_user_id={store.my_user_id}
                         names={store.names.clone()}
                         members={store.members.clone()}

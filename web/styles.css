@@ -379,6 +379,14 @@ button.link, .link {
 }
 
 .load-more { align-self: center; background: transparent; color: var(--tint); }
+.load-more:disabled { color: var(--muted); }
+/* What a chat's list says while it holds nothing, or when a page did not
+ * come (#217): muted and centred, in the middle of the pane when it is all
+ * the list holds. */
+.list-state { flex: none; align-self: center; text-align: center; color: var(--muted); }
+.list-state.is-alone { margin: auto 0; }
+.list-state p { margin: 2px 0; }
+.list-state-title { font-weight: 600; color: var(--ink); }
 .empty-note { color: var(--muted); text-align: center; }
 
 /* The way back to the newest, on a strip of its own under the list at the
@@ -1744,6 +1752,8 @@ button.pack-cell:disabled { cursor: default; }
 }
 .board-empty p { margin: 2px 0; }
 .board-empty-title { font-weight: 600; color: var(--ink); }
+/* The way to ask again takes clicks the empty wall's words let through. */
+.board-empty.is-failed button { pointer-events: auto; }
 
 /* The names a half-typed `@` could mean, in the note editor. Chips, not
  * the chat's keyboard list: a dialog's Tab belongs to its fields. */
@@ -2788,3 +2798,10 @@ fieldset.segmented { padding: 0; margin: 0; min-width: 0; }
 .another-family-pane .gate-step { display: grid; gap: 8px; max-width: 440px; }
 .another-family-pane .start-elsewhere { max-width: 440px; }
 .start-elsewhere p { margin: 0; }
+
+/* Safari on a phone zooms the page into any field whose text is under 16 px
+ * as it takes focus, and stays zoomed after (#217). Last in the sheet, so
+ * no `font: inherit` above puts the 15 px back. */
+@media (pointer: coarse) {
+    input, textarea, select { font-size: max(16px, 1em); }
+}

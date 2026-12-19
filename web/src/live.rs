@@ -56,6 +56,10 @@ pub struct AppState {
     /// because the "N new messages" divider is decided from it: a read
     /// reported first leaves nothing unread to draw a divider over.
     pub opening: Option<Opening>,
+    /// The open chat's pages while they are read, and after a read failed
+    /// (#217): what its pane says while it holds nothing, and what
+    /// "Earlier messages" shows meanwhile.
+    pub paging: Paging,
     /// The photos and videos open full size, and which one is up.
     pub viewing: Option<Viewing>,
     /// A sticker from a chat, shown larger — with the way to keep it in
@@ -87,6 +91,53 @@ pub struct Viewing {
     /// When they were sent (milliseconds since the epoch): the saved file's
     /// name (#187).
     pub sent_at: Option<i64>,
+}
+
+/// A chat's pages in flight, or failed — never one that landed (#217).
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub struct Paging {
+    /// The newest page, read on opening a chat this tab holds nothing of.
+    pub first: Option<(i64, PageLoad)>,
+    /// The page above the oldest held: "Earlier messages".
+    pub older: Option<(i64, PageLoad)>,
+}
+
+/// Where a page stands while it has not landed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PageLoad {
+    Loading,
+    Failed,
+}
+
+impl Paging {
+    pub fn first_of(&self, chat_id: i64) -> Option<PageLoad> {
+        Self::of(self.first, chat_id)
+    }
+
+    pub fn older_of(&self, chat_id: i64) -> Option<PageLoad> {
+        Self::of(self.older, chat_id)
+    }
+
+    /// How the newest page of `chat_id` ended: None when it landed. A
+    /// read for a chat the slot no longer names changes nothing — the
+    /// reader has opened another since.
+    pub fn settle_first(&mut self, chat_id: i64, failed: bool) {
+        Self::settle(&mut self.first, chat_id, failed);
+    }
+
+    pub fn settle_older(&mut self, chat_id: i64, failed: bool) {
+        Self::settle(&mut self.older, chat_id, failed);
+    }
+
+    fn of(slot: Option<(i64, PageLoad)>, chat_id: i64) -> Option<PageLoad> {
+        slot.filter(|(id, _)| *id == chat_id).map(|(_, load)| load)
+    }
+
+    fn settle(slot: &mut Option<(i64, PageLoad)>, chat_id: i64, failed: bool) {
+        if slot.is_some_and(|(id, _)| id == chat_id) {
+            *slot = failed.then_some((chat_id, PageLoad::Failed));
+        }
+    }
 }
 
 /// A chat, as it stood when it had loaded and before it was read.

@@ -14,7 +14,7 @@ use wasm_bindgen_futures::spawn_local;
 use yew::Callback;
 
 use crate::api::{self, ApiError, FamilyPatch, NewNote, NotePatch};
-use crate::live::{Live, Opening, Panel, Viewing};
+use crate::live::{Live, Opening, PageLoad, Panel, Viewing};
 use crate::media::{MediaLoader, Variant};
 use crate::model::{AiFailure, Attachment, Reaction};
 use crate::outbox::Wake;
@@ -33,6 +33,10 @@ pub enum Action {
     /// is in front, so the chat is CLOSED, not hidden.
     CloseChat,
     LoadMore {
+        chat_id: i64,
+    },
+    /// The newest page of the open chat again, after it failed (#217).
+    RetryFirstPage {
         chat_id: i64,
     },
     Send {
@@ -216,9 +220,20 @@ pub enum Action {
         text: String,
         reply_to_message_id: Option<i64>,
     },
+    /// The words in a thread's box as its composer goes — when its panel
+    /// closes, or another thread takes it (#217).
+    SaveThreadDraft {
+        chat_id: i64,
+        root_id: i64,
+        text: String,
+    },
     DismissNotice,
+    /// How putting text on the clipboard went (#217): said, either way.
+    Copied(bool),
     /// The family board, in the main pane instead of a chat.
     OpenBoard,
+    /// The board's whole read again, after it failed (#217).
+    RetryBoard,
     /// The board is — or may just have come — in front of somebody: its
     /// badge's marks rise to what is on it.
     BoardShown,
@@ -554,27 +569,51 @@ pub fn leave_context(roster: &crate::model::Roster, owner: bool) -> Option<Leave
     }
 }
 
+/// How long "Copied" stays on the bar.
+const COPIED_FOR_MS: u32 = 3_000;
+
+/// A chat loaded, or as loaded as it will get: its unread state as it
+/// stands NOW — which a page that landed may have added to, and no read has
+/// taken from. Only for the chat still open.
+fn settle_opening(live: &Live, session: u64, chat_id: i64) {
+    live.update(session, |state| {
+        if state.open_chat != Some(chat_id) {
+            return;
+        }
+        let unread_count = state.store.opening_unread(chat_id);
+        state.opening = state.store.item(chat_id).map(|item| Opening {
+            chat_id,
+            unread_count,
+            last_read_message_id: item.last_read_message_id,
+        });
+    });
+}
+
 /// What to tell somebody whose change to the board did not go in. The
 /// protocol's `message` is English for developers; these are the words the
-/// apps would use, and the fallback is that message when nothing better
-/// fits.
+/// apps would use, and the fallback is this client's own when nothing better
+/// fits (`ApiError::detail`, #217).
 pub fn board_failure(error: &ApiError) -> String {
-    match error.code() {
+    board_sentence(error).unwrap_or_else(|| error.detail())
+}
+
+/// The board's own sentence for a refusal, when it has one.
+fn board_sentence(error: &ApiError) -> Option<String> {
+    let said = match error.code() {
         // Said to the person, never swallowed (docs/protocol.md, "Board").
-        Some("board_full") => {
-            t("The board is full. Take a note down to make room for this one.").to_string()
-        }
-        Some("not_note_author") => t("Only the person who wrote a note can change it.").to_string(),
-        Some("note_not_found") => t("That note has been taken down.").to_string(),
-        Some("attachment_expired") => t("The photo took too long to pin. Try again.").to_string(),
-        Some("attachment_too_large") => t("That photo is too large to pin.").to_string(),
-        Some("invalid_attachment") => t("The board pins photos only.").to_string(),
-        Some("not_in_family") => t("You're not in a family, so there is no board.").to_string(),
+        Some("board_full") => t("The board is full. Take a note down to make room for this one."),
+        Some("not_note_author") => t("Only the person who wrote a note can change it."),
+        Some("note_not_found") => t("That note has been taken down."),
+        Some("attachment_expired") => t("The photo took too long to pin. Try again."),
+        Some("attachment_too_large") => t("That photo is too large to pin."),
+        Some("invalid_attachment") => t("The board pins photos only."),
+        Some("not_in_family") => t("You're not in a family, so there is no board."),
         // A paid family past its storage allowance (docs/protocol.md, "Paid
         // families").
-        Some("storage_allowance_used") => fc_text::paid::storage_allowance_used().to_string(),
-        _ => error.detail(),
-    }
+        Some("storage_allowance_used") => fc_text::paid::storage_allowance_used(),
+        _ => return None,
+    };
+    Some(said.to_string())
 }
 
 /// How asking for an event's backdrop ended, for the button that asked.
@@ -609,7 +648,15 @@ pub fn backdrop_failure(error: &ApiError) -> String {
     match error.code() {
         Some("picture_refused") => AiFailure::Refused.sentence(),
         Some("ai_allowance_used") => fc_text::paid::ai_allowance_used(&renews_on()),
-        _ => format!("{} {}", t("Couldn't draw that."), board_failure(error)),
+        _ => match board_sentence(error) {
+            Some(sentence) => format!("{} {}", t("Couldn't draw that."), sentence),
+            // A refusal with no sentence of its own: what did not happen is
+            // all there is to say, not "That didn't work" after it.
+            None if matches!(error, ApiError::Server { code, .. } if code != "internal") => {
+                t("Couldn't draw that.").to_string()
+            }
+            None => format!("{} {}", t("Couldn't draw that."), error.detail()),
+        },
     }
 }
 
@@ -809,6 +856,62 @@ impl Actions {
         self.fail_saying(session, error, t("Couldn't save your answer. Try again."));
     }
 
+    /// The board, never read yet — the first read failed, or has not come
+    /// back: read it now rather than show "Loading" until the socket next
+    /// reconnects. On opening the board, and from its Try Again (#217).
+    fn read_unread_board(&self, session: u64, token: String) {
+        let live = self.live.clone();
+        let (loaded, link, family) = live.read(|state| {
+            (
+                state.store.board.loaded,
+                state.connected.then_some(state.link),
+                state.store.current_family_id(),
+            )
+        });
+        if let (false, Some(family_id)) = (loaded, family) {
+            spawn_local(async move {
+                sync::sync_board(&live, session, &token, family_id, 0, link).await;
+                sync::mark_board_shown(&live, session);
+            });
+        }
+    }
+
+    /// The newest page of a chat this tab holds nothing of — on opening
+    /// it, and again from its pane's Try Again (#217). True when it landed.
+    async fn first_page(&self, session: u64, token: &str, chat_id: i64) -> bool {
+        match api::messages(token, chat_id, None, PAGE).await {
+            Ok(page) => {
+                let full = page.len() as u32 == PAGE;
+                self.live.update(session, |state| {
+                    state.store.apply_history(chat_id, page, full);
+                    state.failure = None;
+                    state.paging.settle_first(chat_id, false);
+                });
+                true
+            }
+            Err(error) => {
+                self.page_failed(session, &error, |paging| paging.settle_first(chat_id, true));
+                false
+            }
+        }
+    }
+
+    /// A page that did not land is said in the pane, where it was asked
+    /// for, with its Try Again — not on the bar as well. The session
+    /// ending is the exception, as everywhere.
+    fn page_failed(
+        &self,
+        session: u64,
+        error: &ApiError,
+        settle: impl FnOnce(&mut crate::live::Paging),
+    ) {
+        if *error == ApiError::Unauthorized {
+            self.fail(session, error);
+            return;
+        }
+        self.live.update(session, |state| settle(&mut state.paging));
+    }
+
     fn notice(&self, session: u64, text: &str) {
         let text = text.to_string();
         self.live.update(session, |state| state.notice = Some(text));
@@ -846,10 +949,16 @@ impl Actions {
                     state.opening = None;
                     state.store.open_polls = None;
                     state.store.thread_view = None;
-                    state.store.resume_point(chat_id)
+                    let held = state.store.resume_point(chat_id);
+                    // Holding nothing, the pane says it is loading until the
+                    // page lands, and what went wrong if it never does —
+                    // never a blank that reads as an empty chat (#217).
+                    state.paging.first = held.is_none().then_some((chat_id, PageLoad::Loading));
+                    state.paging.older = None;
+                    held
                 });
                 spawn_local(async move {
-                    match held {
+                    let loaded = match held {
                         // Messages held already: what came after them, not
                         // the newest page — which would leave a hole between
                         // the two that no page ever fills (docs/protocol.md,
@@ -859,41 +968,46 @@ impl Actions {
                                 &live, session, &token, chat_id, newest, counted,
                             )
                             .await;
+                            true
                         }
-                        None => match api::messages(&token, chat_id, None, PAGE).await {
-                            Ok(page) => {
-                                let full = page.len() as u32 == PAGE;
-                                live.update(session, |state| {
-                                    state.store.apply_history(chat_id, page, full);
-                                    state.failure = None;
-                                });
-                            }
-                            Err(error) => this.fail(session, &error),
-                        },
+                        None => this.first_page(session, &token, chat_id).await,
+                    };
+                    if loaded {
+                        settle_opening(&live, session, chat_id);
                     }
-                    // Loaded, or as loaded as it will get: the unread state
-                    // as it stands NOW — which a page that landed may have
-                    // added to, and no read has taken from.
-                    live.update(session, |state| {
-                        if state.open_chat != Some(chat_id) {
-                            return;
-                        }
-                        let unread_count = state.store.opening_unread(chat_id);
-                        state.opening = state.store.item(chat_id).map(|item| Opening {
-                            chat_id,
-                            unread_count,
-                            last_read_message_id: item.last_read_message_id,
-                        });
-                    });
                 });
             }
+            Action::RetryFirstPage { chat_id } => {
+                let asked = live.now(|state| {
+                    let again = state.open_chat == Some(chat_id)
+                        && state.paging.first_of(chat_id) == Some(PageLoad::Failed);
+                    if again {
+                        state.paging.first = Some((chat_id, PageLoad::Loading));
+                    }
+                    again
+                });
+                if asked {
+                    spawn_local(async move {
+                        if this.first_page(session, &token, chat_id).await {
+                            settle_opening(&live, session, chat_id);
+                        }
+                    });
+                }
+            }
             Action::LoadMore { chat_id } => {
-                let Some(before) = live.read(|state| {
-                    state
+                // One page at a time: a click while it loads asks nothing
+                // more (#217).
+                let Some(before) = live.now(|state| {
+                    let before = state
                         .store
                         .threads
                         .get(&chat_id)
                         .and_then(|thread| thread.oldest)
+                        .filter(|_| state.paging.older_of(chat_id) != Some(PageLoad::Loading));
+                    if before.is_some() {
+                        state.paging.older = Some((chat_id, PageLoad::Loading));
+                    }
+                    before
                 }) else {
                     return;
                 };
@@ -902,10 +1016,13 @@ impl Actions {
                         Ok(page) => {
                             let full = page.len() as u32 == PAGE;
                             live.update(session, |state| {
-                                state.store.apply_history(chat_id, page, full)
+                                state.store.apply_history(chat_id, page, full);
+                                state.paging.settle_older(chat_id, false);
                             });
                         }
-                        Err(error) => this.fail(session, &error),
+                        Err(error) => this.page_failed(session, &error, |paging| {
+                            paging.settle_older(chat_id, true)
+                        }),
                     }
                 });
             }
@@ -1418,6 +1535,19 @@ impl Actions {
                         state.store.drafts.remove(&chat_id);
                     } else {
                         state.store.drafts.insert(chat_id, text);
+                    }
+                });
+            }
+            Action::SaveThreadDraft {
+                chat_id,
+                root_id,
+                text,
+            } => {
+                live.now(|state| {
+                    if text.trim().is_empty() {
+                        state.store.thread_drafts.remove(&(chat_id, root_id));
+                    } else {
+                        state.store.thread_drafts.insert((chat_id, root_id), text);
                     }
                 });
             }
@@ -2003,22 +2133,25 @@ impl Actions {
                     state.store.thread_view = None;
                 });
                 sync::mark_board_shown(&live, session);
-                // Never read yet — the first read failed, or has not come
-                // back: read it now rather than show "Loading" until the
-                // socket next reconnects.
-                let (loaded, link, family) = live.read(|state| {
-                    (
-                        state.store.board.loaded,
-                        state.connected.then_some(state.link),
-                        state.store.current_family_id(),
-                    )
-                });
-                if let (false, Some(family_id)) = (loaded, family) {
-                    spawn_local(async move {
-                        sync::sync_board(&live, session, &token, family_id, 0, link).await;
-                        sync::mark_board_shown(&live, session);
+                this.read_unread_board(session, token);
+            }
+            Action::RetryBoard => this.read_unread_board(session, token),
+            Action::Copied(true) => {
+                // A word, not a bar to dismiss: gone by itself in a moment,
+                // unless something else has been said meanwhile.
+                let said = t("Copied");
+                live.now(|state| state.notice = Some(said.to_string()));
+                spawn_local(async move {
+                    gloo_timers::future::TimeoutFuture::new(COPIED_FOR_MS).await;
+                    live.update(session, |state| {
+                        if state.notice.as_deref() == Some(said) {
+                            state.notice = None;
+                        }
                     });
-                }
+                });
+            }
+            Action::Copied(false) => {
+                live.now(|state| state.failure = Some(t("Couldn't copy the text.").to_string()));
             }
             Action::BoardShown => sync::mark_board_shown(&live, session),
             Action::CreateNote { note, done } => {
@@ -3294,7 +3427,15 @@ mod tests {
         };
         assert!(board_failure(&refusal("board_full")).contains("The board is full"));
         assert!(board_failure(&refusal("not_note_author")).contains("Only the person who wrote"));
-        assert_eq!(board_failure(&refusal("validation")), "for developers");
+        // Nothing of the server's English, ever (#217).
+        assert_eq!(
+            board_failure(&refusal("validation")),
+            "That didn't work. Try again."
+        );
+        assert_eq!(
+            board_failure(&ApiError::Network("TypeError: Failed to fetch".into())),
+            "Can't reach the server. Check your connection."
+        );
         assert_eq!(
             board_failure(&refusal("storage_allowance_used")),
             "This family has used its storage allowance."
@@ -3317,7 +3458,11 @@ mod tests {
         );
         assert_eq!(
             backdrop_failure(&refusal("internal")),
-            "Couldn't draw that. for developers"
+            "Couldn't draw that. The server had a problem. Try again in a moment."
+        );
+        assert_eq!(
+            backdrop_failure(&refusal("validation")),
+            "Couldn't draw that."
         );
         assert_eq!(
             backdrop_failure(&refusal("note_not_found")),
@@ -3914,6 +4059,180 @@ mod tests {
             assert!(!state.board_open);
             assert_eq!(state.open_chat, Some(42));
         });
+    }
+
+    /// A chat as the list knows it and this tab holds nothing of.
+    fn listed(actions: &Actions, chat_id: i64) {
+        actions.live.now(|state| {
+            let mut item = state.store.chats[0].clone();
+            item.chat.id = chat_id;
+            state.store.chats.push(item);
+        });
+    }
+
+    /// #217: a chat this tab holds nothing of says it is loading while its
+    /// newest page is read. A failed read is said in the pane, with Try
+    /// Again — not on the bar, in anybody's English — and Try Again reads
+    /// it once more and puts the chat in front as an opening does.
+    #[wasm_bindgen_test]
+    async fn a_failed_first_page_is_said_in_the_pane_and_tried_again() {
+        use crate::fake_server::{Answer, FakeServer};
+        use std::cell::Cell;
+        let down = Rc::new(Cell::new(true));
+        let _server = {
+            let down = down.clone();
+            FakeServer::answering(move |asked| {
+                if !asked.path.starts_with("/chats/43/messages") {
+                    Answer::refusal(404, "not_found")
+                } else if down.get() {
+                    Answer::Nothing
+                } else {
+                    let message = Message {
+                        id: 300,
+                        chat_id: 43,
+                        sender_id: ANNA,
+                        body: "Here".into(),
+                        created_at: "2026-09-10T10:00:00Z".into(),
+                        ..Message::default()
+                    };
+                    Answer::Json(200, serde_json::json!({ "messages": [message] }))
+                }
+            })
+        };
+        let actions = actions();
+        listed(&actions, 43);
+        actions.handle(Action::SelectChat(43));
+        assert_eq!(
+            actions.live.read(|state| state.paging.first_of(43)),
+            Some(PageLoad::Loading)
+        );
+        gloo_timers::future::TimeoutFuture::new(50).await;
+        actions.live.read(|state| {
+            assert_eq!(state.paging.first_of(43), Some(PageLoad::Failed));
+            assert_eq!(state.failure, None, "said in the pane, not on the bar");
+            assert_eq!(state.opening, None, "not settled on nothing");
+        });
+        down.set(false);
+        actions.handle(Action::RetryFirstPage { chat_id: 43 });
+        assert_eq!(
+            actions.live.read(|state| state.paging.first_of(43)),
+            Some(PageLoad::Loading)
+        );
+        gloo_timers::future::TimeoutFuture::new(50).await;
+        actions.live.read(|state| {
+            assert_eq!(state.paging.first_of(43), None);
+            assert!(state.store.threads[&43].get(300).is_some());
+            assert_eq!(state.opening.map(|opening| opening.chat_id), Some(43));
+        });
+        // A chat held already reads after what it holds, and says nothing.
+        actions.handle(Action::SelectChat(42));
+        assert_eq!(actions.live.read(|state| state.paging.first_of(42)), None);
+    }
+
+    /// #217: "Earlier messages" asks once while its page is read, and a
+    /// failure is said where it was asked for.
+    #[wasm_bindgen_test]
+    async fn earlier_messages_asks_once_and_says_a_failure() {
+        use crate::fake_server::{Answer, FakeServer};
+        let server = FakeServer::answering(|_| Answer::Nothing);
+        let actions = actions();
+        actions.live.now(|state| state.open_chat = Some(42));
+        actions.handle(Action::LoadMore { chat_id: 42 });
+        actions.handle(Action::LoadMore { chat_id: 42 });
+        assert_eq!(
+            actions.live.read(|state| state.paging.older_of(42)),
+            Some(PageLoad::Loading)
+        );
+        gloo_timers::future::TimeoutFuture::new(50).await;
+        // This page only: other tests' tasks may still be asking about
+        // other things while this server stands in.
+        let asked = server.lines(&["/chats/42/messages?limit=50&before_id=100"]);
+        assert_eq!(asked.len(), 1, "one page asked for: {asked:?}");
+        actions.live.read(|state| {
+            assert_eq!(state.paging.older_of(42), Some(PageLoad::Failed));
+            assert_eq!(state.failure, None);
+        });
+    }
+
+    /// #217: a failure with no words of its own is said in this client's —
+    /// never the browser's "TypeError" or the server's English.
+    #[wasm_bindgen_test]
+    fn a_failure_is_never_the_browsers_or_the_servers_text() {
+        let actions = actions();
+        let session = actions.live.session();
+        actions.fail(
+            session,
+            &ApiError::Network("TypeError: Failed to fetch".into()),
+        );
+        assert_eq!(
+            actions.live.read(|state| state.failure.clone()).as_deref(),
+            Some("Can't reach the server. Check your connection.")
+        );
+        let refusal = |code: &str| ApiError::Server {
+            code: code.into(),
+            message: "for developers".into(),
+        };
+        actions.fail(session, &refusal("chat_not_found"));
+        assert_eq!(
+            actions.live.read(|state| state.failure.clone()).as_deref(),
+            Some("That didn't work. Try again.")
+        );
+        actions.fail(session, &refusal("internal"));
+        assert_eq!(
+            actions.live.read(|state| state.failure.clone()).as_deref(),
+            Some("The server had a problem. Try again in a moment.")
+        );
+        assert_eq!(crate::outbox::refusal(&refusal("validation")), "Not sent.");
+    }
+
+    /// #217: a copy is said either way — "Copied" goes by itself, and a
+    /// refusal stays until it is read.
+    #[wasm_bindgen_test]
+    async fn a_copy_is_said_either_way() {
+        let actions = actions();
+        actions.handle(Action::Copied(true));
+        assert_eq!(
+            actions.live.read(|state| state.notice.clone()).as_deref(),
+            Some("Copied")
+        );
+        gloo_timers::future::TimeoutFuture::new(COPIED_FOR_MS + 100).await;
+        assert_eq!(actions.live.read(|state| state.notice.clone()), None);
+        actions.handle(Action::Copied(false));
+        assert_eq!(
+            actions.live.read(|state| state.failure.clone()).as_deref(),
+            Some("Couldn't copy the text.")
+        );
+    }
+
+    /// #217: what was typed in a thread is kept when its panel goes — by
+    /// its ✕ as by Esc — per thread, and an empty box keeps nothing.
+    #[wasm_bindgen_test]
+    fn a_thread_keeps_its_draft() {
+        let actions = actions();
+        let save = |root_id: i64, text: &str| {
+            actions.handle(Action::SaveThreadDraft {
+                chat_id: 42,
+                root_id,
+                text: text.into(),
+            })
+        };
+        save(100, "see you at");
+        save(101, "  ");
+        actions.live.read(|state| {
+            assert_eq!(
+                state
+                    .store
+                    .thread_drafts
+                    .get(&(42, 100))
+                    .map(String::as_str),
+                Some("see you at")
+            );
+            assert!(!state.store.thread_drafts.contains_key(&(42, 101)));
+        });
+        save(100, "");
+        assert!(actions
+            .live
+            .read(|state| state.store.thread_drafts.is_empty()));
     }
 
     /// The way back to the list, where the conversation is the whole window
@@ -4547,7 +4866,10 @@ mod tests {
         assert!(pack_failure(&refusal("pack_item_not_found")).contains("already been removed"));
         assert!(pack_failure(&refusal("attachment_expired")).contains("took too long to add"));
         assert!(pack_failure(&refusal("invalid_attachment")).contains("WebP or PNG"));
-        assert_eq!(pack_failure(&refusal("not_in_family")), "for developers");
+        assert_eq!(
+            pack_failure(&refusal("not_in_family")),
+            "That didn't work. Try again."
+        );
         assert_eq!(
             pack_failure(&refusal("storage_allowance_used")),
             "This family has used its storage allowance."
