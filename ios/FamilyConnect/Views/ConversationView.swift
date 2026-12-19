@@ -297,6 +297,10 @@ struct ConversationView: View {
     /// `composerIsBusy`, which reads it — so the guard that produced the
     /// message would be gone the moment the message appeared.
     @State private var composerNotice: String?
+    /// An edit on its way to the server (see `submitEdit`).
+    @State private var editInFlight = false
+    /// The first page of an uncached chat couldn't be read (`loadInitial`).
+    @State private var firstPageFailed = false
     /// One fix, on demand — never a running location service.
     @State private var locationProvider = LocationProvider()
     /// True while the poll form is up. A sheet rather than a banner over
@@ -487,8 +491,11 @@ struct ConversationView: View {
               !member.hasLeft, !member.accountDeleted
         else { return }
         Task {
-            if let chatID = try? await coordinator.openDirectChat(with: userID) {
+            do {
+                let chatID = try await coordinator.openDirectChat(with: userID)
                 session.pendingPushRoute = .chat(chatID)
+            } catch {
+                composerNotice = ChatSyncCoordinator.openChatFailure(error)
             }
         }
     }
@@ -708,19 +715,31 @@ struct ConversationView: View {
             // thread. While the first page is still on its way
             // (`loadInitial` parks the model in `.loadingOlder`) a
             // spinner, not a claim there is nothing to see.
+            //
+            // A first page that couldn't be read says so, with the way to
+            // read it again — the one state here that takes a tap, and one
+            // with nothing under it to take a gesture from (#211).
             .overlay {
                 if messages.isEmpty {
-                    Group {
-                        if model.state == .loadingOlder {
-                            ProgressView()
-                        } else {
-                            ContentUnavailableView(
-                                "No messages yet",
-                                systemImage: "bubble.left.and.bubble.right",
-                                description: Text("Say something to get started."))
+                    if model.state == .loadingOlder {
+                        ProgressView()
+                            .allowsHitTesting(false)
+                    } else if firstPageFailed {
+                        ContentUnavailableView {
+                            Label("Couldn't load the messages", systemImage: "bubble.left.and.exclamationmark.bubble.right")
+                        } description: {
+                            Text("Check your connection and try again.")
+                        } actions: {
+                            Button("Retry") { Task { await loadInitial() } }
+                                .buttonStyle(.borderedProminent)
                         }
+                    } else {
+                        ContentUnavailableView(
+                            "No messages yet",
+                            systemImage: "bubble.left.and.bubble.right",
+                            description: Text("Say something to get started."))
+                        .allowsHitTesting(false)
                     }
-                    .allowsHitTesting(false)
                 }
             }
             // The way back down, for a reader the anchored open has
@@ -961,12 +980,13 @@ struct ConversationView: View {
                 onSubmit: { reason in
                     reportTarget = nil
                     Task {
-                        await coordinator.report(
+                        let sent = await coordinator.report(
                             reportedUserID: target.senderID,
                             // The RAW value: the untranslated wire string,
                             // never the label somebody reads.
                             reason: reason.rawValue,
                             messageID: target.messageID)
+                        reportOutcome(sent: sent)
                     }
                 },
                 onCancel: { reportTarget = nil })
@@ -977,12 +997,13 @@ struct ConversationView: View {
                 onSubmit: { reason, note in
                     assistantReportTarget = nil
                     Task {
-                        await coordinator.reportAssistant(
+                        let sent = await coordinator.reportAssistant(
                             messageID: target.messageID,
                             // The RAW value: the untranslated wire string,
                             // never the label somebody reads.
                             reason: reason.rawValue,
                             note: note)
+                        reportOutcome(sent: sent)
                     }
                 },
                 onCancel: { assistantReportTarget = nil })
@@ -3600,7 +3621,7 @@ struct ConversationView: View {
 
                     let rect = proxy[anchor]
                     if message.state == .failed {
-                        floatingMenu(size: FailedMessageMenu.size, over: rect, in: proxy) {
+                        FloatingMenuLayout.place(size: FailedMessageMenu.size, over: rect, in: proxy) {
                             FailedMessageMenu(
                                 onRetry: {
                                     coordinator.retry(localID: localID)
@@ -3623,10 +3644,10 @@ struct ConversationView: View {
                         // Up to eleven emoji no longer fit a phone, so the
                         // capsule is as wide as the screen allows and
                         // scrolls inside that (see ReactionCapsule).
-                        let capsuleWidth = proxy.size.width - Self.floatingMenuMargin * 2
+                        let capsuleWidth = proxy.size.width - FloatingMenuLayout.margin * 2
                         let capsuleSize = ReactionCapsule.size(
                             emojiCount: emojis.count, maxWidth: capsuleWidth)
-                        floatingMenu(size: capsuleSize, over: rect, in: proxy) {
+                        FloatingMenuLayout.place(size: capsuleSize, over: rect, in: proxy) {
                             ReactionCapsule(
                                 emojis: emojis,
                                 selected: mine,
@@ -3737,11 +3758,11 @@ struct ConversationView: View {
                             canShare: canShare,
                             photoTargets: photoChoices.count,
                             fileTargets: fileChoices.count)
-                        floatingMenu(
+                        FloatingMenuLayout.place(
                             size: menuSize,
                             over: rect,
                             in: proxy,
-                            atCenterY: menuCenterY(
+                            atCenterY: FloatingMenuLayout.menuCenterY(
                                 menu: menuSize,
                                 capsule: capsuleSize,
                                 over: rect,
@@ -3838,12 +3859,23 @@ struct ConversationView: View {
                                 onBlock: {
                                     dismissReactionPicker()
                                     let userID = message.senderID
-                                    Task { await coordinator.block(userID: userID) }
+                                    Task {
+                                        // Never silent: a block that failed
+                                        // looks exactly like one that worked
+                                        // until their next message arrives.
+                                        if !(await coordinator.block(userID: userID)) {
+                                            composerNotice = Self.blockFailedNotice
+                                        }
+                                    }
                                 },
                                 onUnblock: {
                                     dismissReactionPicker()
                                     let userID = message.senderID
-                                    Task { await coordinator.unblock(userID: userID) }
+                                    Task {
+                                        if !(await coordinator.unblock(userID: userID)) {
+                                            composerNotice = Self.blockFailedNotice
+                                        }
+                                    }
                                 },
                                 page: menuPage,
                                 onPage: { menuPage = $0 })
@@ -3854,94 +3886,43 @@ struct ConversationView: View {
         }
     }
 
-    /// The gap a floating menu keeps from the screen's edges. Named
-    /// because the capsule's width is limited by it BEFORE `floatingMenu`
-    /// places it (#135) — the horizontal clamp there assumes a menu that
-    /// fits between the two margins.
-    private static let floatingMenuMargin: CGFloat = 8
-
-    /// Places one floating menu of a known size against the pressed
-    /// bubble's rect: above it (below when the bubble hugs the top
-    /// edge), centered on it but clamped inside the horizontal bounds,
-    /// and springing out of the nearest point of the bubble.
-    /// `atCenterY` overrides the default placement for a panel that has
-    /// to be positioned relative to another one (see menuCenterY).
-    private func floatingMenu<Content: View>(
-        size: CGSize,
-        over rect: CGRect,
-        in proxy: GeometryProxy,
-        atCenterY explicitY: CGFloat? = nil,
-        @ViewBuilder content: () -> Content
-    ) -> some View {
-        let margin = Self.floatingMenuMargin
-        let placeBelow = explicitY != nil
-            ? explicitY! > rect.midY
-            : rect.minY - size.height - margin < proxy.safeAreaInsets.top + margin
-        let x = min(max(rect.midX, size.width / 2 + margin), proxy.size.width - size.width / 2 - margin)
-        let y = explicitY ?? panelCenterY(size: size, over: rect, in: proxy)
-        // The unit point of the menu nearest the bubble: the scale grows
-        // from there, so the menu sprouts out of the bubble even after
-        // the horizontal clamp shifted it.
-        let anchorX = min(max((rect.midX - (x - size.width / 2)) / size.width, 0), 1)
-        return content()
-            .transition(
-                .scale(scale: 0.1, anchor: UnitPoint(x: anchorX, y: placeBelow ? 0 : 1))
-                    .combined(with: .opacity))
-            .position(x: x, y: y)
-    }
-
-    /// Vertical centre of a panel placed against the bubble: above it,
-    /// below it when the bubble hugs the top edge, and never past the
-    /// bottom of the viewport.
-    private func panelCenterY(size: CGSize, over rect: CGRect, in proxy: GeometryProxy) -> CGFloat {
-        let margin: CGFloat = 8
-        let placeBelow = rect.minY - size.height - margin < proxy.safeAreaInsets.top + margin
-        return placeBelow
-            ? min(rect.maxY + margin + size.height / 2, proxy.size.height - size.height / 2 - margin)
-            : rect.minY - margin - size.height / 2
-    }
-
-    /// Vertical centre of the action menu: under the bubble, but never
-    /// overlapping the capsule. A bubble taller than the viewport pins
-    /// BOTH panels against the same edge — the menu is drawn second, so
-    /// without this it would simply cover the capsule and take the
-    /// reactions with it. Stack under the capsule when there is room,
-    /// otherwise above it.
-    private func menuCenterY(
-        menu: CGSize,
-        capsule: CGSize,
-        over rect: CGRect,
-        in proxy: GeometryProxy
-    ) -> CGFloat {
-        let margin: CGFloat = 8
-        let gap: CGFloat = 8
-        let capsuleCenter = panelCenterY(size: capsule, over: rect, in: proxy)
-        let capsuleTop = capsuleCenter - capsule.height / 2
-        let capsuleBottom = capsuleCenter + capsule.height / 2
-        let preferred = min(
-            rect.maxY + margin + menu.height / 2,
-            proxy.size.height - menu.height / 2 - margin)
-        let overlaps = preferred - menu.height / 2 < capsuleBottom + gap
-            && preferred + menu.height / 2 > capsuleTop - gap
-        guard overlaps else { return preferred }
-        if capsuleBottom + gap + menu.height <= proxy.size.height - margin {
-            return capsuleBottom + gap + menu.height / 2
-        }
-        return max(margin + menu.height / 2, capsuleTop - gap - menu.height / 2)
-    }
-
     /// Apply an edit. The field is cleared only once the server has taken
     /// it: a refused edit (too long, no longer the author's, message gone)
     /// leaves the text in the composer to fix rather than dropping it.
     private func submitEdit(target: (messageID: Int64, original: String), body: String) {
+        // One Save at a time: a second tap while the first is on its way
+        // would send the same edit twice and could report the first one's
+        // refusal over the second one's success.
+        guard !editInFlight else { return }
+        editInFlight = true
         Task { @MainActor in
-            let ok = await coordinator.edit(messageServerID: target.messageID, in: chatID, body: body)
-            guard ok else { return }
+            let refusal = await coordinator.edit(messageServerID: target.messageID, in: chatID, body: body)
+            editInFlight = false
+            if let refusal {
+                composerNotice = refusal.notice
+                return
+            }
+            composerNotice = nil
             withAnimation(.spring(duration: 0.25)) {
                 editTarget = nil
             }
             model.draft = target.original
             replyStartedFromHistory = false
+        }
+    }
+
+    /// The roster's own words for a block that didn't take
+    /// (FamilyManageView), so the two doors to the same action agree.
+    static var blockFailedNotice: String {
+        String(localized: "Couldn't change that right now. Try again.")
+    }
+
+    /// A report closes its sheet at once; this is what says how it went.
+    private func reportOutcome(sent: Bool) {
+        if sent {
+            confirm(String(localized: "Report sent."))
+        } else {
+            composerNotice = String(localized: "Couldn't send the report. Try again.")
         }
     }
 
@@ -4217,7 +4198,7 @@ struct ConversationView: View {
     private func loadInitial() async {
         guard model.state == .idle else { return }
         model.state = .loadingOlder
-        _ = await coordinator.loadOlder(chatID: chatID)
+        firstPageFailed = await coordinator.loadOlderPage(chatID: chatID) == nil
         model.state = (chat?.hasFullHistory == true) ? .atStart : .idle
     }
 

@@ -2546,7 +2546,7 @@ struct MacConversationView: View {
             guard !body.isEmpty else { return }
             Task {
                 if await coordinator.edit(
-                    messageServerID: target.messageID, in: chatID, body: body)
+                    messageServerID: target.messageID, in: chatID, body: body) == nil
                 {
                     editTarget = nil
                     draft = target.original

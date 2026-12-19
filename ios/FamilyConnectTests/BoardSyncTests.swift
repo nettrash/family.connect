@@ -239,7 +239,7 @@ struct BoardSyncTests {
         defer { harness.tearDown() }
         harness.coordinator.applyNote(note(id: 1, boardSeq: 10))
 
-        #expect(await harness.coordinator.deleteNote(id: 1))
+        #expect(await harness.coordinator.deleteNote(id: 1) == nil)
         #expect(harness.notes().isEmpty)
 
         // A frame serialised before the delete landed.

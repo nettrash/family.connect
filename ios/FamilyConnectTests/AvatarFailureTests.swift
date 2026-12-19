@@ -41,12 +41,12 @@ struct AvatarFailureTests {
             verb: "upload") == "That file isn't a photo we can use.")
     }
 
-    @Test("an unknown 4xx falls back to the server's own sentence")
+    @Test("an unknown 4xx is said in the app's words, not the server's English")
     func unknownConflict() {
         #expect(AvatarFailure.message(
             for: APIError.conflict(code: "something_new", message: "Try a smaller square."),
-            verb: "upload") == "Try a smaller square.")
-        // …and to something human when the server sent no message.
+            verb: "upload") == "The server refused the photo.")
+        // …and the same when the server sent no message.
         #expect(AvatarFailure.message(
             for: APIError.conflict(code: nil, message: nil),
             verb: "upload") == "The server refused the photo.")

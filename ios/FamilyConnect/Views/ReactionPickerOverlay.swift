@@ -38,6 +38,84 @@ nonisolated struct BubbleAnchorKey: PreferenceKey {
     }
 }
 
+/// Where the floating panels go against a pressed bubble — the
+/// conversation's and the thread's, which must not drift apart (#211).
+@MainActor
+enum FloatingMenuLayout {
+    /// The gap a floating menu keeps from the screen's edges. Named
+    /// because the capsule's width is limited by it BEFORE `place`
+    /// places it (#135) — the horizontal clamp there assumes a menu that
+    /// fits between the two margins.
+    static let margin: CGFloat = 8
+
+    /// Places one floating menu of a known size against the pressed
+    /// bubble's rect: above it (below when the bubble hugs the top
+    /// edge), centered on it but clamped inside the horizontal bounds,
+    /// and springing out of the nearest point of the bubble.
+    /// `atCenterY` overrides the default placement for a panel that has
+    /// to be positioned relative to another one (see menuCenterY).
+    static func place<Content: View>(
+        size: CGSize,
+        over rect: CGRect,
+        in proxy: GeometryProxy,
+        atCenterY explicitY: CGFloat? = nil,
+        @ViewBuilder content: () -> Content
+    ) -> some View {
+        let placeBelow = explicitY != nil
+            ? explicitY! > rect.midY
+            : rect.minY - size.height - margin < proxy.safeAreaInsets.top + margin
+        let x = min(max(rect.midX, size.width / 2 + margin), proxy.size.width - size.width / 2 - margin)
+        let y = explicitY ?? panelCenterY(size: size, over: rect, in: proxy)
+        // The unit point of the menu nearest the bubble: the scale grows
+        // from there, so the menu sprouts out of the bubble even after
+        // the horizontal clamp shifted it.
+        let anchorX = min(max((rect.midX - (x - size.width / 2)) / size.width, 0), 1)
+        return content()
+            .transition(
+                .scale(scale: 0.1, anchor: UnitPoint(x: anchorX, y: placeBelow ? 0 : 1))
+                    .combined(with: .opacity))
+            .position(x: x, y: y)
+    }
+
+    /// Vertical centre of a panel placed against the bubble: above it,
+    /// below it when the bubble hugs the top edge, and never past the
+    /// bottom of the viewport.
+    static func panelCenterY(size: CGSize, over rect: CGRect, in proxy: GeometryProxy) -> CGFloat {
+        let placeBelow = rect.minY - size.height - margin < proxy.safeAreaInsets.top + margin
+        return placeBelow
+            ? min(rect.maxY + margin + size.height / 2, proxy.size.height - size.height / 2 - margin)
+            : rect.minY - margin - size.height / 2
+    }
+
+    /// Vertical centre of the action menu: under the bubble, but never
+    /// overlapping the capsule. A bubble taller than the viewport pins
+    /// BOTH panels against the same edge — the menu is drawn second, so
+    /// without this it would simply cover the capsule and take the
+    /// reactions with it. Stack under the capsule when there is room,
+    /// otherwise above it.
+    static func menuCenterY(
+        menu: CGSize,
+        capsule: CGSize,
+        over rect: CGRect,
+        in proxy: GeometryProxy
+    ) -> CGFloat {
+        let gap: CGFloat = 8
+        let capsuleCenter = panelCenterY(size: capsule, over: rect, in: proxy)
+        let capsuleTop = capsuleCenter - capsule.height / 2
+        let capsuleBottom = capsuleCenter + capsule.height / 2
+        let preferred = min(
+            rect.maxY + margin + menu.height / 2,
+            proxy.size.height - menu.height / 2 - margin)
+        let overlaps = preferred - menu.height / 2 < capsuleBottom + gap
+            && preferred + menu.height / 2 > capsuleTop - gap
+        guard overlaps else { return preferred }
+        if capsuleBottom + gap + menu.height <= proxy.size.height - margin {
+            return capsuleBottom + gap + menu.height / 2
+        }
+        return max(margin + menu.height / 2, capsuleTop - gap - menu.height / 2)
+    }
+}
+
 /// The floating quick-reaction capsule: the quick set, the reader's
 /// habits and their current reaction when it is none of those, so it can
 /// be tapped off (`MessagePresentation.capsuleEmojis`), then "+" for the

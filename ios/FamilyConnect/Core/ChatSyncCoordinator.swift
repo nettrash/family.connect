@@ -244,6 +244,20 @@ final class ChatSyncCoordinator {
     private var lastTypingSentAt: [Int64: Date] = [:]
     private var isResyncing = false
 
+    /// Whether a resync has read the chat list since this account signed
+    /// in, and whether the last one that tried could not. Until the first
+    /// read lands, an empty list means "not read yet", and after a failed
+    /// one it means "couldn't read" — never "no chats", which every member
+    /// of a family has at least the family chat to contradict (#211).
+    private(set) var hasListedChats = false
+    private(set) var chatListFailed = false
+
+    /// A new account starts unread: the sign-out path wipes the store.
+    func forgetChatList() {
+        hasListedChats = false
+        chatListFailed = false
+    }
+
     /// chatID → the ids of the messages a live `message` frame has bumped
     /// its unread count for, and which no `GET /chats` response has been
     /// shown to have counted yet.
@@ -1505,12 +1519,16 @@ final class ChatSyncCoordinator {
     ///
     /// ONE family's board: the one on screen unless `familyKey` names another
     /// (a resync reads every family's).
-    func loadBoard(familyKey: Int64? = nil) async {
+    /// Answers whether the wall was read, so a board that failed to load
+    /// can say so rather than calling itself empty (#211).
+    @discardableResult
+    func loadBoard(familyKey: Int64? = nil) async -> Bool {
         let familyKey = familyKey ?? currentFamilyKey
-        guard let response = try? await api.board(family: pathFamily(familyKey)) else { return }
+        guard let response = try? await api.board(family: pathFamily(familyKey)) else { return false }
         replaceBoard(with: response, familyKey: familyKey)
         setBoardCursor(max(boardCursor(for: familyKey), response.maxBoardSeq), for: familyKey)
         saveContext()
+        return true
     }
 
     /// The cache half of `loadBoard`: everything but the cursor. It replaces
@@ -2181,7 +2199,7 @@ final class ChatSyncCoordinator {
         /// makes a note an event (docs/protocol.md, "Board"). Empty is
         /// still a list; nil is not one.
         items: [APIClient.TaskLineRequest]? = nil
-    ) async -> Bool {
+    ) async -> String? {
         let kind: String? = if startsAt != nil {
             NoteKind.event.name
         } else if attachmentID != nil {
@@ -2193,13 +2211,15 @@ final class ChatSyncCoordinator {
         }
         // On the board on screen (docs/protocol.md, "Several families").
         let familyKey = currentFamilyKey
-        guard let dto = try? await api.createNote(
-            text: text, color: color, size: size, font: font, x: x, y: y,
-            kind: kind, attachmentID: attachmentID,
-            startsAt: startsAt, endsAt: endsAt, place: place,
-            mentions: namedMembers(in: text), items: items, family: pathFamily(familyKey))
-        else {
-            return false
+        let dto: NoteDTO
+        do {
+            dto = try await api.createNote(
+                text: text, color: color, size: size, font: font, x: x, y: y,
+                kind: kind, attachmentID: attachmentID,
+                startsAt: startsAt, endsAt: endsAt, place: place,
+                mentions: namedMembers(in: text), items: items, family: pathFamily(familyKey))
+        } catch {
+            return Self.noteFailure(error, otherwise: String(localized: "Couldn't save that. Try again."))
         }
         // The answer to this device's own change moves NO cursor
         // (docs/protocol.md, "Board"): it says nothing about another note's
@@ -2207,7 +2227,7 @@ final class ChatSyncCoordinator {
         // the frames carrying those were missed.
         applyNote(dto, familyKey: familyKey)
         saveContext()
-        return true
+        return nil
     }
 
     /// The board a note this device holds is on — the one on screen for a
@@ -2278,6 +2298,24 @@ final class ChatSyncCoordinator {
         }
     }
 
+    /// Why a note write did not land, as a person would be told it — the
+    /// board's own refusal by name, an unanswered request as just that, and
+    /// `otherwise` for the rest. Said, never swallowed: a note that failed
+    /// to save used to close its editor and vanish with its text (#211).
+    nonisolated static func noteFailure(_ error: Error, otherwise: String) -> String {
+        AppLog.sync.info("Board write failed: \(String(describing: error))")
+        switch error as? APIError {
+        case .conflict(code: "board_full"?, message: _):
+            return String(localized: "The board is full. Take a note down to make room for this one.")
+        case .transport:
+            return String(localized: "Can't reach the server. Check your connection.")
+        case .server, .throttled:
+            return String(localized: "The server had a problem. Try again in a moment.")
+        default:
+            return otherwise
+        }
+    }
+
     /// Move (anyone) or rewrite (the author) — which fields are sent is
     /// what the server checks permission against. Text, colour, size and
     /// font are the author's; a MOVE must therefore send x/y and nothing
@@ -2299,19 +2337,26 @@ final class ChatSyncCoordinator {
         /// REPLACES a task list's lines, and the author's like its title: a
         /// line carrying its id keeps its TICK (docs/protocol.md, "Board").
         items: [APIClient.TaskLineRequest]? = nil
-    ) async -> Bool {
+    ) async -> String? {
         // A text edit carries the names again — they are re-decided on
         // every one, and a text patch without them clears them
         // (docs/protocol.md, "Board"). A move sends none, so a note that
         // was only dragged keeps the names it had.
         let named = text.map { namedMembers(in: $0) }
         let familyKey = familyKey(ofNote: id)
-        guard let dto = try? await api.patchNote(
-            id: id, text: text, color: color, size: size, font: font, x: x, y: y,
-            startsAt: startsAt, endsAt: endsAt, place: place, mentions: named,
-            items: items, family: pathFamily(familyKey))
-        else {
-            return false
+        let dto: NoteDTO
+        do {
+            dto = try await api.patchNote(
+                id: id, text: text, color: color, size: size, font: font, x: x, y: y,
+                startsAt: startsAt, endsAt: endsAt, place: place, mentions: named,
+                items: items, family: pathFamily(familyKey))
+        } catch {
+            // A drag sends x/y and nothing else, and is said as what it was.
+            let isMove = text == nil && color == nil && size == nil && font == nil
+                && startsAt == nil && endsAt == nil && place == nil && items == nil
+            return Self.noteFailure(error, otherwise: isMove
+                ? String(localized: "Couldn't move that note. Try again.")
+                : String(localized: "Couldn't save that. Try again."))
         }
         // The answer to this device's own change moves NO cursor
         // (docs/protocol.md, "Board"): it says nothing about another note's
@@ -2319,24 +2364,28 @@ final class ChatSyncCoordinator {
         // the frames carrying those were missed.
         applyNote(dto)
         saveContext()
-        return true
+        return nil
     }
 
     /// Say whether you are coming — `going`, `maybe`, `no`, or nil to
     /// retract. ANY member may, which is why this is not `updateNote`
     /// (docs/protocol.md, "Board").
     @discardableResult
-    func answerEvent(id: Int64, answer: String?) async -> Bool {
-        guard let dto = try? await api.answerNote(
-            id: id, answer: answer, family: pathFamily(familyKey(ofNote: id)))
-        else { return false }
+    func answerEvent(id: Int64, answer: String?) async -> String? {
+        let dto: NoteDTO
+        do {
+            dto = try await api.answerNote(
+                id: id, answer: answer, family: pathFamily(familyKey(ofNote: id)))
+        } catch {
+            return Self.noteFailure(error, otherwise: String(localized: "Couldn't save your answer. Try again."))
+        }
         // The answer to this device's own change moves NO cursor
         // (docs/protocol.md, "Board"): it says nothing about another note's
         // lower seq, and REST works while the socket is down — exactly when
         // the frames carrying those were missed.
         applyNote(dto)
         saveContext()
-        return true
+        return nil
     }
 
     /// Tick or untick one line of a task list. ANY member may, which is
@@ -2384,12 +2433,14 @@ final class ChatSyncCoordinator {
         return .drawn(attachmentID: attachmentID)
     }
 
-    func deleteNote(id: Int64) async -> Bool {
+    /// Answers nil once the note is gone, and otherwise why it isn't.
+    @discardableResult
+    func deleteNote(id: Int64) async -> String? {
         let familyKey = familyKey(ofNote: id)
         do {
             try await api.deleteNote(id: id, family: pathFamily(familyKey))
         } catch {
-            return false
+            return Self.noteFailure(error, otherwise: String(localized: "Couldn't delete that. Try again."))
         }
         // The third of the protocol's three doors to "gone": a tombstone, a full read that left
         // it out, and this client's own DELETE. The frame confirming it arrives later and finds
@@ -2397,7 +2448,7 @@ final class ChatSyncCoordinator {
         rememberNoteGone(id, familyKey: familyKey)
         if let existing = fetchNote(id) { modelContext.delete(existing) }
         saveContext()
-        return true
+        return nil
     }
 
     /// Write the body ONLY when the incoming copy is at least as new as
@@ -3939,9 +3990,14 @@ final class ChatSyncCoordinator {
     /// long, not the author, message gone) would otherwise leave the
     /// wrong text on screen with nothing to reconcile it, and unlike a
     /// send there is no pending row to mark failed.
-    func edit(messageServerID: Int64, in chatID: Int64, body: String) async -> Bool {
+    ///
+    /// Returns nil once the server has taken the edit, and otherwise why it
+    /// didn't, for the composer to say: a refusal nobody hears leaves
+    /// "Editing message" up while Save does nothing, however often it is
+    /// tapped (#211).
+    func edit(messageServerID: Int64, in chatID: Int64, body: String) async -> EditRefusal? {
         let trimmed = body.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return false }
+        guard !trimmed.isEmpty else { return .other }
         do {
             let dto = try await api.editMessage(chatID: chatID, messageID: messageServerID, body: trimmed)
             // The ROW only. `upsert` applies `edit_seq` under the
@@ -3963,13 +4019,13 @@ final class ChatSyncCoordinator {
             // mistake.
             _ = upsert(dto, bumpUnread: false)
             saveContext()
-            return true
+            return nil
         } catch APIError.unauthorized {
             session?.handleUnauthorized()
-            return false
+            return .other
         } catch {
             AppLog.sync.info("Edit failed for \(messageServerID, privacy: .public): \(String(describing: error))")
-            return false
+            return EditRefusal(error)
         }
     }
 
@@ -4476,6 +4532,7 @@ final class ChatSyncCoordinator {
             return
         } catch {
             AppLog.sync.info("Resync /me failed: \(String(describing: error))")
+            chatListFailed = true
             return
         }
 
@@ -4601,7 +4658,12 @@ final class ChatSyncCoordinator {
         let removedSince = chatsRemovedDuringList ?? []
         chatsUpsertedDuringList = nil
         chatsRemovedDuringList = nil
-        guard let chatList = listed else { return }
+        guard let chatList = listed else {
+            chatListFailed = true
+            return
+        }
+        hasListedChats = true
+        chatListFailed = false
         var readElsewhere: [Int64: Int64] = [:]
         // A group this device has already been told it left is not
         // re-created from a list built before it did.
@@ -4883,6 +4945,13 @@ final class ChatSyncCoordinator {
     /// Load one older page for a chat. Returns the number of messages
     /// fetched; flips `hasFullHistory` on a short page.
     func loadOlder(chatID: Int64, limit: Int = 50) async -> Int {
+        await loadOlderPage(chatID: chatID, limit: limit) ?? 0
+    }
+
+    /// `loadOlder`, telling a failed read (nil) from an empty one: a chat
+    /// whose first page couldn't be read is not a chat with "No messages
+    /// yet" (#211).
+    func loadOlderPage(chatID: Int64, limit: Int = 50) async -> Int? {
         guard let chat = fetchChat(chatID), !chat.hasFullHistory else { return 0 }
         let beforeID = chat.oldestLoadedMessageID
         do {
@@ -4900,7 +4969,7 @@ final class ChatSyncCoordinator {
             return page.count
         } catch {
             AppLog.sync.info("loadOlder(\(chatID)) failed: \(String(describing: error))")
-            return 0
+            return nil
         }
     }
 
@@ -5059,6 +5128,15 @@ final class ChatSyncCoordinator {
     }
 
     // MARK: - Chats & members upserts
+
+    /// Why a member's chat didn't open, as New Chat says it — and an
+    /// unanswered request as just that, not as the server's refusal.
+    nonisolated static func openChatFailure(_ error: Error) -> String {
+        if case APIError.transport = error {
+            return String(localized: "Can't reach the server. Check your connection.")
+        }
+        return String(localized: "The server couldn't open a chat with them. Try again.")
+    }
 
     /// Get-or-create a direct chat and mirror it locally; returns the
     /// chatID for navigation.
@@ -6034,5 +6112,41 @@ extension ChatSyncCoordinator: CallSignaling {
     /// the manager shows that as a failure rather than waiting.
     func sendCallFrame(_ frame: ClientFrame) async throws {
         try await socket.send(frame)
+    }
+}
+
+/// Why an edit didn't land, in the words the composer says it with.
+nonisolated enum EditRefusal: Equatable, Sendable {
+    /// `message_too_long`: a server configured below the 4000 the composer
+    /// already holds the draft to.
+    case tooLong
+    /// The message is gone, or is no longer this member's to change.
+    case gone
+    /// The request never reached the server.
+    case unreachable
+    case other
+
+    init(_ error: Error) {
+        switch error {
+        case APIError.transport:
+            self = .unreachable
+        case APIError.conflict(let code, _) where code == "message_too_long":
+            self = .tooLong
+        case APIError.notFound, APIError.forbidden:
+            self = .gone
+        case APIError.conflict(let code, _) where code == "not_message_author" || code == "message_not_found":
+            self = .gone
+        default:
+            self = .other
+        }
+    }
+
+    var notice: String {
+        switch self {
+        case .tooLong: String(localized: "The edit is longer than this server allows.")
+        case .gone: String(localized: "That message can't be edited any more.")
+        case .unreachable: String(localized: "Can't reach the server. Check your connection.")
+        case .other: String(localized: "Couldn't save the edit. Try again.")
+        }
     }
 }

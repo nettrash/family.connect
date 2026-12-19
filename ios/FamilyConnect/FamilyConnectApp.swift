@@ -324,6 +324,9 @@ struct FamilyConnectApp: App {
                 // said "caught up" over an empty pack, and the panel stayed
                 // empty after rejoining (`forgetPack`).
                 coordinator?.forgetPack()
+                // …and whether the chat list has been read: the next
+                // account's list has not, whatever the last one's was.
+                coordinator?.forgetChatList()
                 // The block list goes too, and that is safe rather than
                 // lossy: it is server state, replaced wholesale from
                 // `blocked_user_ids` on the very first `GET /me` after the

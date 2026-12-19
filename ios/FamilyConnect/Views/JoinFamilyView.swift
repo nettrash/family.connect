@@ -11,6 +11,7 @@
 //
 
 import Observation
+import os
 import SwiftUI
 
 @MainActor @Observable
@@ -121,7 +122,10 @@ struct JoinFamilyView: View {
                 // byte-identical to a code that never existed, and the
                 // branch above already says the right thing about it.
                 case "family_full": model.errorText = String(localized: "That family is full right now. Ask them to make room, then try the code again.")
-                default: model.errorText = message ?? String(localized: "The server rejected that code.")
+                default:
+                    // The server's sentence is English; this screen isn't.
+                    AppLog.api.info("Join refused: \(errorCode ?? "-", privacy: .public): \(message ?? "-")")
+                    model.errorText = String(localized: "The server rejected that code.")
                 }
             } catch {
                 model.errorText = String(localized: "Can't reach the server. Try again.")

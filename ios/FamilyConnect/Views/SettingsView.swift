@@ -308,16 +308,16 @@ struct SettingsView: View {
                 data = try await item.loadTransferable(type: Data.self)
             } catch {
                 AppLog.api.error("Avatar transfer failed: \(String(describing: error))")
-                avatarError = "Couldn't load that photo from your library."
+                avatarError = String(localized: "Couldn't load that photo from your library.")
                 return
             }
             guard let data else {
-                avatarError = "Couldn't load that photo from your library."
+                avatarError = String(localized: "Couldn't load that photo from your library.")
                 return
             }
             guard let jpeg = AvatarImage.squareJPEG(from: data) else {
                 AppLog.api.error("Avatar re-encode failed for \(data.count, privacy: .public) bytes")
-                avatarError = "That image couldn't be read."
+                avatarError = String(localized: "That image couldn't be read.")
                 return
             }
             do {
@@ -356,6 +356,19 @@ struct SettingsView: View {
         }
     }
 
+    /// The join policy in Manage Family's own words, so the two screens
+    /// name the same setting the same way. A policy this app doesn't know
+    /// (a newer server's) is shown as the server spells it rather than
+    /// passed off as one of the three.
+    static func joinPolicyLabel(_ policy: String) -> String {
+        switch policy {
+        case "open": String(localized: "Join immediately")
+        case "approval": String(localized: "Need approval")
+        case "closed": String(localized: "Nobody")
+        default: policy
+        }
+    }
+
     @ViewBuilder
     private var familySection: some View {
         Section {
@@ -363,9 +376,7 @@ struct SettingsView: View {
                 // "Name", under a section already headed "Family".
                 LabeledContent("Name", value: family.name)
                 // `value:` is a String, not a key — localized by hand.
-                LabeledContent(
-                    "Join policy",
-                    value: family.joinPolicy == "open" ? String(localized: "Open") : String(localized: "Approval"))
+                LabeledContent("Join policy", value: Self.joinPolicyLabel(family.joinPolicy))
                 if session.isOwner, let code = model.family?.inviteCode {
                     LabeledContent("Invite code") {
                         Text(code)

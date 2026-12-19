@@ -35,6 +35,9 @@ struct FamilyFactsView: View {
 
     @State private var facts: [AssistantFactDTO] = []
     @State private var loaded = false
+    /// The last read failed: the notice says so, and the list must not
+    /// then claim there are no facts (#211).
+    @State private var loadFailed = false
     @State private var busy = false
     /// A one-line answer to something that could not be done.
     @State private var notice: String?
@@ -94,12 +97,20 @@ struct FamilyFactsView: View {
                         .foregroundStyle(.secondary)
                 }
             }
-            if loaded, facts.isEmpty {
+            if !loaded {
+                ProgressView()
+                    .frame(maxWidth: .infinity)
+                    .listRowBackground(Color.clear)
+            } else if facts.isEmpty, loadFailed {
+                // Under the notice that says what failed: the way to try
+                // again, on the Mac too, which has no pull to refresh.
+                Button("Retry") { Task { await load() } }
+            } else if facts.isEmpty {
                 ContentUnavailableView(
                     "No facts yet",
                     systemImage: "lightbulb",
                     description: Text(mayAdd ? emptyForAdders : emptyForReaders))
-            } else if !facts.isEmpty {
+            } else {
                 Section {
                     ForEach(facts) { fact in row(fact) }
                 } footer: {
@@ -256,10 +267,12 @@ struct FamilyFactsView: View {
     private func load() async {
         do {
             facts = try await coordinator.api.assistantFacts(family: session.apiFamilyID)
+            loadFailed = false
             if notice == FamilyFactsView.loadFailure { notice = nil }
         } catch APIError.unauthorized {
             session.handleUnauthorized()
         } catch {
+            loadFailed = true
             if case .message(let text) = FamilyFacts.failure(error, action: .load) {
                 notice = text
             }

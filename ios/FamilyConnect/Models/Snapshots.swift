@@ -874,6 +874,18 @@ nonisolated enum MessagePresentation {
     }
 
     /// The message with both levels of its quote named by `quoteWord`.
+    /// A reply, drawn in its own thread, without its quote of the root: the
+    /// root is the first row of that very sheet, so the quote said nothing
+    /// the reader wasn't already looking at — under every reply, as a
+    /// button that went nowhere (#211). A quote of anything else stays: a
+    /// reply to a reply is answering that one, and the quote says which.
+    static func droppingRootQuote(_ message: MessageSnapshot, rootID: Int64) -> MessageSnapshot {
+        guard message.serverID != rootID, message.replyTo?.messageID == rootID else { return message }
+        var trimmed = message
+        trimmed.replyTo = nil
+        return trimmed
+    }
+
     static func namingRoundQuotes(
         _ message: MessageSnapshot, roundIDs: Set<Int64>, animationIDs: Set<Int64> = []
     ) -> MessageSnapshot {
