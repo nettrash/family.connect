@@ -44,6 +44,8 @@ struct MacSettingsView: View {
     @State private var leaveNextOwnerID: Int64?
     @State private var handedOverTo: String?
     @State private var leaveError: String?
+    /// The roster read before the dialog, on its way.
+    @State private var checkingLeave = false
     @State private var deletingAccount = false
     /// The two ways in to another family (docs/protocol.md, "Several
     /// families"), beside Leave Family as on the phone.
@@ -268,10 +270,18 @@ struct MacSettingsView: View {
                     // Net-new on the Mac: the phone has had this since
                     // its Settings existed, and a member who wanted out
                     // here had no door.
-                    Button("Leave Family", role: .destructive) {
-                        Task {
-                            await loadLeaveContext()
-                            confirmLeave = true
+                    HStack {
+                        Button("Leave Family", role: .destructive) {
+                            Task {
+                                checkingLeave = true
+                                let read = await loadLeaveContext()
+                                checkingLeave = false
+                                if read { confirmLeave = true }
+                            }
+                        }
+                        .disabled(checkingLeave)
+                        if checkingLeave {
+                            ProgressView().controlSize(.small)
                         }
                     }
                 } header: {
@@ -347,15 +357,22 @@ struct MacSettingsView: View {
     /// A fresh read of the family before the dialog names a successor:
     /// `next_owner_user_id` is a prediction any join or leave changes
     /// (docs/protocol.md, `POST /families/leave`).
-    private func loadLeaveContext() async {
+    ///
+    /// Answers whether it was read. A failed read used to go on to the
+    /// dialog with no successor, which told an owner with a family around
+    /// them that leaving deletes it (#213); now it says so and asks nothing.
+    private func loadLeaveContext() async -> Bool {
         leaveError = nil
         do {
             let mine = try await coordinator.api.myFamily(family: session.apiFamilyID)
             leaveRoster = mine.members
             leaveNextOwnerID = mine.nextOwnerUserID
+            return true
         } catch {
             leaveRoster = []
             leaveNextOwnerID = nil
+            leaveError = String(localized: "Couldn't check the family right now. Try again.")
+            return false
         }
     }
 

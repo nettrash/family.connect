@@ -39,6 +39,13 @@ struct MacFamilyView: View {
     @State private var requests: [JoinRequestDTO] = []
     @State private var inviteCode: String?
     @State private var confirmRotate = false
+    /// A member the owner asked to remove, held while the confirmation is
+    /// up — iOS's pair (FamilyManageView). Removal used to fire on one
+    /// click here, with no undo (#213). Separate flags for iOS's reason:
+    /// the title reads the name while the dialog animates away.
+    @State private var removing: MemberEntity?
+    @State private var confirmRemove = false
+    private var removingName: String { removing?.resolvedDisplayName ?? "" }
     @State private var busy = false
     @State private var errorText: String?
     @State private var resetting: MemberDTO?
@@ -118,6 +125,14 @@ struct MacFamilyView: View {
         .frame(width: 520, height: 520)
         // Esc closes the sheet too; Return was the only key bound.
         .onExitCommand { dismiss() }
+        .confirmationDialog(
+            Text("Remove \(removingName) from the family?", comment: "Asks the owner to confirm removing a member; %@ is their display name."),
+            isPresented: $confirmRemove,
+            titleVisibility: .visible,
+            presenting: removing
+        ) { member in
+            Button("Remove", role: .destructive) { remove(member) }
+        }
         .task { await reload() }
         // An invitation frame says the owner's pending list moved.
         .task(id: session.invitationsGeneration) {
@@ -592,7 +607,8 @@ struct MacFamilyView: View {
                                     Button("Reset Password…") { resetting = member.dto }
                                 }
                                 Button("Remove from Family", role: .destructive) {
-                                    remove(member)
+                                    removing = member
+                                    confirmRemove = true
                                 }
                             }
                         } label: {

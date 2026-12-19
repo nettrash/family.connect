@@ -103,6 +103,14 @@ struct MacChatView: View {
                 }
             }
             .listStyle(.sidebar)
+            // A blank sidebar under "Chats" said nothing: not that the
+            // first sync was still running, and not that the list couldn't
+            // be read (#213).
+            .overlay {
+                if listedChats.isEmpty {
+                    emptySidebar
+                }
+            }
             .navigationSplitViewColumnWidth(min: 240, ideal: 280, max: 380)
             // The chat list's header: the family menu — the Mac's switcher —
             // and any invitation waiting (docs/protocol.md, "Several
@@ -415,6 +423,26 @@ struct MacChatView: View {
     /// Open one conversation on its own. Keyed by chat id, so asking
     /// twice raises the window that is already there rather than opening
     /// a second copy of the same thread.
+    /// The sidebar with no chats in it: still being read, couldn't be read,
+    /// or — only once it has been — empty. iOS's states (#211), in the
+    /// sidebar's width.
+    @ViewBuilder
+    private var emptySidebar: some View {
+        if coordinator.chatListFailed {
+            ContentUnavailableView {
+                Label("Can't reach the family server", systemImage: "wifi.exclamationmark")
+            } description: {
+                Text("Check your connection and try again.")
+            } actions: {
+                Button("Retry") { Task { await coordinator.resync() } }
+            }
+        } else if !coordinator.hasListedChats {
+            ProgressView()
+        } else {
+            ContentUnavailableView("No chats yet", systemImage: "bubble.left.and.bubble.right")
+        }
+    }
+
     private func openInWindow(_ chatID: Int64) {
         openWindow(id: MacWindow.conversation, value: chatID)
     }

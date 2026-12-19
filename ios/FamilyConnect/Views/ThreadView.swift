@@ -57,13 +57,14 @@ private struct ThreadExportFile: Identifiable {
     var id: URL { url }
 }
 
+#endif
+
 /// A reply being rewritten in the reply field, and what the field held
 /// before it was borrowed — the chat's own rule.
 private struct ThreadEditTarget {
     let messageID: Int64
     let original: String
 }
-#endif
 
 struct ThreadView: View {
     let chatID: Int64
@@ -120,6 +121,11 @@ struct ThreadView: View {
     @State private var fullPickerDetent: PresentationDetent = .medium
     @State private var shareItems: ThreadShareItems?
     @State private var exportFile: ThreadExportFile?
+    /// The transcripts a recording's menu asks about (#79).
+    @Environment(AttachmentStore.self) private var attachmentStore: AttachmentStore?
+    #endif
+    /// What the message menu opens, on both platforms — the Mac thread
+    /// offered no Edit, Report or Add to Family Facts (#211, #213).
     @State private var reportTarget: ReportTarget?
     @State private var assistantReportTarget: AssistantReportTarget?
     @State private var addingFact: FamilyFactDraft?
@@ -130,13 +136,16 @@ struct ThreadView: View {
     /// How something from the menu went when it went well — a save, a
     /// report — in the line above the field, for a moment.
     @State private var confirmation: String?
-    /// The transcripts a recording's menu asks about (#79).
-    @Environment(AttachmentStore.self) private var attachmentStore: AttachmentStore?
-    #endif
+    /// Where a name clicked in the chain goes: the caller's way to show a
+    /// chat. Nil routes it, which the phone's chat list follows; the Mac
+    /// passes its own, because a route only moves the main window, which
+    /// may not be the one this sheet is over (#213).
+    private let onOpenChat: ((Int64) -> Void)?
 
-    init(chatID: Int64, rootID: Int64) {
+    init(chatID: Int64, rootID: Int64, onOpenChat: ((Int64) -> Void)? = nil) {
         self.chatID = chatID
         self.rootID = rootID
+        self.onOpenChat = onOpenChat
         // The root and every row that names it — this reader's own pending
         // replies included, which carry the root from the quote they hold
         // — oldest first, which is how a chain reads.
@@ -194,6 +203,7 @@ struct ThreadView: View {
             })
             .ignoresSafeArea()
         }
+        #endif
         .sheet(item: $addingFact) { draft in
             FamilyFactAddSheet(draft: draft)
         }
@@ -226,7 +236,6 @@ struct ThreadView: View {
                 },
                 onCancel: { assistantReportTarget = nil })
         }
-        #endif
         .sheet(item: $viewingSticker) { sticker in
             StickerViewer(attachment: sticker)
         }
@@ -282,7 +291,6 @@ struct ThreadView: View {
                                 ForEach(section.messages) { message in
                                     row(message, proxy: proxy)
                                         .id(message.localID)
-                                        #if os(iOS)
                                         // A quote's jump lands here, tinted
                                         // so the eye finds it — the chat's
                                         // own highlight.
@@ -292,7 +300,6 @@ struct ThreadView: View {
                                                     highlightedID == message.localID ? 0.14 : 0))
                                                 .padding(.horizontal, -4))
                                         .animation(.easeOut(duration: 0.25), value: highlightedID)
-                                        #endif
                                 }
                             }
                         }
@@ -433,11 +440,26 @@ struct ThreadView: View {
             isRead: MessagePresentation.isRead(
                 message, othersReadUpTo: chat?.othersReadUpTo ?? 0, isFamilyOrGroup: isFamilyOrGroup),
             // Reply from a row is the composer below: whatever the row, a
-            // reply from this surface answers the root. Edit and Report are
-            // the chat's, and are not offered here rather than offered inert.
+            // reply from this surface answers the root.
             onReply: { composerFocused = true },
-            canEdit: false,
-            canReport: false,
+            // Edit borrows the reply field, as in the chat (#213).
+            onEdit: { beginEdit(serverID: message.serverID, body: message.body) },
+            onReport: {
+                reportTarget = ReportTarget(
+                    senderID: message.senderID,
+                    senderName: memberNames[message.senderID] ?? String(localized: "Someone"),
+                    messageID: message.serverID)
+            },
+            onReportAssistant: {
+                if let serverID = message.serverID {
+                    assistantReportTarget = AssistantReportTarget(
+                        messageID: serverID, isPrivateThread: chat?.kind == "ai")
+                }
+            },
+            onBlockFailed: {
+                composerNotice = String(localized: "Couldn't change that right now. Try again.")
+            },
+            isAssistantChat: chat?.kind == "ai",
             isHiddenByBlock: isHiddenByBlock(message),
             isRevealed: revealed.contains(message.localID),
             onReveal: { revealed.insert(message.localID) },
@@ -446,12 +468,20 @@ struct ThreadView: View {
             onRevealQuote: { isReply in
                 revealedQuotes.insert(isReply ? "\(message.localID)#reply" : "\(message.localID)#parent")
             },
+            onTapQuote: { jump(to: $0, proxy: proxy) },
             onTapMention: { openMember($0) },
             onOpenAttachment: { open($0, of: message) },
             onAttachmentAction: { attachment, action in
                 macAttachment(action, on: attachment, of: message)
             },
-            memberCount: familyMemberCount)
+            memberCount: familyMemberCount,
+            onAddFact: FamilyFacts.offers(
+                message,
+                serverFacts: AppSettings.assistantFacts,
+                isOwner: session.isOwner,
+                editors: session.family?.aiFactsEditors ?? "owner")
+                ? { addingFact = FamilyFactDraft(message: message.body) }
+                : nil)
         #else
         MessageBubbleView(
             message: message,
@@ -587,7 +617,11 @@ struct ThreadView: View {
         Task {
             do {
                 let chatID = try await coordinator.openDirectChat(with: userID)
-                session.pendingPushRoute = .chat(chatID)
+                if let onOpenChat {
+                    onOpenChat(chatID)
+                } else {
+                    session.pendingPushRoute = .chat(chatID)
+                }
             } catch {
                 composerNotice = ChatSyncCoordinator.openChatFailure(error)
             }
@@ -618,7 +652,6 @@ struct ThreadView: View {
                     .padding(.horizontal, 12)
                     .padding(.top, 6)
             }
-            #if os(iOS)
             if composerNotice == nil, let confirmation {
                 Label(confirmation, systemImage: "checkmark.circle")
                     .font(.caption)
@@ -629,7 +662,6 @@ struct ThreadView: View {
             if editTarget != nil {
                 editBanner
             }
-            #endif
             #if os(macOS)
             if let savedFile {
                 MacSavedNotice(url: savedFile)
@@ -649,10 +681,8 @@ struct ThreadView: View {
     /// written, a thread in the assistant's chat included — and with a
     /// root to answer.
     private var showsStickers: Bool {
-        #if os(iOS)
         // Not while a reply is being rewritten: a sticker is a new message.
         if editTarget != nil { return false }
-        #endif
         return stickerDoor != .absent && root != nil
     }
 
@@ -828,12 +858,10 @@ struct ThreadView: View {
     private func send() {
         guard let root, canSend else { return }
         let body = draft.trimmingCharacters(in: .whitespacesAndNewlines)
-        #if os(iOS)
         if let editTarget {
             submitEdit(editTarget, body: body)
             return
         }
-        #endif
         guard coordinator.send(
             body: body, in: chatID, replyTo: rootQuote(root),
             mentions: resolvedMentions(in: body)) != nil
@@ -1128,6 +1156,52 @@ struct ThreadView: View {
         return attachmentStore.transcripts.menuRow(for: attachment.id, door: door)
     }
 
+    /// Words alone, or the file with its caption — the chat's Share.
+    private func share(_ message: MessageEntity) {
+        guard let attachment = AttachmentSaving.shareTarget(message.attachmentList) else {
+            shareItems = ThreadShareItems(items: [message.body])
+            return
+        }
+        let caption = message.body
+        Task {
+            guard let url = await coordinator.localFileURL(for: attachment) else {
+                composerNotice = String(localized: "Couldn't download that to share.")
+                return
+            }
+            var items: [Any] = [url]
+            if !caption.isEmpty { items.append(caption) }
+            shareItems = ThreadShareItems(items: items)
+        }
+    }
+
+    /// Save one attachment from the menu, as the chat does (#138).
+    private func save(
+        _ attachment: AttachmentDTO, to destination: AttachmentSaving.Destination, of message: MessageEntity
+    ) {
+        let name = AttachmentSaving.fileName(
+            for: attachment, in: message.attachmentList, sentAt: message.createdAt)
+        Task {
+            guard let url = await coordinator.localFileURL(for: attachment, named: name) else {
+                composerNotice = AttachmentExport.Outcome.notDownloaded.message
+                return
+            }
+            switch destination {
+            case .photos:
+                let outcome = await AttachmentExport.saveToPhotos(fileAt: url, attachment: attachment)
+                switch outcome {
+                case .savedToPhotos, .savedToFiles:
+                    confirm(outcome.message)
+                case .photosDenied, .notDownloaded, .failed:
+                    composerNotice = outcome.message
+                }
+            case .files:
+                exportFile = ThreadExportFile(url: url)
+            }
+        }
+    }
+
+    #endif
+
     /// Scroll to the quoted row and tint it. Every row of a chain is drawn
     /// here, so a quote of one is always reachable; a quote of something
     /// outside the chain does nothing, its excerpt already on screen.
@@ -1207,50 +1281,6 @@ struct ThreadView: View {
         .transition(.move(edge: .bottom).combined(with: .opacity))
     }
 
-    /// Words alone, or the file with its caption — the chat's Share.
-    private func share(_ message: MessageEntity) {
-        guard let attachment = AttachmentSaving.shareTarget(message.attachmentList) else {
-            shareItems = ThreadShareItems(items: [message.body])
-            return
-        }
-        let caption = message.body
-        Task {
-            guard let url = await coordinator.localFileURL(for: attachment) else {
-                composerNotice = String(localized: "Couldn't download that to share.")
-                return
-            }
-            var items: [Any] = [url]
-            if !caption.isEmpty { items.append(caption) }
-            shareItems = ThreadShareItems(items: items)
-        }
-    }
-
-    /// Save one attachment from the menu, as the chat does (#138).
-    private func save(
-        _ attachment: AttachmentDTO, to destination: AttachmentSaving.Destination, of message: MessageEntity
-    ) {
-        let name = AttachmentSaving.fileName(
-            for: attachment, in: message.attachmentList, sentAt: message.createdAt)
-        Task {
-            guard let url = await coordinator.localFileURL(for: attachment, named: name) else {
-                composerNotice = AttachmentExport.Outcome.notDownloaded.message
-                return
-            }
-            switch destination {
-            case .photos:
-                let outcome = await AttachmentExport.saveToPhotos(fileAt: url, attachment: attachment)
-                switch outcome {
-                case .savedToPhotos, .savedToFiles:
-                    confirm(outcome.message)
-                case .photosDenied, .notDownloaded, .failed:
-                    composerNotice = outcome.message
-                }
-            case .files:
-                exportFile = ThreadExportFile(url: url)
-            }
-        }
-    }
-
     /// A report closes its sheet at once; this says how it went.
     private func reportOutcome(sent: Bool) {
         if sent {
@@ -1269,5 +1299,4 @@ struct ThreadView: View {
             if confirmation == message { confirmation = nil }
         }
     }
-    #endif
 }

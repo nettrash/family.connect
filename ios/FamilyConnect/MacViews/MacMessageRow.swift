@@ -64,6 +64,10 @@ struct MacMessageRow: View {
     /// because it is a separate endpoint with a separate reader
     /// (docs/protocol.md, "Reporting the assistant").
     var onReportAssistant: () -> Void = {}
+    /// Block or Unblock from the Safety menu didn't go through. The row
+    /// acts, the surface says it — the composer's strip, where every other
+    /// failure on the window is said (#213).
+    var onBlockFailed: () -> Void = {}
     /// Whether this row is in the reader's own assistant chat, where
     /// anybody who is not the reader is the assistant.
     var isAssistantChat: Bool = false
@@ -600,12 +604,16 @@ struct MacMessageRow: View {
                 if coordinator.blockedUserIDs.contains(message.senderID) {
                     Button("Unblock") {
                         let userID = message.senderID
-                        Task { await coordinator.unblock(userID: userID) }
+                        Task {
+                            if !(await coordinator.unblock(userID: userID)) { onBlockFailed() }
+                        }
                     }
                 } else {
                     Button("Block", role: .destructive) {
                         let userID = message.senderID
-                        Task { await coordinator.block(userID: userID) }
+                        Task {
+                            if !(await coordinator.block(userID: userID)) { onBlockFailed() }
+                        }
                     }
                 }
             }

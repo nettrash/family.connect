@@ -72,6 +72,11 @@ struct MacBoardView: View {
     /// reader anything on its own. The web says both (docs/protocol.md,
     /// "Board").
     @State private var failure: String?
+    /// Whether the first read of the wall has answered, and whether the
+    /// last one failed: a wall nobody has read yet is not "empty", and
+    /// neither is one that couldn't be read (#213).
+    @State private var loaded = false
+    @State private var loadFailed = false
     /// The consent question, and the backdrop waiting on its answer — the
     /// composer's own pair (`MacConversationView`): the backdrop is drawn
     /// from the event's title, the author's words, so it is asked first
@@ -98,16 +103,20 @@ struct MacBoardView: View {
                         sticker(for: note, board: wall)
                     }
                     if notes.isEmpty {
-                        ContentUnavailableView(
-                            "The board is empty",
-                            systemImage: "square.grid.2x2",
-                            description: Text("Add a note — everyone in the family sees it."))
-                        .frame(width: geometry.size.width, height: geometry.size.height)
+                        emptyWall
+                            .frame(width: geometry.size.width, height: geometry.size.height)
                     }
                 }
                 .frame(width: wall.width, height: wall.height, alignment: .topLeading)
             }
             .scrollBounceBehavior(.basedOnSize)
+            // A wall showing what this Mac held, because the read failed:
+            // said above it, with the way to read it again.
+            .safeAreaInset(edge: .top) {
+                if loadFailed, !notes.isEmpty {
+                    staleWallBar
+                }
+            }
         }
         .frame(minWidth: 480, minHeight: 360)
         .navigationTitle("Board")
@@ -174,7 +183,13 @@ struct MacBoardView: View {
                 ProgressView().controlSize(.large)
             }
         }
-        .task(id: coordinator.currentFamilyKey) { await coordinator.loadBoard() }
+        // Another family's wall has not been read yet, whatever this one's
+        // state was.
+        .task(id: coordinator.currentFamilyKey) {
+            loaded = false
+            loadFailed = false
+            await load()
+        }
         // The board on the Mac is a WINDOW, not a sheet: it is opened once
         // and left open, and notes land on a wall somebody is already
         // looking at. Marking seen only where it is OPENED (MacChatView's
@@ -202,23 +217,23 @@ struct MacBoardView: View {
                 let isList = composingKind == .tasks
                 let event = draftEvent
                 let lines = draftLines
-                Task {
-                    // Dropped near the middle with a little scatter, so a
-                    // run of new notes does not stack into one pile.
-                    _ = await coordinator.addNote(
-                        text: draftText,
-                        color: draftColor,
-                        size: draftSize.name,
-                        font: draftFont.name,
-                        x: Double.random(in: 0.25...0.65),
-                        y: Double.random(in: 0.25...0.65),
-                        startsAt: isEvent ? event.startsAt : nil,
-                        endsAt: isEvent && event.hasEnd ? event.endsAt : nil,
-                        place: isEvent && !event.trimmedPlace.isEmpty ? event.trimmedPlace : nil,
-                        // Empty is still a list — it is what makes the
-                        // note one (docs/protocol.md, "Board").
-                        items: isList ? DraftTaskLine.written(lines) : nil)
-                }
+                // Dropped near the middle with a little scatter, so a run
+                // of new notes does not stack into one pile. Awaited: the
+                // editor stays open, with what was typed, until the server
+                // has the note (#213).
+                return await coordinator.addNote(
+                    text: draftText,
+                    color: draftColor,
+                    size: draftSize.name,
+                    font: draftFont.name,
+                    x: Double.random(in: 0.25...0.65),
+                    y: Double.random(in: 0.25...0.65),
+                    startsAt: isEvent ? event.startsAt : nil,
+                    endsAt: isEvent && event.hasEnd ? event.endsAt : nil,
+                    place: isEvent && !event.trimmedPlace.isEmpty ? event.trimmedPlace : nil,
+                    // Empty is still a list — it is what makes the note
+                    // one (docs/protocol.md, "Board").
+                    items: isList ? DraftTaskLine.written(lines) : nil)
             }
         }
         .sheet(item: $editing) { note in
@@ -244,6 +259,49 @@ struct MacBoardView: View {
                     afterAssistantConsent = nil
                 })
         }
+    }
+
+    private func load() async {
+        let read = await coordinator.loadBoard()
+        loadFailed = !read
+        loaded = true
+    }
+
+    /// What a wall with no notes on it says: still reading, couldn't read,
+    /// or — only once it has been read — empty (#213).
+    @ViewBuilder
+    private var emptyWall: some View {
+        if loadFailed {
+            ContentUnavailableView {
+                Label("Couldn't load the board", systemImage: "square.grid.2x2")
+            } description: {
+                Text("Check your connection and try again.")
+            } actions: {
+                Button("Retry") { Task { await load() } }
+            }
+        } else if !loaded {
+            ProgressView()
+        } else {
+            ContentUnavailableView(
+                "The board is empty",
+                systemImage: "square.grid.2x2",
+                description: Text("Add a note — everyone in the family sees it."))
+        }
+    }
+
+    private var staleWallBar: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "exclamationmark.circle")
+                .foregroundStyle(.red)
+            Text("Couldn't load the board")
+                .font(.callout)
+            Spacer(minLength: 0)
+            Button("Retry") { Task { await load() } }
+                .controlSize(.small)
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 6)
+        .background(.bar)
     }
 
     private var newTitle: LocalizedStringKey {
@@ -287,19 +345,35 @@ struct MacBoardView: View {
                 authorID: note.authorID,
                 blockedUserIDs: coordinator.blockedUserIDs,
                 currentUserID: coordinator.currentUserID),
+            // Every write here says when it was refused, in the board's
+            // alert — they all used to fail without a word (#213).
             onMove: { x, y in
-                _ = await coordinator.updateNote(id: note.noteID, x: x, y: y)
+                if let refusal = await coordinator.updateNote(id: note.noteID, x: x, y: y) {
+                    failure = refusal
+                }
             },
             onResize: { size in
-                Task { await coordinator.updateNote(id: note.noteID, size: size.name) }
+                Task {
+                    if let refusal = await coordinator.updateNote(id: note.noteID, size: size.name) {
+                        failure = refusal
+                    }
+                }
             },
             onEdit: { editing = note },
             onDelete: {
-                Task { _ = await coordinator.deleteNote(id: note.noteID) }
+                Task {
+                    if let refusal = await coordinator.deleteNote(id: note.noteID) {
+                        failure = refusal
+                    }
+                }
             },
             myAnswer: note.myAnswer(coordinator.currentUserID),
             onAnswer: { answer in
-                Task { await coordinator.answerEvent(id: note.noteID, answer: answer) }
+                Task {
+                    if let refusal = await coordinator.answerEvent(id: note.noteID, answer: answer) {
+                        failure = refusal
+                    }
+                }
             },
             onTick: { itemID, done in
                 Task {
@@ -825,8 +899,15 @@ private struct MacNoteEditor: View {
     /// passed as a flag, so a REDRAW — which replaces the picture with a new
     /// attachment — is visible here without anything being told to refresh.
     var backdropID: Int64?
-    /// Last, because SwiftUI's trailing closure is this one.
-    let onSave: () -> Void
+    /// Last, because SwiftUI's trailing closure is this one. Answers nil
+    /// once the server has the note, and otherwise why not: the sheet
+    /// stays open, with everything typed, until it does (#213).
+    let onSave: () async -> String?
+
+    /// A save on its way: Save turns into a spinner and the sheet stays.
+    @State private var working = false
+    /// Why the last save didn't land, under the fields.
+    @State private var saveFailure: String?
 
     private var canSave: Bool {
         kind == .photo || !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
@@ -974,19 +1055,39 @@ private struct MacNoteEditor: View {
             }
             .animation(.easeOut(duration: 0.15), value: size)
             .animation(.easeOut(duration: 0.15), value: font)
+            if let saveFailure {
+                Label(saveFailure, systemImage: "exclamationmark.circle")
+                    .font(.callout)
+                    .foregroundStyle(.red)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(width: 320, alignment: .leading)
+            }
             HStack {
                 Spacer()
+                if working {
+                    ProgressView().controlSize(.small)
+                }
                 Button("Cancel") { dismiss() }
                     .keyboardShortcut(.cancelAction)
-                Button("Save") {
-                    onSave()
-                    dismiss()
-                }
-                .keyboardShortcut(.defaultAction)
-                .disabled(!canSave)
+                    .disabled(working)
+                Button("Save") { save() }
+                    .keyboardShortcut(.defaultAction)
+                    .disabled(!canSave || working)
             }
         }
         .padding(16)
+        .interactiveDismissDisabled(working)
+    }
+
+    private func save() {
+        guard !working else { return }
+        working = true
+        saveFailure = nil
+        Task {
+            let refusal = await onSave()
+            working = false
+            if let refusal { saveFailure = refusal } else { dismiss() }
+        }
     }
 }
 
@@ -1096,24 +1197,22 @@ private struct MacNoteEditorForExisting: View {
             let event = event
             let written = DraftTaskLine.written(lines)
             let held = note.taskList.map { APIClient.TaskLineRequest(id: $0.id, text: $0.text) }
-            Task {
-                // Size and font only when the author changed them, so a
-                // name this Mac does not know survives a text edit
-                // (NoteSize, NoteFont). An event's own three only on an
-                // event — the server refuses them anywhere else — with the
-                // end a DOUBLE option: none clears it.
-                await coordinator.updateNote(
-                    id: note.noteID, text: text, color: color,
-                    size: size.patchName(replacing: note.size),
-                    font: font.patchName(replacing: note.font),
-                    startsAt: isEvent ? event.startsAt : nil,
-                    endsAt: isEvent ? .some(event.hasEnd ? event.endsAt : nil) : nil,
-                    place: isEvent ? event.trimmedPlace : nil,
-                    // Sent only when they DIFFER: `items` is the author's
-                    // field, and one sent unchanged would make opening a
-                    // list to read it an edit.
-                    items: isList && written != held ? written : nil)
-            }
+            // Size and font only when the author changed them, so a name
+            // this Mac does not know survives a text edit (NoteSize,
+            // NoteFont). An event's own three only on an event — the server
+            // refuses them anywhere else — with the end a DOUBLE option:
+            // none clears it.
+            return await coordinator.updateNote(
+                id: note.noteID, text: text, color: color,
+                size: size.patchName(replacing: note.size),
+                font: font.patchName(replacing: note.font),
+                startsAt: isEvent ? event.startsAt : nil,
+                endsAt: isEvent ? .some(event.hasEnd ? event.endsAt : nil) : nil,
+                place: isEvent ? event.trimmedPlace : nil,
+                // Sent only when they DIFFER: `items` is the author's
+                // field, and one sent unchanged would make opening a list
+                // to read it an edit.
+                items: isList && written != held ? written : nil)
         }
         // What the server refused, in the reader's own words.
         .alert(

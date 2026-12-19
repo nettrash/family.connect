@@ -287,6 +287,19 @@ final class AttachmentStore {
     /// A PHOTO's preview — or, once the server has said it has none, the
     /// photo itself. Safe to call from a view body, like `image`.
     ///
+    /// Whether the server has said, for good, that neither size of this
+    /// picture exists — both 404s settled. `image` answers nil for that and
+    /// for "still on its way" alike, so a viewer that asked only `image`
+    /// showed a spinner forever for a photo the server had deleted (#213).
+    /// Reading it registers the dependency, like every lookup here.
+    func isGone(id: Int64) -> Bool {
+        let full = key(id, preview: false)
+        let preview = key(id, preview: true)
+        track(full)
+        track(preview)
+        return missing.contains(full) && missing.contains(preview)
+    }
+
     /// For the one caller that cannot know better up front: a board note
     /// keeps its picture's id and nothing else (NoteEntity stores no
     /// `has_preview`), and the pin that made it may have lost its preview
