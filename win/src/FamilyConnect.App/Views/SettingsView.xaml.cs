@@ -380,9 +380,8 @@ public sealed partial class SettingsView : UserControl
         Draw();
         if (error is not null)
         {
-            await Dialogs.ConfirmAsync(
-                XamlRoot, services.Say, services.Say.Get("Couldn't save your answer. Try again."),
-                null, services.Say.Get("OK"));
+            await Dialogs.NoticeAsync(
+                XamlRoot, services.Say, services.Say.Get("Couldn't save your answer. Try again."), "the assistant consent's refusal");
         }
     }
 
@@ -438,9 +437,8 @@ public sealed partial class SettingsView : UserControl
         Draw();
         if (error is not null)
         {
-            await Dialogs.ConfirmAsync(
-                XamlRoot, services.Say, services.Say.Get("Couldn't save your answer. Try again."),
-                null, services.Say.Get("OK"));
+            await Dialogs.NoticeAsync(
+                XamlRoot, services.Say, services.Say.Get("Couldn't save your answer. Try again."), "the lookup consent's refusal");
         }
     }
 

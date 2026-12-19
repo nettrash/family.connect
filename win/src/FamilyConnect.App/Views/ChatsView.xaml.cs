@@ -370,6 +370,31 @@ public sealed partial class ChatsView : UserControl
     private bool drawingList;
     private bool atNewest = true;
     private bool pagingBack;
+
+    /// <summary>
+    /// The open chat's newest page and the page above the oldest drawn (#215): on its way, failed, or neither — so a chat
+    /// with nothing held says it is loading or could not load rather than "Say something to get started.", and paging back
+    /// shows a spinner, and a failure with Try Again, instead of nothing.
+    /// </summary>
+    private PageLoad firstPage;
+    private PageLoad olderPage;
+
+    private enum PageLoad
+    {
+        Idle,
+        Loading,
+        Failed,
+    }
+
+    /// <summary>
+    /// Whether the reader last pointed or typed in the thread panel rather than the conversation (#215): a notice goes on the
+    /// line over the composer they are acting at — the panel's own, or the chat's — never behind the panel.
+    /// </summary>
+    private bool actingInThread;
+
+    /// <summary>The members a half-typed @ in the thread's composer could mean, and which of them Enter or Tab would take.</summary>
+    private IReadOnlyList<MentionChoice> threadOffered = [];
+    private int threadActiveName;
     private string listDrawn = string.Empty;
 
     /// <summary>What each row of the list was last drawn from, by position — so an unchanged row keeps its element.</summary>
@@ -687,8 +712,16 @@ public sealed partial class ChatsView : UserControl
             {
                 _ = typed.TypingAsync();
             }
+            threadActiveName = 0;
+            DrawThreadSuggestions();
             DrawThreadSend();
         };
+        // Where the reader is acting (#215): a press or focus in the thread panel puts notices over its composer, one in the
+        // conversation puts them back over the chat's. Handled presses count too — a bubble or a button takes its own.
+        ThreadPanel.AddHandler(PointerPressedEvent, new PointerEventHandler((_, _) => actingInThread = true), handledEventsToo: true);
+        ThreadPanel.GotFocus += (_, _) => actingInThread = true;
+        ConversationPane.AddHandler(PointerPressedEvent, new PointerEventHandler((_, _) => actingInThread = false), handledEventsToo: true);
+        ConversationPane.GotFocus += (_, _) => actingInThread = false;
         // The list, the conversation and the thread share the width (ConversationColumn.Arrange): again whenever the view is
         // resized or the thread opens or closes; and the column follows the pane it is left with.
         ChatsRoot.SizeChanged += (_, _) => Arrange();
@@ -1437,6 +1470,8 @@ public sealed partial class ChatsView : UserControl
             chatId, connection.Chats, connection.Api, connection.Sending, connection.Socket,
             outbox: connection.Outbox);
         open = chat;
+        firstPage = PageLoad.Loading;
+        olderPage = PageLoad.Idle;
         atNewest = true;
         // What was said here has been seen now: its notifications go.
         Toasts.Clear(NotificationRules.ChatTag(chatId));
@@ -1473,11 +1508,26 @@ public sealed partial class ChatsView : UserControl
         DrawList();
         DrawConversation(keepFromBottom: null);
         ShowTyping();
-        var error = await chat.OpenAsync();
+        await FirstPageAsync(chat);
+    }
+
+    /// <summary>The open chat's newest page: as it opens, and again from "Couldn't load the messages" (#215).</summary>
+    private async Task FirstPageAsync(ConversationModel chat)
+    {
+        ApiError? error;
+        try
+        {
+            error = await chat.OpenAsync();
+        }
+        catch (Exception e)
+        {
+            error = ApiError.Transport(e.GetType().Name);
+        }
         if (open != chat)
         {
             return;
         }
+        firstPage = error is null ? PageLoad.Idle : PageLoad.Failed;
         if (error is not null)
         {
             Diagnostics.Write($"opening a chat: {error.Code} {error.Status}");
@@ -1489,6 +1539,17 @@ public sealed partial class ChatsView : UserControl
         }
         DrawConversation(keepFromBottom: null);
         await ReportReadAsync();
+    }
+
+    private void RetryFirstPage()
+    {
+        if (open is not { } chat || firstPage == PageLoad.Loading)
+        {
+            return;
+        }
+        firstPage = PageLoad.Loading;
+        DrawConversation(keepFromBottom: null);
+        _ = FirstPageAsync(chat);
     }
 
     private void DrawConversation(double? keepFromBottom)
@@ -1513,6 +1574,8 @@ public sealed partial class ChatsView : UserControl
         // A poll draws voters' names and "N of M voted": a block or a roster change redraws it.
         drawn = $"{chat.ChatId}{Field}{string.Join(',', connection.Chats.Blocked())}{Field}{connection.Chats.Members().Count}" +
             $"{Field}{connection.PeerReads.UpTo(chat.ChatId)}{Field}{connection.Answers.Version}{Field}{anchor}" +
+            // Loading, or failed to: the line over an empty chat, and the one over the oldest drawn (#215).
+            $"{Field}{firstPage}{Field}{olderPage}" +
             // A call record's "Call back" follows whether a call is on, and what the server carries.
             $"{Field}{callBusy}{Field}{connection.Session.State.CallsEnabled}{Field}{connection.Session.State.VideoCallsEnabled}" +
             // A card under a link appears once its fetch lands, and not at all while the reader has cards switched off —
@@ -1539,10 +1602,15 @@ public sealed partial class ChatsView : UserControl
         var today = DateOnly.FromDateTime(DateTime.Now);
         var peerRead = connection.PeerReads.UpTo(chat.ChatId);
         var lines = Timeline.Rows(bubbles, family, Reader, anchor, TimeZoneInfo.Local);
-        var wanted = new List<RowMark>(lines.Count + pending.Count + 1);
+        var wanted = new List<RowMark>(lines.Count + pending.Count + 2);
+        var older = bubbles.Count > 0 && olderPage != PageLoad.Idle;
+        if (older)
+        {
+            wanted.Add(new RowMark(ConversationRows.OlderKey, olderPage.ToString()));
+        }
         if (bubbles.Count == 0 && pending.Count == 0)
         {
-            wanted.Add(new RowMark(ConversationRows.EmptyKey, string.Empty));
+            wanted.Add(new RowMark(ConversationRows.EmptyKey, firstPage.ToString()));
         }
         foreach (var line in lines)
         {
@@ -1566,13 +1634,24 @@ public sealed partial class ChatsView : UserControl
 
         var rows = new List<DrawnRow>(wanted.Count);
         var at = 0;
+        if (older)
+        {
+            rows.Add(Kept(at) ?? Built(wanted[at], row => row.Elements.Add(
+                olderPage == PageLoad.Loading ? PageSpinner() : PageFailure(() => _ = OlderPageAsync()))));
+            at++;
+        }
         if (bubbles.Count == 0 && pending.Count == 0)
         {
-            rows.Add(Kept(at) ?? Built(wanted[at], row => row.Elements.Add(new TextBlock
+            rows.Add(Kept(at) ?? Built(wanted[at], row => row.Elements.Add(firstPage switch
             {
-                Text = services.Say.Get("Say something to get started."),
-                Opacity = 0.7,
-                Margin = new Thickness(0, 12, 0, 0),
+                PageLoad.Loading => PageSpinner(),
+                PageLoad.Failed => PageFailure(RetryFirstPage),
+                _ => new TextBlock
+                {
+                    Text = services.Say.Get("Say something to get started."),
+                    Opacity = 0.7,
+                    Margin = new Thickness(0, 12, 0, 0),
+                },
             })));
             at++;
         }
@@ -1695,6 +1774,33 @@ public sealed partial class ChatsView : UserControl
         ShowJump();
 
         DrawnRow? Kept(int index) => plan is not null && plan[index] >= 0 ? drawnRows[plan[index]] : null;
+    }
+
+    /// <summary>A page of the chat on its way (#215).</summary>
+    private static FrameworkElement PageSpinner() => new ProgressRing
+    {
+        IsActive = true,
+        Width = 24,
+        Height = 24,
+        Margin = new Thickness(0, 12, 0, 12),
+        HorizontalAlignment = HorizontalAlignment.Center,
+    };
+
+    /// <summary>A page of the chat that could not be read, and the way to ask again (#215) — as the thread panel says its own.</summary>
+    private FrameworkElement PageFailure(Action retry)
+    {
+        var say = services.Say;
+        var panel = new StackPanel { Margin = new Thickness(0, 12, 0, 12) };
+        panel.Children.Add(new TextBlock
+        {
+            Text = say.Get("Couldn't load the messages"),
+            FontWeight = FontWeights.SemiBold,
+            TextWrapping = TextWrapping.Wrap,
+        });
+        var again = new HyperlinkButton { Content = say.Get("Try Again"), Padding = new Thickness(0, 4, 0, 4) };
+        again.Click += (_, _) => retry();
+        panel.Children.Add(again);
+        return panel;
     }
 
     /// <summary>
@@ -2419,7 +2525,7 @@ public sealed partial class ChatsView : UserControl
         }
         if (!chat.DrawTo(messageId))
         {
-            ShowProblem(chat.MayHaveOlder
+            ShowNote(chat.MayHaveOlder
                 ? say.Get("That message is not loaded yet. Scroll up to read further back.")
                 : say.Get("That message is not here any more."));
             return;
@@ -2986,7 +3092,7 @@ public sealed partial class ChatsView : UserControl
             var answer = await connection.Api.ReportAssistant(message.Id, report.Reason, report.Note);
             if (answer.Ok)
             {
-                ShowProblem(say.Get("Report sent."));
+                ShowDone(say.Get("Report sent."));
                 return;
             }
         }
@@ -3018,7 +3124,7 @@ public sealed partial class ChatsView : UserControl
             var answer = await connection.Api.Report(message.SenderId, reason, message.Id);
             if (answer.Ok)
             {
-                ShowProblem(say.Get("Report sent."));
+                ShowDone(say.Get("Report sent."));
                 return;
             }
         }
@@ -3120,7 +3226,8 @@ public sealed partial class ChatsView : UserControl
                 });
             }
             var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right };
-            var retry = new HyperlinkButton { Content = say.Get("Try Again") };
+            // In the bubble's own ink: a link's accent is the bubble's colour, and was unreadable on it (#215).
+            var retry = InkLink(say.Get("Try Again"));
             retry.Click += (_, _) =>
             {
                 chat.Retry(row.ClientMsgId);
@@ -3130,7 +3237,7 @@ public sealed partial class ChatsView : UserControl
                 DrawThread();
                 _ = connection.Live.FlushAsync(SendRules.FlushTrigger.UserRetried);
             };
-            var discard = new HyperlinkButton { Content = say.Get("Delete") };
+            var discard = InkLink(say.Get("Delete"));
             discard.Click += (_, _) =>
             {
                 chat.Discard(row.ClientMsgId);
@@ -4225,6 +4332,9 @@ public sealed partial class ChatsView : UserControl
         thread = opening;
         threadDrawn = string.Empty;
         ThreadComposer.Text = string.Empty;
+        // The reader's attention goes to the panel with it, and so do the notices (#215).
+        ThreadComposerNotice.Visibility = Visibility.Collapsed;
+        actingInThread = true;
         ThreadPanel.Visibility = Visibility.Visible;
         DrawThread(scrollToEnd: true);
         var error = await opening.LoadAsync();
@@ -4245,6 +4355,10 @@ public sealed partial class ChatsView : UserControl
     {
         thread = null;
         threadDrawn = string.Empty;
+        actingInThread = false;
+        ThreadComposerNotice.Visibility = Visibility.Collapsed;
+        threadOffered = [];
+        ThreadSuggestionScroller.Visibility = Visibility.Collapsed;
         ThreadStack.Children.Clear();
         threadBalloons.Clear();
         ThreadPanel.Visibility = Visibility.Collapsed;
@@ -4330,6 +4444,30 @@ public sealed partial class ChatsView : UserControl
 
     private void OnThreadComposerKey(object sender, KeyRoutedEventArgs e)
     {
+        // The strip walked and taken as the chat's is (#215).
+        if (threadOffered.Count > 0)
+        {
+            var shifted = InputKeyboardSource.GetKeyStateForCurrentThread(Windows.System.VirtualKey.Shift)
+                .HasFlag(Windows.UI.Core.CoreVirtualKeyStates.Down);
+            switch (e.Key)
+            {
+                case Windows.System.VirtualKey.Down:
+                    e.Handled = true;
+                    threadActiveName = (threadActiveName + 1) % threadOffered.Count;
+                    DrawThreadSuggestions();
+                    return;
+                case Windows.System.VirtualKey.Up:
+                    e.Handled = true;
+                    threadActiveName = (threadActiveName + threadOffered.Count - 1) % threadOffered.Count;
+                    DrawThreadSuggestions();
+                    return;
+                case Windows.System.VirtualKey.Enter when !NewLineHeld(e):
+                case Windows.System.VirtualKey.Tab when !shifted:
+                    e.Handled = true;
+                    AcceptThreadName(threadOffered[Math.Min(threadActiveName, threadOffered.Count - 1)].Writes);
+                    return;
+            }
+        }
         // Escape closes the panel, as it closes the web client's — but never over a draft (#106, doc 2.3): closing would lose
         // it, so with words in the box the first Esc only leaves the box, onto the panel's Close, and a second closes it.
         if (e.Key == Windows.System.VirtualKey.Escape)
@@ -4419,7 +4557,7 @@ public sealed partial class ChatsView : UserControl
         var say = services.Say;
         if (Staging(chat.ChatId).BusyReason(editing is not null, say) is { } busy)
         {
-            ShowProblem(busy);
+            ShowNote(busy);
             return;
         }
         var refused = say.Get("Family needs permission to use your location. Turn it on in Settings.");
@@ -4915,12 +5053,12 @@ public sealed partial class ChatsView : UserControl
     /// shown but never said while a recording runs, when the app's own speech would be in the note (S6): a play button
     /// pressed then has the sentence as its HelpText already.
     /// </summary>
-    private void Explain(string sentence)
+    private void Explain(string sentence, bool failure = false)
     {
-        ShowProblem(sentence);
+        var line = ShowNotice(sentence, failure);
         if (VoiceNotes.NoticeSaid(recording: recorder is not null))
         {
-            Announce(ComposerError);
+            Announce(line);
         }
     }
 
@@ -5161,7 +5299,7 @@ public sealed partial class ChatsView : UserControl
                 }
                 if (failure != RecordingFailure.MicrophoneDenied)
                 {
-                    Explain(say.Get("Couldn't start recording."));
+                    Explain(say.Get("Couldn't start recording."), failure: true);
                     return;
                 }
                 // Settings is offered only where a switch there can help — asked of Windows first (S2.2).
@@ -5169,7 +5307,7 @@ public sealed partial class ChatsView : UserControl
                 if (sentence is not null)
                 {
                     ShowProblem(sentence, offersSettings ? (say.Get("Open Settings"), OpenMicrophoneSettings) : null);
-                    Announce(ComposerError);
+                    Announce(NoticeLine());
                 }
                 return;
             }
@@ -5511,7 +5649,7 @@ public sealed partial class ChatsView : UserControl
             var kept = await SettleAsync(chatId, recorded, RecordingFate.Review, replyTo, caption: null);
             if (!gone && open?.ChatId == chatId)
             {
-                Explain(services.Say.Get("Something went wrong. Try again."));
+                Explain(services.Say.Get("Something went wrong. Try again."), failure: true);
             }
             return kept;
         }
@@ -5629,8 +5767,8 @@ public sealed partial class ChatsView : UserControl
             // Nothing that could be read back: nothing to ask about, and the composer says what happened.
             if (outcome.Sentence is { } sentence && !gone && open?.ChatId == chatId)
             {
-                ShowProblem(sentence);
-                Announce(ComposerError);
+                ShowNote(sentence);
+                Announce(NoticeLine());
             }
             return;
         }
@@ -7187,7 +7325,7 @@ public sealed partial class ChatsView : UserControl
         }
         if (bytes is null)
         {
-            Explain(services.Say.Get("Something went wrong. Try again."));
+            Explain(services.Say.Get("Something went wrong. Try again."), failure: true);
             return;
         }
         var stream = new InMemoryRandomAccessStream();
@@ -7607,27 +7745,37 @@ public sealed partial class ChatsView : UserControl
         }
     }
 
-    /// <summary>How many "Saved" lines have been shown — so one only takes itself away, never a later line.</summary>
-    private int savedShown;
+    /// <summary>
+    /// How many notices each line has shown — so one that takes itself away never takes a later one with it, and the
+    /// thread panel's line and the chat's count apart.
+    /// </summary>
+    private readonly Dictionary<TextBlock, int> noticesShown = [];
+
+    /// <summary>"Saved" with Show in folder (#185), for a few seconds — long enough to reach the link.</summary>
+    private void ShowSaved(StorageFile file) => ShowDone(services.Say.Get("Saved"), ShowInFolderLink(file));
 
     /// <summary>
-    /// "Saved" with Show in folder, on the composer's line (#185) — for a few seconds, long enough to reach the link, and
-    /// only if nothing has replaced it meanwhile.
+    /// Something done — "Saved", "Report sent." — in the line's ordinary colour, and gone after a few seconds unless
+    /// something has replaced it meanwhile (#215): a success is not a failure, and does not stay like one.
     /// </summary>
-    private void ShowSaved(StorageFile file)
+    private void ShowDone(string sentence, Hyperlink? link = null)
     {
-        ComposerError.Text = services.Say.Get("Saved") + " ";
-        ComposerError.Inlines.Add(ShowInFolderLink(file));
-        ComposerError.Visibility = Visibility.Visible;
-        var shown = ++savedShown;
+        var line = ShowNotice(sentence, failure: false);
+        if (link is not null)
+        {
+            line.Inlines.Add(new Run { Text = " " });
+            line.Inlines.Add(link);
+        }
+        var shown = noticesShown[line];
         var timer = DispatcherQueue.CreateTimer();
         timer.Interval = TimeSpan.FromSeconds(8);
         timer.IsRepeating = false;
         timer.Tick += (_, _) =>
         {
-            if (!gone && shown == savedShown && ComposerError.Text.StartsWith(services.Say.Get("Saved"), StringComparison.Ordinal))
+            timer.Stop();
+            if (!gone && noticesShown.GetValueOrDefault(line) == shown)
             {
-                ComposerError.Visibility = Visibility.Collapsed;
+                line.Visibility = Visibility.Collapsed;
             }
         };
         timer.Start();
@@ -7655,22 +7803,51 @@ public sealed partial class ChatsView : UserControl
     private void ShowProblem(string sentence) => ShowProblem(sentence, null);
 
     /// <summary>
-    /// A sentence on the composer's notice line, with a link after it that does something about it — Settings, for a
-    /// refused microphone (S2.2). The link lives in the line itself, so the next sentence, which replaces the text,
-    /// takes it away, and hiding the line hides it.
+    /// A failure on the notice line, in the critical colour (#215), with a link after it that does something about it —
+    /// Settings, for a refused microphone (S2.2). The link lives in the line itself, so the next sentence, which replaces
+    /// the text, takes it away, and hiding the line hides it.
     /// </summary>
     private void ShowProblem(string sentence, (string Words, Action Act)? link)
     {
-        ComposerError.Text = sentence;
+        var line = ShowNotice(sentence, failure: true);
         if (link is { } action)
         {
             var hyperlink = new Hyperlink();
             hyperlink.Inlines.Add(new Run { Text = action.Words });
             hyperlink.Click += (_, _) => action.Act();
-            ComposerError.Inlines.Add(new Run { Text = " " });
-            ComposerError.Inlines.Add(hyperlink);
+            line.Inlines.Add(new Run { Text = " " });
+            line.Inlines.Add(hyperlink);
         }
-        ComposerError.Visibility = Visibility.Visible;
+    }
+
+    /// <summary>
+    /// What is so rather than what failed — a control that cannot be used right now, a recording's fate, where a message
+    /// is — in the line's ordinary colour (#215).
+    /// </summary>
+    private void ShowNote(string sentence) => ShowNotice(sentence, failure: false);
+
+    /// <summary>
+    /// The notice line over the composer the reader is acting at (#215): the thread panel's own while they act in it, the
+    /// chat's otherwise — so what fails in the panel is not said behind it.
+    /// </summary>
+    private TextBlock NoticeLine() =>
+        actingInThread && thread is not null && ThreadPanel.Visibility == Visibility.Visible ? ThreadComposerNotice : ComposerError;
+
+    private TextBlock ShowNotice(string sentence, bool failure)
+    {
+        var line = NoticeLine();
+        line.Text = sentence;
+        if (failure)
+        {
+            line.Foreground = (Brush)Application.Current.Resources["SystemFillColorCriticalBrush"];
+        }
+        else
+        {
+            line.ClearValue(TextBlock.ForegroundProperty);
+        }
+        line.Visibility = Visibility.Visible;
+        noticesShown[line] = noticesShown.GetValueOrDefault(line) + 1;
+        return line;
     }
 
     /// <summary>A reaction or an edit: done, then drawn again — or said to have failed.</summary>
@@ -7689,8 +7866,7 @@ public sealed partial class ChatsView : UserControl
         }
         if (error is not null)
         {
-            ComposerError.Text = services.Say.Get("Something went wrong. Try again.");
-            ComposerError.Visibility = Visibility.Visible;
+            ShowProblem(services.Say.Get("Something went wrong. Try again."));
         }
         conversationDrawn = string.Empty;
         DrawConversation(keepFromBottom: atNewest ? null : DistanceFromBottom);
@@ -7712,20 +7888,54 @@ public sealed partial class ChatsView : UserControl
             {
                 await ReportReadAsync();
             }
-            if (MessageScroller.VerticalOffset < 48 && open is { MayHaveOlder: true } chat && !pagingBack)
+            // A page that failed is asked for again by its Try Again, not by every scroll: on a dead network each one would
+            // ask again, and redrawing the failure moves the view, which is a scroll (#215).
+            if (MessageScroller.VerticalOffset < 48 && open is { MayHaveOlder: true } && olderPage != PageLoad.Failed)
             {
-                pagingBack = true;
-                var fromBottom = DistanceFromBottom;
-                await chat.OlderAsync();
-                if (open == chat)
-                {
-                    DrawConversation(keepFromBottom: fromBottom);
-                }
+                await OlderPageAsync();
             }
         }
         catch (Exception exception)
         {
             Diagnostics.Write($"scrolling a chat: {exception.GetType().Name}");
+        }
+    }
+
+    /// <summary>
+    /// The page above the oldest drawn (#215): a spinner over the top while it comes, then the page — landing ABOVE what the
+    /// reader is looking at — or "Couldn't load the messages" with Try Again. One at a time.
+    /// </summary>
+    private async Task OlderPageAsync()
+    {
+        if (open is not { } chat || pagingBack)
+        {
+            return;
+        }
+        pagingBack = true;
+        try
+        {
+            var fromBottom = DistanceFromBottom;
+            olderPage = PageLoad.Loading;
+            DrawConversation(keepFromBottom: fromBottom);
+            ApiError? error;
+            try
+            {
+                error = await chat.OlderAsync();
+            }
+            catch (Exception e)
+            {
+                error = ApiError.Transport(e.GetType().Name);
+            }
+            if (open != chat)
+            {
+                return;
+            }
+            olderPage = error is null ? PageLoad.Idle : PageLoad.Failed;
+            if (error is not null)
+            {
+                Diagnostics.Write($"paging back a chat: {error.Code} {error.Status}");
+            }
+            DrawConversation(keepFromBottom: fromBottom);
         }
         finally
         {
@@ -7894,12 +8104,31 @@ public sealed partial class ChatsView : UserControl
                 ComposerBox.Text, Candidates(chat), Reader, connection.Chats.IsBlocked, IsShared(chat), editing is not null,
                 connection.Session.State.Assistant)
             : [];
-        SuggestionStrip.Children.Clear();
-        SuggestionScroller.Visibility = offered.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-        AutomationProperties.SetName(SuggestionStrip, services.Say.Get("Members"));
-        for (var index = 0; index < offered.Count; index++)
+        FillSuggestions(SuggestionStrip, SuggestionScroller, offered, activeName, AcceptName);
+    }
+
+    /// <summary>
+    /// The thread composer's strip (#215): the chat's members, as over the chat's composer — and never the assistant, because
+    /// a reply in a thread does not ask it (no consent is asked for there, and nothing routes it).
+    /// </summary>
+    private void DrawThreadSuggestions()
+    {
+        threadOffered = open is { } chat && thread is { } chain && chain.ChatId == chat.ChatId
+            ? ComposerMentions.Choices(
+                ThreadComposer.Text, Candidates(chat), Reader, connection.Chats.IsBlocked, IsShared(chat), editing: false, assistant: null)
+            : [];
+        FillSuggestions(ThreadSuggestionStrip, ThreadSuggestionScroller, threadOffered, threadActiveName, AcceptThreadName);
+    }
+
+    private void FillSuggestions(
+        StackPanel strip, ScrollViewer scroller, IReadOnlyList<MentionChoice> choices, int active, Action<string> accept)
+    {
+        strip.Children.Clear();
+        scroller.Visibility = choices.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        AutomationProperties.SetName(strip, services.Say.Get("Members"));
+        for (var index = 0; index < choices.Count; index++)
         {
-            var choice = offered[index];
+            var choice = choices[index];
             var label = new TextBlock();
             label.Inlines.Add(new Run { Text = choice.Name, FontWeight = FontWeights.SemiBold });
             if (choice.Handle.Length > 0)
@@ -7907,12 +8136,12 @@ public sealed partial class ChatsView : UserControl
                 label.Inlines.Add(new Run { Text = $"  {choice.Handle}", Foreground = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"] });
             }
             var button = new Button { Content = label, IsTabStop = false };
-            if (index == Math.Min(activeName, offered.Count - 1))
+            if (index == Math.Min(active, choices.Count - 1))
             {
                 button.Style = (Style)Application.Current.Resources["AccentButtonStyle"];
             }
-            button.Click += (_, _) => AcceptName(choice.Writes);
-            SuggestionStrip.Children.Add(button);
+            button.Click += (_, _) => accept(choice.Writes);
+            strip.Children.Add(button);
         }
     }
 
@@ -7925,6 +8154,13 @@ public sealed partial class ChatsView : UserControl
         ComposerBox.Text = Mentions.Accept(ComposerBox.Text, name);
         ComposerBox.SelectionStart = ComposerBox.Text.Length;
         ComposerBox.Focus(FocusState.Programmatic);
+    }
+
+    private void AcceptThreadName(string name)
+    {
+        ThreadComposer.Text = Mentions.Accept(ThreadComposer.Text, name);
+        ThreadComposer.SelectionStart = ThreadComposer.Text.Length;
+        ThreadComposer.Focus(FocusState.Programmatic);
     }
 
     /// <summary>
@@ -8473,7 +8709,7 @@ public sealed partial class ChatsView : UserControl
         }
         if (strip.Preparing)
         {
-            ShowProblem(services.Say.Get("Wait until the current attachment is done."));
+            ShowNote(services.Say.Get("Wait until the current attachment is done."));
             return;
         }
         var body = ComposerBox.Text.TrimEnd();
@@ -10201,6 +10437,20 @@ public sealed partial class ChatsView : UserControl
     }
 
     /// <summary>
+    /// A link on your own bubble: its ink in every state, hovered and pressed included — the template draws those from
+    /// resources of their own, so a Foreground alone holds only until the pointer arrives (#215).
+    /// </summary>
+    private static HyperlinkButton InkLink(string words)
+    {
+        var ink = Palette.Ink();
+        var link = new HyperlinkButton { Content = words, Foreground = ink };
+        link.Resources["HyperlinkButtonForeground"] = ink;
+        link.Resources["HyperlinkButtonForegroundPointerOver"] = ink;
+        link.Resources["HyperlinkButtonForegroundPressed"] = ink;
+        return link;
+    }
+
+    /// <summary>
     /// Under a bare send on its way — a sticker, a circle — with no balloon to sit in: "Sending…" in the window's own caption
     /// colour, or, refused, the two things a person can do about it.
     /// </summary>
@@ -10821,12 +11071,12 @@ public sealed partial class ChatsView : UserControl
         var strip = Staging(chat.ChatId);
         if (strip.BusyReason(editing is not null, services.Say) is { } busy)
         {
-            ShowProblem(busy);
+            ShowNote(busy);
             return;
         }
         if (!strip.CanStage)
         {
-            ShowProblem(ComposerStaging.CapSentence(services.Say));
+            ShowNote(ComposerStaging.CapSentence(services.Say));
             return;
         }
         IReadOnlyList<StorageFile> files;
@@ -10897,7 +11147,7 @@ public sealed partial class ChatsView : UserControl
         var strip = Staging(chat.ChatId);
         if (strip.BusyReason(editing is not null, services.Say) is { } busy)
         {
-            ShowProblem(busy);
+            ShowNote(busy);
             return;
         }
         IReadOnlyList<StorageFile> files;
@@ -11099,7 +11349,7 @@ public sealed partial class ChatsView : UserControl
             }
             if (fromMenu)
             {
-                ShowProblem(say.Get("There's nothing to paste."));
+                ShowNote(say.Get("There's nothing to paste."));
             }
         }
         catch (Exception e)
@@ -11142,7 +11392,7 @@ public sealed partial class ChatsView : UserControl
         }
         if (strip.BusyReason(editing is not null, services.Say) is { } busy)
         {
-            ShowProblem(busy);
+            ShowNote(busy);
             return;
         }
         ComposerError.Visibility = Visibility.Collapsed;
