@@ -193,6 +193,9 @@ public static class ConversationRows
     /// <summary>The key of the line an empty chat draws.</summary>
     public const string EmptyKey = "empty";
 
+    /// <summary>The key of the line over the oldest drawn while the page above it loads, or after it failed to (#215).</summary>
+    public const string OlderKey = "older";
+
     // A character no message's JSON contains unescaped: a control character is escaped by the writer.
     private const char Separator = (char)31;
 }

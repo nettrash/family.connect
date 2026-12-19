@@ -61,6 +61,35 @@ public sealed class ConversationRowsTests
         Assert.Equal([-1, -1, 0, 1, -1, -1], plan);
     }
 
+    /// <summary>
+    /// The spinner over the oldest drawn turning into the page it was loading — or into its failure (#215): the line is
+    /// built again as its state changes, it goes when the page lands, and every message row stays where it was.
+    /// </summary>
+    [Fact]
+    public void TheLineOverTheOldestIsRebuiltAsItsStateChangesAndTheMessagesAreKept()
+    {
+        var loading = new[] { Mark(ConversationRows.OlderKey, "Loading"), Mark("m5"), Mark("m6") };
+        Assert.Equal(
+            [-1, 1, 2],
+            ConversationRows.Plan(loading, [Mark(ConversationRows.OlderKey, "Failed"), Mark("m5"), Mark("m6")]));
+        Assert.Equal(
+            [-1, -1, 1, 2],
+            ConversationRows.Plan(loading, [Mark("m3"), Mark("m4"), Mark("m5"), Mark("m6")]));
+    }
+
+    /// <summary>The lines' keys are nobody else's: a message's and a pending send's are "m…" and "p…".</summary>
+    [Fact]
+    public void TheLinesHaveKeysOfTheirOwn()
+    {
+        Assert.NotEqual(ConversationRows.EmptyKey, ConversationRows.OlderKey);
+        foreach (var key in new[] { ConversationRows.EmptyKey, ConversationRows.OlderKey })
+        {
+            Assert.DoesNotMatch("^[mp]", key);
+        }
+        Assert.StartsWith("m", ConversationRows.MessageKey(1), StringComparison.Ordinal);
+        Assert.StartsWith("p", ConversationRows.PendingKey("a"), StringComparison.Ordinal);
+    }
+
     /// <summary>A row whose drawing never finished is built again — the retry every redraw used to give it.</summary>
     [Fact]
     public void ARowThatNeverFinishedDrawingIsBuiltAgain()
