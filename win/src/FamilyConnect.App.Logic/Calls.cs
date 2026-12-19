@@ -61,7 +61,7 @@ public enum RingTone
 
 /// <summary>
 /// What a call's media runs on — a peer connection, the microphone and camera, and the tones. On Windows a browser
-/// engine's WebRTC; in a test, a fake. Everything here is one call's worth, and <see cref="Close"/> gives it all back.
+/// engine's WebRTC; in a test, a fake. Everything here is one call's worth, and <see cref="CloseAsync"/> gives it all back.
 /// </summary>
 public interface ICallMedia
 {
@@ -94,8 +94,11 @@ public interface ICallMedia
 
     void StopRinging();
 
-    /// <summary>Everything given back: tracks stopped — the microphone light goes out — and the connection closed.</summary>
-    void Close();
+    /// <summary>
+    /// Release capture and close the peer connection, including any pending open. Optionally start the local
+    /// interruption cue. A new open or close clears any previous cue. Completion acknowledges media teardown.
+    /// </summary>
+    Task CloseAsync(bool playInterruptionCue = false);
 
     event Action<IceCandidate>? CandidateGathered;
 
@@ -221,6 +224,7 @@ public sealed class CallEngine
     private readonly List<IceCandidate> unsent = [];
     private readonly Queue<string> recentlyEnded = new();
     private string? offerSdp;
+    private bool answering;
     private bool remoteSet;
     private bool described;
     private CancellationTokenSource? guard;
@@ -256,7 +260,7 @@ public sealed class CallEngine
         {
             if (Call is { Stage: not CallStage.Ended } call)
             {
-                Finish(call.CallId, "failed", say: "failed");
+                Finish(call.CallId, "failed", say: "failed", interrupted: true);
             }
         };
         onMediaChanged = () => Changed?.Invoke();
@@ -305,11 +309,19 @@ public sealed class CallEngine
                 break;
             case ServerFrame.CallEnd end:
                 // The server's reason, shown; nothing said back.
-                Finish(end.CallId, end.Reason, say: null);
+                Finish(end.CallId, end.Reason, say: null, interrupted: end.Reason == "failed");
                 break;
             case ServerFrame.Error { CallId: { } callId } error:
                 // It may land AFTER the call_end the server sent first, and then it says better what happened.
-                Finish(callId, CallText.RefusalReason(error.Code), say: null);
+                var reason = CallText.RefusalReason(error.Code);
+                if (Call is { Stage: CallStage.Ended } ended && ended.CallId == callId)
+                {
+                    Set(ended with { EndedReason = reason });
+                }
+                else
+                {
+                    Finish(callId, reason, say: null);
+                }
                 break;
         }
     }
@@ -333,7 +345,6 @@ public sealed class CallEngine
         var grant = await media.OpenAsync(video);
         if (!Still(callId))
         {
-            media.Close();
             return;
         }
         if (grant == MediaGrant.None)
@@ -344,7 +355,6 @@ public sealed class CallEngine
         var servers = await iceServers(CancellationToken.None);
         if (!Still(callId))
         {
-            media.Close();
             return;
         }
         if (!servers.Ok || servers.Value is null)
@@ -357,7 +367,6 @@ public sealed class CallEngine
         var connected = await media.ConnectAsync(servers.Value.IceServers ?? [], cameraless);
         if (!Still(callId))
         {
-            media.Close();
             return;
         }
         if (!connected)
@@ -372,7 +381,6 @@ public sealed class CallEngine
         var sdp = await media.CreateOfferAsync();
         if (!Still(callId))
         {
-            media.Close();
             return;
         }
         if (sdp is null || !await socket.TrySend(ClientFrames.CallOffer(callId, chatId, sdp, video)))
@@ -381,22 +389,25 @@ public sealed class CallEngine
             Finish(callId, "failed", say: null);
             return;
         }
-        Described(callId);
-        RingGuard(callId, outgoing: true);
+        if (Still(callId))
+        {
+            Described(callId);
+            RingGuard(callId, outgoing: true);
+        }
     }
 
     /// <summary>Answer the call this device is ringing with: the microphone, the servers, the offer in, the answer out.</summary>
     public async Task AnswerAsync()
     {
-        if (Call is not { Stage: CallStage.Incoming } call || offerSdp is not { } offer)
+        if (answering || Call is not { Stage: CallStage.Incoming } call || offerSdp is not { } offer)
         {
             return;
         }
+        answering = true;
         var callId = call.CallId;
         var grant = await media.OpenAsync(call.Video);
         if (!Still(callId))
         {
-            media.Close();
             return;
         }
         if (grant == MediaGrant.None)
@@ -409,7 +420,6 @@ public sealed class CallEngine
         var servers = await iceServers(CancellationToken.None);
         if (!Still(callId))
         {
-            media.Close();
             return;
         }
         IReadOnlyList<IceServerDto> list = [];
@@ -428,7 +438,6 @@ public sealed class CallEngine
         var connected = await media.ConnectAsync(list, cameraless);
         if (!Still(callId))
         {
-            media.Close();
             return;
         }
         if (!connected)
@@ -450,7 +459,11 @@ public sealed class CallEngine
             HangUp("failed");
             return;
         }
-        await RemoteIsSetAsync();
+        await RemoteIsSetAsync(callId);
+        if (!Still(callId))
+        {
+            return;
+        }
         var sdp = await media.CreateAnswerAsync();
         if (!Still(callId))
         {
@@ -493,12 +506,13 @@ public sealed class CallEngine
     /// <summary>The app is going: the reason its stage means, said once — nothing runs after this to try again.</summary>
     public async Task LeaveAsync()
     {
-        if (Call is not { Stage: not CallStage.Ended } call)
+        var closing = Teardown();
+        if (Call is { Stage: not CallStage.Ended } call)
         {
-            return;
+            Clear();
+            await socket.TrySend(ClientFrames.CallEnd(call.CallId, CallText.UnloadReason(call)));
         }
-        await socket.TrySend(ClientFrames.CallEnd(call.CallId, CallText.UnloadReason(call)));
-        Teardown();
+        await closing;
     }
 
     public void ToggleMute()
@@ -547,7 +561,7 @@ public sealed class CallEngine
         {
             return;
         }
-        Teardown();
+        _ = Teardown();
         offerSdp = sdp;
         media.Ring(RingTone.Incoming);
         Set(new CallState(callId, chatId, fromUserId, Outgoing: false, video, CallStage.Incoming, Camera: video));
@@ -581,7 +595,11 @@ public sealed class CallEngine
             Finish(callId, "failed", say: "failed");
             return;
         }
-        await RemoteIsSetAsync();
+        await RemoteIsSetAsync(callId);
+        if (!Still(callId))
+        {
+            return;
+        }
         media.StopRinging();
         Change(callId, held => held with { Stage = CallStage.Connecting, Taken = true });
         // The caller owes itself the callee's guard: nothing ends an answered call that never comes up for a minute.
@@ -614,17 +632,17 @@ public sealed class CallEngine
     /// just long enough that a frame still in flight for it cannot start it again. <paramref name="say"/> is for the
     /// SERVER — only the protocol's four reasons — and null when the server said so first or never heard of the call.
     /// </summary>
-    private void Finish(string callId, string shown, string? say)
+    private void Finish(string callId, string shown, string? say, bool interrupted = false)
     {
-        if (Call is not { } call || call.CallId != callId)
+        if (Call is not { Stage: not CallStage.Ended } call || call.CallId != callId)
         {
             return;
         }
+        _ = Teardown(interrupted && call is { Stage: CallStage.Talking, Video: false });
         if (say is not null)
         {
             _ = SayRetryingAsync(ClientFrames.CallEnd(callId, say));
         }
-        Teardown();
         recentlyEnded.Enqueue(callId);
         while (recentlyEnded.Count > Remembered)
         {
@@ -634,17 +652,17 @@ public sealed class CallEngine
         Linger(callId);
     }
 
-    private void Teardown()
+    private Task Teardown(bool playInterruptionCue = false)
     {
         guard?.Cancel();
         guard = null;
-        media.StopRinging();
-        media.Close();
         early.Clear();
         unsent.Clear();
         offerSdp = null;
+        answering = false;
         remoteSet = false;
         described = false;
+        return media.CloseAsync(playInterruptionCue);
     }
 
     private void Clear()
@@ -726,13 +744,17 @@ public sealed class CallEngine
     }
 
     /// <summary>The remote description is in: everything held back goes in now, in the order it came.</summary>
-    private async Task RemoteIsSetAsync()
+    private async Task RemoteIsSetAsync(string callId)
     {
         remoteSet = true;
         var held = early.ToArray();
         early.Clear();
         foreach (var candidate in held)
         {
+            if (!Still(callId))
+            {
+                return;
+            }
             await media.AddCandidateAsync(candidate);
         }
     }

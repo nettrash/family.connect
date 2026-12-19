@@ -152,7 +152,13 @@ public sealed partial class MainWindow : Window
         // The calls of this server: its frames in, on this thread, and the card and the chats told of every change.
         var engine = new FamilyConnect.App.Logic.CallEngine(next.Socket, ct => next.Api.IceServers(ct), callMedia);
         calls = engine;
-        onCall = frame => DispatcherQueue.TryEnqueue(() => engine.Hear(frame));
+        onCall = frame => DispatcherQueue.TryEnqueue(() =>
+        {
+            if (calls == engine)
+            {
+                engine.Hear(frame);
+            }
+        });
         next.Router.Call += onCall;
         engine.Changed += () => DispatcherQueue.TryEnqueue(() => ShowCall(engine));
         callCard.Attach(next, engine);
