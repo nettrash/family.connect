@@ -1323,6 +1323,9 @@ fn apply_frame(wiring: &Wiring, frame: ServerFrame) -> Option<ClientFrame> {
         ..
     } = wiring;
     let session = *session;
+    if !live.is_live(session) {
+        return None;
+    }
     let token = token.as_str();
     let refresh = || {
         let live = live.clone();
