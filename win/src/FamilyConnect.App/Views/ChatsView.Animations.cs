@@ -94,7 +94,6 @@ public sealed partial class ChatsView
                 Foreground = new SolidColorBrush(Microsoft.UI.Colors.White),
             },
         });
-        AutomationProperties.SetName(frame, say.Get("GIF"));
         if (video.HasPreview)
         {
             _ = ShowPictureAsync(poster, video, preview: true);
@@ -141,6 +140,7 @@ public sealed partial class ChatsView
             }
         };
         frame.Tapped += (_, _) => OpenViewer((AttachmentDto[])[video], 0);
+        OpensFromTheKeyboard(frame, say.Get("GIF"), () => OpenViewer((AttachmentDto[])[video], 0));
         return frame;
     }
 

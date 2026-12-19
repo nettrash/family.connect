@@ -5,6 +5,7 @@ using FamilyConnect.Core.Protocol;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 
 namespace FamilyConnect.App;
@@ -465,6 +466,27 @@ public sealed partial class MainWindow : Window
         Nav.MenuItems.Add(boardItem);
         Nav.MenuItems.Add(familyItem);
         Nav.FooterMenuItems.Add(settingsItem);
+        // The Mac's ⌘, and ⇧⌘B (#234), from anywhere in the window — but only where the rail is: not on the sign-in, door
+        // or waiting screens, which have nowhere to go.
+        void Shortcut(NavigationViewItem item, Windows.System.VirtualKey key, Windows.System.VirtualKeyModifiers modifiers, string keys, string words)
+        {
+            var accelerator = new KeyboardAccelerator { Key = key, Modifiers = modifiers };
+            accelerator.Invoked += (_, args) =>
+            {
+                if (!Nav.IsPaneVisible)
+                {
+                    return;
+                }
+                args.Handled = true;
+                Nav.SelectedItem = item;
+            };
+            Nav.KeyboardAccelerators.Add(accelerator);
+            ToolTipService.SetToolTip(item, Shortcuts.Tooltip(words, keys));
+        }
+        Nav.KeyboardAcceleratorPlacementMode = KeyboardAcceleratorPlacementMode.Hidden;
+        // 0xBC is the comma key (VK_OEM_COMMA), which VirtualKey has no name for.
+        Shortcut(settingsItem, (Windows.System.VirtualKey)0xBC, Windows.System.VirtualKeyModifiers.Control, Shortcuts.Settings, say.Get("Settings"));
+        Shortcut(boardItem, Windows.System.VirtualKey.B, Windows.System.VirtualKeyModifiers.Control | Windows.System.VirtualKeyModifiers.Shift, Shortcuts.Board, say.Get("Board"));
         Nav.SelectionChanged += (_, args) =>
         {
             if (selecting)

@@ -221,13 +221,13 @@ public sealed partial class ChatsView
             HorizontalAlignment = HorizontalAlignment.Left,
             Background = new ImageBrush { ImageSource = drawn.Picture, Stretch = Stretch.Fill },
         };
-        AutomationProperties.SetName(card, source);
         card.Tapped += (_, e) =>
         {
             // The picture's own gesture: not the balloon's, nor the start of a link's wait.
             e.Handled = true;
             OpenDrawing(drawn);
         };
+        OpensFromTheKeyboard(card, source, () => OpenDrawing(drawn));
         return card;
     }
 

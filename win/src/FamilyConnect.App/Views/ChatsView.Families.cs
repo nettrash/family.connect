@@ -252,7 +252,11 @@ public sealed partial class ChatsView
             buttons.Children.Add(join);
             buttons.Children.Add(decline);
             var body = new StackPanel { Spacing = 10 };
-            var heading = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
+            // The words wrap in what the icon leaves: in a horizontal StackPanel they were given all the width they asked
+            // for, and a 300-pixel list cut them off mid-sentence (#234).
+            var heading = new Grid { ColumnSpacing = 10 };
+            heading.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            heading.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             heading.Children.Add(new FontIcon
             {
                 Glyph = "",
@@ -260,6 +264,7 @@ public sealed partial class ChatsView
                 VerticalAlignment = VerticalAlignment.Top,
                 Foreground = (Brush)resources["AccentTextFillColorPrimaryBrush"],
             });
+            Grid.SetColumn(words, 1);
             heading.Children.Add(words);
             body.Children.Add(heading);
             body.Children.Add(buttons);
