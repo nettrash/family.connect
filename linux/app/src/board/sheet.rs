@@ -168,7 +168,7 @@ fn open(
         lines_box.add_css_class("boxed-list");
         lines_box.set_selection_mode(gtk::SelectionMode::None);
         lines.add(&lines_box);
-        let add = ui::button_row(say.get("Add a thing"), false, {
+        let add = ui::button_row(say.get("Add a Thing"), false, {
             let (lines_box, draft, rejudge, line_hooks) = (
                 lines_box.clone(),
                 Rc::clone(&draft),

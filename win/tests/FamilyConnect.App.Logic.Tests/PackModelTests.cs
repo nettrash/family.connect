@@ -436,7 +436,7 @@ public class PackModelTests : IDisposable
         Assert.Equal(label, sent.RootElement.GetProperty("label").GetString());
     }
 
-    /// <summary>"Add to family stickers" on a sent sticker carries the label it was given, too.</summary>
+    /// <summary>"Add to Family Stickers" on a sent sticker carries the label it was given, too.</summary>
     [Fact]
     public async Task ASentStickerIsAddedWithTheLabelItWasGiven()
     {
@@ -564,7 +564,7 @@ public class PackModelTests : IDisposable
     }
 
     /// <summary>
-    /// "Add to family stickers" on a sticker somebody SENT: the message's own bytes, uploaded again
+    /// "Add to Family Stickers" on a sticker somebody SENT: the message's own bytes, uploaded again
     /// unprepared and claimed — read as the original even where the attachment says it has a preview.
     /// </summary>
     [Fact]

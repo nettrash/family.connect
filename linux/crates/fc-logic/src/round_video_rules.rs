@@ -653,12 +653,12 @@ pub fn refusal(
         |page: SettingsPage| (access != CapabilityAccess::NotDeclaredByApp).then_some(page);
     match refused {
         RecorderRefusal::Camera => (
-            say.get("Family needs permission to use your camera. Turn it on in Settings.")
+            say.get("Family Connect needs permission to use your camera. Turn it on in your system's privacy settings.")
                 .to_string(),
             offered(SettingsPage::Camera),
         ),
         RecorderRefusal::Microphone => (
-            say.get("Family needs permission to use your microphone. Turn it on in Settings.")
+            say.get("Family Connect needs permission to use your microphone. Turn it on in your system's privacy settings.")
                 .to_string(),
             offered(SettingsPage::Microphone),
         ),

@@ -3,7 +3,7 @@ using FamilyConnect.Core.Protocol;
 
 namespace FamilyConnect.App.Logic;
 
-/// <summary>Which of the endpoint's two forms a recording's "Show text" uses (docs/protocol.md, "Transcripts on request").</summary>
+/// <summary>Which of the endpoint's two forms a recording's "Show Text" uses (docs/protocol.md, "Transcripts on request").</summary>
 public enum TranscriptForm
 {
     /// <summary>Neither: nothing is offered.</summary>

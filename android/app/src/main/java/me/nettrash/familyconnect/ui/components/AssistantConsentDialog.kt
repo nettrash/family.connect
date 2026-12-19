@@ -63,7 +63,7 @@ fun AssistantConsentDialog(
      */
     lookupProviders: List<String> = emptyList(),
     /**
-     * Records BOTH consents ("Agree With Lookups"), or the lookup consent
+     * Records BOTH consents ("Agree with lookups"), or the lookup consent
      * alone when [assistantAgreed]. Null means this screen cannot record
      * it, and then no lookup part is drawn.
      */

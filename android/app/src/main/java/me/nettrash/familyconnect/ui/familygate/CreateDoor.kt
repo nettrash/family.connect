@@ -11,7 +11,7 @@ package me.nettrash.familyconnect.ui.familygate
 
 /** What the gate draws in the create card's place. */
 enum class CreateDoor {
-    /** "Join Another Family…": there is no create card at all. */
+    /** "Join another family…": there is no create card at all. */
     HIDDEN,
 
     /**

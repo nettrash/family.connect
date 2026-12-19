@@ -1,6 +1,6 @@
 //! The top-bar icon's menu as `com.canonical.dbusmenu` describes it (shell-design §16.2) — pure:
 //! the layout tree, each item's properties and what a click on an id means, with no bus. The Mac's
-//! three items (`tray_rules::TrayItem`: Open Family Connect · Settings… · — · Quit Family Connect)
+//! three items (`tray_rules::TrayItem`: Open Family Connect · Settings · — · Quit Family Connect)
 //! under a root, ids fixed for the process: the menu never changes while the app runs (the
 //! language is read once at start-up, §23), so the layout's revision never moves.
 //!
@@ -260,7 +260,7 @@ mod tests {
             rows,
             vec![
                 (1, "Open Family Connect".to_string()),
-                (2, "Settings…".to_string()),
+                (2, "Settings".to_string()),
                 (3, "separator".to_string()),
                 (4, "Quit Family Connect".to_string()),
             ]
@@ -301,7 +301,7 @@ mod tests {
         let separator = glib::VariantDict::new(Some(&children[2].child_value(1)));
         assert!(!separator.contains("type"));
         let (id, text, _) = read(&menu.layout(2, -1, &[]).unwrap().child_value(1));
-        assert_eq!((id, text.as_str()), (2, "Settings…"));
+        assert_eq!((id, text.as_str()), (2, "Settings"));
         assert!(menu.layout(42, -1, &[]).is_none());
         assert_eq!(
             menu.property(4, "label")

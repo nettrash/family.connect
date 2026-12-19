@@ -187,16 +187,6 @@
       "sr-Latn": "Opis stikera može da ima najviše %lld znaka.",
       "zh-Hans": "贴纸的说明最多 %lld 个字符。"
     },
-    "Add Event": {
-      "de": "Termin hinzufügen",
-      "es": "Añadir evento",
-      "fr": "Ajouter un évènement",
-      "ja": "イベントを追加",
-      "ru": "Добавить событие",
-      "sr": "Додај догађај",
-      "sr-Latn": "Dodaj događaj",
-      "zh-Hans": "添加活动"
-    },
     "Animated stickers must be WebP.": {
       "de": "Animierte Sticker müssen WebP sein.",
       "es": "Los stickers animados tienen que ser WebP.",
@@ -517,7 +507,7 @@
       "sr-Latn": "Otvori Family Connect",
       "zh-Hans": "打开 Family Connect"
     },
-    "Open file": {
+    "Open File": {
       "de": "Datei öffnen",
       "es": "Abrir archivo",
       "fr": "Ouvrir le fichier",
@@ -627,7 +617,7 @@
       "sr-Latn": "Bezbednost za %@",
       "zh-Hans": "%@ 的安全"
     },
-    "Save as…": {
+    "Save As…": {
       "de": "Speichern unter …",
       "es": "Guardar como…",
       "fr": "Enregistrer sous…",
@@ -667,7 +657,7 @@
       "sr-Latn": "Rezultati pretrage",
       "zh-Hans": "搜索结果"
     },
-    "Show in folder": {
+    "Show in Folder": {
       "de": "Im Ordner anzeigen",
       "es": "Mostrar en la carpeta",
       "fr": "Afficher dans le dossier",

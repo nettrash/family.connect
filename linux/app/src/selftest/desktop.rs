@@ -1782,7 +1782,7 @@ async fn tray_with_watcher(
     use fc_core::text::string_catalog::StringCatalog;
     let labels = [
         say.get("Open Family Connect").to_string(),
-        say.get("Settings…").to_string(),
+        say.get("Settings").to_string(),
         say.get("Quit Family Connect").to_string(),
     ];
     let in_order = {

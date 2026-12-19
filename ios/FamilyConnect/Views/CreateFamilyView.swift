@@ -143,8 +143,14 @@ struct CreateFamilyView: View {
                 // in (docs/protocol.md, "Starting a family").
                 model.errorText = String(localized: "This server doesn't take new families.")
             } catch APIError.conflict(let code, let message) {
+                #if os(macOS)
+                // A Mac has no pull to refresh (#221).
+                let alreadyIn = String(localized: "You're already in a family.")
+                #else
+                let alreadyIn = String(localized: "You're already in a family. Pull to refresh.")
+                #endif
                 model.errorText = code == "already_in_family"
-                    ? String(localized: "You're already in a family. Pull to refresh.")
+                    ? alreadyIn
                     : (message ?? String(localized: "The server rejected that name."))
             } catch {
                 model.errorText = String(localized: "Can't reach the server. Try again.")

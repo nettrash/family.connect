@@ -2,7 +2,7 @@
 //  BackdropDoor.swift
 //  FamilyConnect
 //
-//  What "Draw a backdrop" is on one event: there or not, and whether the
+//  What "Draw a Backdrop" is on one event: there or not, and whether the
 //  author is asked the consent question first (docs/protocol.md, "Board"
 //  and "Consenting to the assistant").
 //

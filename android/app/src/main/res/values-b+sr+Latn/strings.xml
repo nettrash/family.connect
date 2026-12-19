@@ -182,7 +182,7 @@
     <string name="s_your_family">Tvoja porodica</string>
     <string name="s_your_other_devices_will_be_signed_out_this_one_stays_signe">Ostali tvoji uređaji biće odjavljeni. Ovaj ostaje prijavljen.</string>
     <string name="e_action_failed">Radnja nije uspela</string>
-    <string name="e_already_in_family">Već si u porodici — povuci da osvežiš</string>
+    <string name="e_already_in_family">Već si u porodici.</string>
     <string name="e_already_in_that_family">Već si u toj porodici.</string>
     <string name="e_change_password_failed">Lozinka nije promenjena.</string>
     <string name="e_change_policy_failed">Pravilo nije promenjeno</string>

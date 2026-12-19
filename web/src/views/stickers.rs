@@ -9,7 +9,7 @@
 //!   animated one moves, which an `<img>` does by itself;
 //! - the PANEL the composer opens: the family's pack as a grid, where one
 //!   click sends — no caption, nothing to confirm;
-//! - a sticker SHOWN LARGER, with "Add to family stickers" when the pack
+//! - a sticker SHOWN LARGER, with "Add to Family Stickers" when the pack
 //!   does not hold it;
 //! - the pack ON THE FAMILY SCREEN, where it is added to and removed from.
 //!
@@ -336,7 +336,7 @@ pub struct ViewProps {
     pub on_action: Callback<Action>,
 }
 
-/// A sticker shown larger — and "Add to family stickers" when the family's
+/// A sticker shown larger — and "Add to Family Stickers" when the family's
 /// pack does not hold it. "Holds it" is decided HERE, from bytes this tab
 /// already has: nothing on the wire names the item a message was sent
 /// from. A wrong guess costs nothing — the server answers a claim of bytes
@@ -457,7 +457,7 @@ pub fn sticker_view(props: &ViewProps) -> Html {
             <div class="dialog-actions">
                 if props.offered && *in_pack == Some(false) {
                     <button class="primary" disabled={busy || too_long.is_some()} onclick={keep}>
-                        { if busy { t("Adding…") } else { t("Add to family stickers") } }
+                        { if busy { t("Adding…") } else { t("Add to Family Stickers") } }
                     </button>
                 }
                 <button class="secondary" disabled={*asked}
@@ -1261,7 +1261,7 @@ mod tests {
         }
     }
 
-    /// Shown larger, a sticker offers "Add to family stickers" only when
+    /// Shown larger, a sticker offers "Add to Family Stickers" only when
     /// the pack does not hold it — decided from the BYTES, since nothing on
     /// the wire says which item a message was sent from.
     #[wasm_bindgen_test]
@@ -1286,7 +1286,7 @@ mod tests {
         settle().await;
         assert_eq!(count(&root, ".chat-sticker-stage img"), 1, "drawn larger");
         assert_eq!(count(&root, add), 1, "{}", text(&root));
-        assert!(text(&root).contains("Add to family stickers"));
+        assert!(text(&root).contains("Add to Family Stickers"));
         click(&root, add);
         settle().await;
         assert!(

@@ -161,7 +161,7 @@ fn a_recording_is_refused_for_the_slots_reasons_in_the_slots_order() {
 fn a_microphone_refusal_offers_settings_only_where_a_switch_there_can_help() {
     let say = common::english();
     let permission =
-        Some("Family needs permission to use your microphone. Turn it on in Settings.".to_string());
+        Some("Family Connect needs permission to use your microphone. Turn it on in your system's privacy settings.".to_string());
     assert_eq!(
         (permission.clone(), true),
         voice_notes::microphone_refusal(CapabilityAccess::DeniedByUser, &say)

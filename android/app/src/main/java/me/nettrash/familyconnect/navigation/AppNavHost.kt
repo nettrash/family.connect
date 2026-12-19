@@ -75,10 +75,10 @@ object Routes {
     const val AUTH = "auth"
     const val FAMILY_GATE = "family_gate"
 
-    /** "New Family…" — the create card, from inside the app (docs/protocol.md, "Several families"). */
+    /** "New family…" — the create card, from inside the app (docs/protocol.md, "Several families"). */
     const val NEW_FAMILY = "new_family"
 
-    /** "Join Another Family…" — the join card, from inside the app. */
+    /** "Join another family…" — the join card, from inside the app. */
     const val JOIN_FAMILY = "join_family"
     const val WAITING = "waiting"
     const val CHAT_LIST = "chat_list"

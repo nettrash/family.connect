@@ -404,7 +404,7 @@ data class SettingsState(
     /**
      * Whether the caller holds an ACTIVE subscription (`subscription.active`
      * on `GET /me`). Only with it may this app offer "Create a family" and
-     * "New Family…" on a server that charges: the app sells nothing, it
+     * "New family…" on a server that charges: the app sells nothing, it
      * only reads what was bought elsewhere.
      */
     val subscriptionActive: Boolean = false,

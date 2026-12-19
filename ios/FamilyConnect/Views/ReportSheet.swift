@@ -257,7 +257,7 @@ struct AssistantReportSheet: View {
                     }
                 }
             }
-            .navigationTitle(Text("Report this reply", comment: "Assistant report sheet title"))
+            .navigationTitle(Text("Report This Reply", comment: "Assistant report sheet title"))
             .inlineNavigationTitle()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

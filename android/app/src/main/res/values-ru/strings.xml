@@ -127,7 +127,7 @@
     <string name="s_your_family">Твоя семья</string>
     <string name="s_your_other_devices_will_be_signed_out_this_one_stays_signe">На других твоих устройствах сессия завершится. Это останется в системе.</string>
     <string name="e_action_failed">Не удалось выполнить</string>
-    <string name="e_already_in_family">Ты уже в семье — потяни, чтобы обновить</string>
+    <string name="e_already_in_family">Ты уже в семье.</string>
     <string name="e_already_in_that_family">Ты уже в этой семье.</string>
     <string name="e_change_password_failed">Не удалось сменить пароль.</string>
     <string name="e_change_policy_failed">Не удалось изменить правило</string>

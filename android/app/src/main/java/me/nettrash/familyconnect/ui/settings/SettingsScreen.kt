@@ -116,9 +116,9 @@ import me.nettrash.familyconnect.ui.components.PasswordField
 fun SettingsScreen(
     onBack: () -> Unit,
     onManageFamily: () -> Unit,
-    /** "New Family…" — the way in to another family (docs/protocol.md, "Several families"). */
+    /** "New family…" — the way in to another family (docs/protocol.md, "Several families"). */
     onNewFamily: () -> Unit = {},
-    /** "Join Another Family…". */
+    /** "Join another family…". */
     onJoinFamily: () -> Unit = {},
     onOpenStatistics: () -> Unit,
     onLoggedOut: () -> Unit,

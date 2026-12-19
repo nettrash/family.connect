@@ -124,7 +124,7 @@
     <string name="s_your_family">你的家庭</string>
     <string name="s_your_other_devices_will_be_signed_out_this_one_stays_signe">你的其他设备会退出登录，本设备保持登录。</string>
     <string name="e_action_failed">操作失败</string>
-    <string name="e_already_in_family">你已经在一个家庭中了——下拉刷新</string>
+    <string name="e_already_in_family">你已经在一个家庭中了。</string>
     <string name="e_already_in_that_family">你已经在这个家庭中了。</string>
     <string name="e_change_password_failed">无法更改你的密码。</string>
     <string name="e_change_policy_failed">无法更改加入方式</string>

@@ -1,4 +1,4 @@
-//! "Draw a backdrop" is asked about exactly as a `/draw` is (docs/protocol.md, "Consenting to the
+//! "Draw a Backdrop" is asked about exactly as a `/draw` is (docs/protocol.md, "Consenting to the
 //! assistant", amended 2026-09-30) — `BackdropConsent.cs`: the event's title is the author's own
 //! words going to the model, so the server answers `assistant_consent_required` (403) and sends
 //! nothing until the author has agreed.
@@ -15,7 +15,7 @@ use fc_core::protocol::{ApiError, AttachmentDto, error_codes};
 
 use crate::consented_ask;
 
-/// How a click on "Draw a backdrop" ended.
+/// How a click on "Draw a Backdrop" ended.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Outcome {
     /// The new picture, when one was drawn.

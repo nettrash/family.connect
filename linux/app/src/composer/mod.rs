@@ -1972,7 +1972,7 @@ impl Composer {
                 Err(refusal) => {
                     crate::fc_info!("location: none ({refusal:?})");
                     composer.notice(if refusal == crate::attachments::location_portal::Refusal::Denied {
-                        say.get("Family needs permission to use your location. Turn it on in Settings.")
+                        say.get("Family Connect needs permission to use your location. Turn it on in your system's privacy settings.")
                     } else {
                         say.get("Could not find your location.")
                     });

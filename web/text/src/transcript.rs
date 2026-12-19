@@ -1,7 +1,7 @@
 //! The text of a recording, on request (docs/protocol.md, "Transcripts on
 //! request"; issue #62).
 //!
-//! A member presses "Show text" under a voice note, an audio file or a
+//! A member presses "Show Text" under a voice note, an audio file or a
 //! video, and the recording's sound goes to the server's transcription
 //! deployment: its STORED bytes where the server sends them as they are, and
 //! otherwise sound this device takes out of the file it holds and sends with
@@ -158,7 +158,7 @@ pub fn source(recording: &Recording, max_bytes: i64) -> Option<Source> {
     }
 }
 
-/// Is "Show text" drawn under this recording, for this member?
+/// Is "Show Text" drawn under this recording, for this member?
 pub fn offers_show_text(server: &Server, asking: &Asking, recording: &Recording) -> bool {
     server.transcribe
         && assistant_consent::is_available(server.processor)
@@ -238,7 +238,7 @@ impl Failure {
 
     /// Whether this failure has run out by `now_ms`. Only a used-up month
     /// does, when it renews: the server takes the request again from then,
-    /// and the line is back to "Show text" (docs/protocol.md, "Transcripts
+    /// and the line is back to "Show Text" (docs/protocol.md, "Transcripts
     /// on request").
     pub fn lapsed(&self, now_ms: f64) -> bool {
         matches!(self, Failure::AllowanceUsed { renews_at_ms, .. } if now_ms >= *renews_at_ms as f64)
@@ -292,7 +292,7 @@ pub enum State {
     Asking,
     /// The text, under the player.
     Shown(Transcript),
-    /// Folded away by "Hide text" — still held, so showing it again asks
+    /// Folded away by "Hide Text" — still held, so showing it again asks
     /// nobody.
     Hidden(Transcript),
     Failed(Failure),
@@ -308,7 +308,7 @@ impl State {
     }
 }
 
-/// What pressing "Show text" has to do.
+/// What pressing "Show Text" has to do.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Ask {
     /// Send the request: nothing is held, or the last try failed.
@@ -335,7 +335,7 @@ impl Transcripts {
         self.by_attachment.get(&attachment_id)
     }
 
-    /// "Show text" pressed.
+    /// "Show Text" pressed.
     pub fn ask(&mut self, attachment_id: i64) -> Ask {
         match self.by_attachment.get(&attachment_id) {
             Some(State::Asking) => Ask::Busy,
@@ -369,7 +369,7 @@ impl Transcripts {
         self.by_attachment.remove(&attachment_id);
     }
 
-    /// "Hide text" pressed: the text folds away and is kept.
+    /// "Hide Text" pressed: the text folds away and is kept.
     pub fn hide(&mut self, attachment_id: i64) {
         if let Some(State::Shown(transcript)) = self.by_attachment.get(&attachment_id) {
             let transcript = transcript.clone();

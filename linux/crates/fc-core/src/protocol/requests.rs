@@ -866,7 +866,7 @@ pub struct AssistantDto {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub processor: Option<String>,
     /// Whether this server can turn a recording into text — the whole of the capability check
-    /// for "Show text" (docs/protocol.md, "Transcripts on request"). Absent on an older server,
+    /// for "Show Text" (docs/protocol.md, "Transcripts on request"). Absent on an older server,
     /// which reads as false.
     #[serde(default)]
     pub transcribe: bool,

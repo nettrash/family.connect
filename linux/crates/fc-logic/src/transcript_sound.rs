@@ -42,7 +42,7 @@ use crate::media_encoding::transcode_ceiling;
 use crate::media_encoding::{self, AacEncoding};
 use crate::transcode_attempts::{self, AttemptEnd, AttemptFailure, Attempted, OperationCanceled};
 
-/// Which of the endpoint's two forms a recording's "Show text" uses (docs/protocol.md,
+/// Which of the endpoint's two forms a recording's "Show Text" uses (docs/protocol.md,
 /// "Transcripts on request").
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum TranscriptForm {
@@ -525,7 +525,7 @@ pub async fn sound_track(
     })
 }
 
-/// The [`SoundSource`] a "Show text" hands the transcript model on a device that makes sound
+/// The [`SoundSource`] a "Show Text" hands the transcript model on a device that makes sound
 /// (Windows' `ChatsView.AskTranscriptAsync`): `max_bytes` and the attachment's stated length, and
 /// [`sound_track`] as the way of making it. A cancel answers `Err` — it is never read, because
 /// the model has let go of the click by then.

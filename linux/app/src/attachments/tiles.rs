@@ -131,7 +131,7 @@ pub fn media_block(message: &MessageDto, own: bool) -> gtk::Widget {
             grid.attach(&cell, (at % 2) as i32, (at / 2) as i32, 1, 1);
         }
         column.append(&grid);
-        // Each video of the pile gets its own "Show text" under it, numbered when there are
+        // Each video of the pile gets its own "Show Text" under it, numbered when there are
         // several (the Mac's `TranscriptDoor.pileVideos`).
         let videos: Vec<&AttachmentDto> = looked.iter().filter(|a| a.kind == "video").collect();
         let numbered = videos.len() > 1;

@@ -329,7 +329,7 @@ mod tests {
         assert_eq!(german.language(), "de");
         assert_eq!(german.get("Start when I log in"), "Beim Anmelden starten");
         // A sentence of the apps' own catalogue, through the same table.
-        assert_eq!(german.get("Settings…"), "Einstellungen …");
+        assert_eq!(german.get("Settings"), "Einstellungen");
         let serbian = Catalogue::load(&tables(), "sr-Latn");
         assert_eq!(serbian.get("Main Menu"), "Glavni meni");
         // A key no table holds reads as itself: the key is the English.

@@ -190,7 +190,7 @@ struct SettingsView: View {
                 }
             }
             .confirmationDialog(
-                "Log out?",
+                "Log Out?",
                 isPresented: Bindable(model).confirmLogout,
                 titleVisibility: .visible
             ) {

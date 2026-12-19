@@ -541,7 +541,7 @@ class NoteDialogTest {
             )
         }
 
-        compose.onNodeWithText("Add to Calendar").assertIsDisplayed()
+        compose.onNodeWithText("Add to calendar").assertIsDisplayed()
         compose.onAllNodesWithText("Draw a backdrop").assertCountEquals(0)
         assertThat(asked).isEqualTo(0)
     }
@@ -745,6 +745,6 @@ class NoteDialogTest {
 
         compose.onAllNodesWithText("Draw a backdrop").assertCountEquals(0)
         // The calendar copy is still there: it needs no server at all.
-        compose.onNodeWithText("Add to Calendar").assertIsDisplayed()
+        compose.onNodeWithText("Add to calendar").assertIsDisplayed()
     }
 }

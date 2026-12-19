@@ -287,16 +287,6 @@
       "sr-Latn": "Korisničko ime može da sadrži samo slova, cifre, „_“ i „.“.",
       "zh-Hans": "用户名只能使用字母、数字、“_”和“.”。"
     },
-    "Add Event": {
-      "de": "Termin hinzufügen",
-      "es": "Añadir evento",
-      "fr": "Ajouter un évènement",
-      "ja": "イベントを追加",
-      "ru": "Добавить событие",
-      "sr": "Додај догађај",
-      "sr-Latn": "Dodaj događaj",
-      "zh-Hans": "添加活动"
-    },
     "Add Sticker…": {
       "de": "Sticker hinzufügen …",
       "en": "Add Sticker…",
@@ -308,9 +298,9 @@
       "sr-Latn": "Dodaj stiker…",
       "zh-Hans": "添加贴纸…"
     },
-    "Add to family stickers": {
+    "Add to Family Stickers": {
       "de": "Zu den Familien-Stickern hinzufügen",
-      "en": "Add to family stickers",
+      "en": "Add to Family Stickers",
       "es": "Añadir a los stickers de la familia",
       "fr": "Ajouter aux autocollants de la famille",
       "ja": "家族のステッカーに追加",

@@ -421,7 +421,7 @@ struct MacFamilyView: View {
                         // protocol has removing a member, resetting a
                         // password and closing the family, not deleting
                         // somebody else's message.
-                        Button("Mark as handled") { resolve(report) }
+                        Button("Mark as Handled") { resolve(report) }
                             .disabled(busy || resolvingReports.contains(report.id))
                     }
                 }
@@ -561,7 +561,8 @@ struct MacFamilyView: View {
                             .background(.tint.opacity(0.15), in: Capsule())
                     }
                     if !member.isCurrentUser {
-                        Button("Message") { openDirect(member) }
+                        // A verb: "Message" alone translates as the noun (#221).
+                        Button("Send Message") { openDirect(member) }
                         // NOT owner tools, unlike everything below: the
                         // whole point of these two is a member with no
                         // other recourse, and the person they need them for

@@ -45,18 +45,19 @@ pub enum AttachItem {
 }
 
 impl AttachItem {
-    /// What the line says, in the reader's language.
+    /// What the line says, in the reader's language. "…" marks a line that asks for more before
+    /// anything is sent — a picker or a sheet (#221).
     pub fn label(self) -> &'static str {
         match self {
-            AttachItem::PhotoOrVideo => t("Photo or Video"),
+            AttachItem::PhotoOrVideo => t("Photo or Video…"),
             AttachItem::AssistantPhoto => t("Show the Assistant a Photo…"),
-            AttachItem::File => t("File"),
+            AttachItem::File => t("File…"),
             AttachItem::Paste => t("Paste"),
             AttachItem::RecordVoice => t("Record Voice Message"),
             AttachItem::RecordVideo => t("Record Video Message"),
             AttachItem::AskAssistant => t("Ask the Assistant"),
             AttachItem::Location => t("Location"),
-            AttachItem::Poll => t("Poll"),
+            AttachItem::Poll => t("Poll…"),
         }
     }
 
@@ -270,7 +271,7 @@ mod tests {
             assert!(!item.label().is_empty());
             assert!(!item.icon().is_empty());
         }
-        assert_eq!(File.label(), "File");
-        assert_eq!(PhotoOrVideo.label(), "Photo or Video");
+        assert_eq!(File.label(), "File…");
+        assert_eq!(PhotoOrVideo.label(), "Photo or Video…");
     }
 }

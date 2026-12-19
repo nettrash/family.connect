@@ -1862,7 +1862,7 @@ struct ConversationView: View {
                 voice.otherAction()
                 showPhotoPicker = true
             } label: {
-                Label("Photo or Video", systemImage: "photo.on.rectangle")
+                Label("Photo or Video…", systemImage: "photo.on.rectangle")
             }
         case .assistantPhoto:
             // In the assistant's chat this door NAMES what it does. The
@@ -1891,7 +1891,7 @@ struct ConversationView: View {
                 voice.otherAction()
                 showFilePicker = true
             } label: {
-                Label("File", systemImage: "doc")
+                Label("File…", systemImage: "doc")
             }
         case .paste:
             // Inside the menu on purpose: the guard on the menu disables
@@ -1960,7 +1960,7 @@ struct ConversationView: View {
                 voice.otherAction()
                 showPollComposer = true
             } label: {
-                Label("Poll", systemImage: "chart.bar")
+                Label("Poll…", systemImage: "chart.bar")
             }
         }
     }
@@ -4607,10 +4607,7 @@ struct DayPill: View {
     }
 
     private var label: String {
-        let calendar = Calendar.current
-        if calendar.isDateInToday(day) { return String(localized: "Today") }
-        if calendar.isDateInYesterday(day) { return String(localized: "Yesterday") }
-        return day.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day())
+        DayPillText.label(for: day)
     }
 }
 

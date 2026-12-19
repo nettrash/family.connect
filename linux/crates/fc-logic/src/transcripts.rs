@@ -20,7 +20,7 @@ use crate::paid_families;
 use crate::transcript_sound::{self, SoundSource, SuppliedSound, TranscriptForm};
 
 /// Who may ask for the text of which recording, and what a failed ask says (docs/protocol.md,
-/// "Transcripts on request", issue #62). One place, because the bubble that offers "Show text" and
+/// "Transcripts on request", issue #62). One place, because the bubble that offers "Show Text" and
 /// the rule the server enforces must not drift apart: an offer the server then refuses is a button
 /// that lies.
 ///
@@ -138,7 +138,7 @@ pub mod transcript_rules {
         }
     }
 
-    /// The whole decision for one recording's "Show text": a server that transcribes, the rule,
+    /// The whole decision for one recording's "Show Text": a server that transcribes, the rule,
     /// and a form to ask in ([`form`]). Text this device already HOLDS (`held`) is always shown —
     /// it was given to this member, and showing it sends nothing anywhere. `extracts`: whether
     /// this device can make the sound itself; without it only the stored form is offered.
@@ -227,11 +227,11 @@ pub mod transcript_rules {
 /// Where one recording's text stands on this device.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum TranscriptPhase {
-    /// Folded away, or never asked for: the "Show text" action.
+    /// Folded away, or never asked for: the "Show Text" action.
     Closed,
     /// Asked for and not answered yet: "Getting the text…".
     Asking,
-    /// Shown under the player, with "Hide text".
+    /// Shown under the player, with "Hide Text".
     Open,
     /// The last ask failed; [`TranscriptLook::error`] says why.
     Failed,
@@ -262,7 +262,7 @@ impl TranscriptLook {
         }
     }
 
-    /// `TranscriptLook.Closed`: the "Show text" action.
+    /// `TranscriptLook.Closed`: the "Show Text" action.
     pub fn closed() -> Self {
         TranscriptLook::new(TranscriptPhase::Closed, None, None)
     }
@@ -317,7 +317,7 @@ impl TranscriptLook {
 /// **WHAT IS SHOWN IS THIS MODEL'S; WHAT IS KEPT IS THE STORE'S.** A bubble is rebuilt on every
 /// redraw, so whether the text is open, folded or still coming cannot live in the widget; it lives
 /// here, per attachment, and the view draws [`look`](Self::look) and redraws on
-/// [`on_changed`](Self::on_changed). Folding the text away keeps it: "Show text" again reads the
+/// [`on_changed`](Self::on_changed). Folding the text away keeps it: "Show Text" again reads the
 /// store and sends nothing.
 ///
 /// **ONE ASK PER RECORDING AT A TIME.** A second click while the first is still asking — or still
@@ -373,7 +373,7 @@ impl TranscriptModel {
     }
 
     /// How this recording's text is drawn now. A failure that has run out
-    /// ([`TranscriptLook::lapsed`]) is drawn closed again: "Show text", from the 1st on.
+    /// ([`TranscriptLook::lapsed`]) is drawn closed again: "Show Text", from the 1st on.
     pub fn look(&self, attachment_id: i64) -> TranscriptLook {
         self.looks
             .borrow()
@@ -389,7 +389,7 @@ impl TranscriptModel {
         Ok(self.store.find(attachment_id)?.is_some())
     }
 
-    /// "Show text" in the stored form (the C#'s shorter `ShowAsync`): the kept text at once when
+    /// "Show Text" in the stored form (the C#'s shorter `ShowAsync`): the kept text at once when
     /// this device holds it, and otherwise the question (when it is needed) and the request.
     pub async fn show_stored<Asked>(
         &self,
@@ -414,7 +414,7 @@ impl TranscriptModel {
         .await
     }
 
-    /// "Show text" in the form [`transcript_rules::form`] chose: the kept text at once when this
+    /// "Show Text" in the form [`transcript_rules::form`] chose: the kept text at once when this
     /// device holds it, and otherwise the question (when it is needed — `asks_first` is read when
     /// the click lands, [`crate::backdrop_consent::asks_first`]; `ask` is the consent question,
     /// `true` only on a yes the server has kept) and the request. Ends with the look set — open,
@@ -531,7 +531,7 @@ impl TranscriptModel {
         Ok(())
     }
 
-    /// "Hide text": folded away, and still kept — showing it again asks nobody.
+    /// "Hide Text": folded away, and still kept — showing it again asks nobody.
     pub fn hide(&self, attachment_id: i64) {
         let open = self
             .looks

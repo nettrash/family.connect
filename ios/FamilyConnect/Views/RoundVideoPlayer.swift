@@ -635,9 +635,16 @@ struct RoundVideoTile: View {
                 VStack(spacing: 6) {
                     Image(systemName: "arrow.clockwise")
                         .font(.system(size: 22, weight: .semibold))
-                    Text("Couldn't load the video. Tap to try again.")
-                        .font(.caption)
-                        .multilineTextAlignment(.center)
+                    // What the hand does: a click on the Mac, a tap on the phone (#221).
+                    Group {
+                        #if os(macOS)
+                        Text("Couldn't load the video. Click to try again.")
+                        #else
+                        Text("Couldn't load the video. Tap to try again.")
+                        #endif
+                    }
+                    .font(.caption)
+                    .multilineTextAlignment(.center)
                 }
                 .foregroundStyle(.white)
                 .padding(diameter * 0.18)

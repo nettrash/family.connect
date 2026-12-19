@@ -257,7 +257,7 @@
     <string name="s_your_family">Your family</string>
     <string name="s_your_other_devices_will_be_signed_out_this_one_stays_signe">Your other devices will be signed out. This one stays signed in.</string>
     <string name="e_action_failed">Action failed</string>
-    <string name="e_already_in_family">You\'re already in a family — pull to refresh</string>
+    <string name="e_already_in_family">You\'re already in a family.</string>
     <string name="e_already_in_that_family">You\'re already in that family.</string>
     <string name="e_change_password_failed">Couldn\'t change your password.</string>
     <string name="e_change_policy_failed">Couldn\'t change the policy</string>
@@ -318,7 +318,7 @@
     <string name="s_ownership_passed_to">%1$s is now the owner of the family.</string>
     <string name="s_leave_family_explanation">You\'ll lose access to the family chat and your direct chats. History stays on the server and comes back if you rejoin.</string>
     <string name="s_link_previews_explanation">Shows a preview under links in messages. Building one asks the linked website for its title and image, so that site sees a request from this device.</string>
-    <string name="s_map_previews">Map Previews</string>
+    <string name="s_map_previews">Map previews</string>
     <string name="s_map_previews_explanation">Shows a map on a shared location. Drawing one asks Google for it, so Google sees a request from this device. With it off, a location still shows its pin and opens in your map app when you tap it.</string>
     <string name="s_plain_http_warning">This address uses plain http — messages travel unencrypted on the network. Fine on a trusted home LAN, risky anywhere else.</string>
     <string name="s_request_declined_explanation">The family owner declined your request. You can try a different invite code or start your own family.</string>
@@ -648,7 +648,7 @@
     <string name="s_rsvp_none">No answer</string>
     <string name="s_event">Event</string>
     <string name="s_list">List</string>
-    <string name="s_new_list">New List</string>
+    <string name="s_new_list">New list</string>
     <string name="s_add_task_list">Add a task list</string>
     <string name="s_things_to_do">Things to do</string>
     <string name="s_thing_to_do">Thing to do</string>
@@ -664,7 +664,7 @@
         <item quantity="other">+%1$d more</item>
     </plurals>
     <string name="s_nobody_answered">Nobody has answered yet.</string>
-    <string name="s_add_to_calendar">Add to Calendar</string>
+    <string name="s_add_to_calendar">Add to calendar</string>
     <string name="s_draw_backdrop">Draw a backdrop</string>
     <string name="s_draw_another_backdrop">Draw another backdrop</string>
     <string name="s_drawing">Drawing…</string>
@@ -749,10 +749,10 @@
     <string name="s_assistant_lookups_explanation">With this on, the assistant can look things up when a question needs it — the weather, the news, a fact it isn\'t sure of — in %1$s. Only a short search query or place name the assistant writes from the question is sent to them, never the conversation itself, and only when the member asking has agreed to it. Answers then list their sources. It is off unless you turn it on.</string>
     <string name="s_consent_lookups_with_history">If your family\'s owner turns on lookups, the assistant may send a short search query or place name it writes from your question — in the family chat or a group, possibly from recent messages too — to %1$s, and its answer then lists its sources.</string>
     <string name="s_consent_lookups_alone">If your family\'s owner turns on lookups, the assistant may send a short search query or place name it writes from your question to %1$s, and its answer then lists its sources.</string>
-    <string name="s_agree_with_lookups">Agree With Lookups</string>
+    <string name="s_agree_with_lookups">Agree with lookups</string>
     <string name="s_agree_without_lookups">Agree Without Lookups</string>
     <string name="s_review_and_allow_lookups">Review and Allow Lookups…</string>
-    <string name="s_stop_lookups">Stop Lookups</string>
+    <string name="s_stop_lookups">Stop lookups</string>
     <string name="s_lookups_until_you_allow">Until you allow lookups, the assistant answers you from what it already knows, and nothing from your questions is sent to %1$s.</string>
     <string name="s_lookups_stopping_takes_effect">The assistant may send a short search query or place name it writes from your questions to %1$s. Stopping takes effect at once; what has already been sent cannot be taken back.</string>
     <string name="s_list_two">%1$s and %2$s</string>
@@ -784,7 +784,7 @@
     <!-- Voice in the Send slot (#79, Phase 1): docs/audio-video-messages-2026-10-04.md, S1-S2, S6, S7, S9 -->
     <string name="s_record_voice_message">Record voice message</string>
     <string name="s_take_video">Take video</string>
-    <string name="s_open_settings">Open Settings</string>
+    <string name="s_open_settings">Open settings</string>
     <string name="s_stop_recording">Stop recording</string>
     <string name="s_stop_and_listen_first">Stop and listen first</string>
     <string name="s_start_recording_action">start recording</string>
@@ -862,9 +862,9 @@
     <string name="s_everyone_already_in_group">Everyone in the family is already in this group.</string>
     <!-- Several families (#88; docs/protocol.md, "Several families"). -->
     <string name="s_families">Families</string>
-    <string name="s_new_family">New Family…</string>
-    <string name="s_join_another_family">Join Another Family…</string>
-    <string name="s_switch_family">Switch Family</string>
+    <string name="s_new_family">New family…</string>
+    <string name="s_join_another_family">Join another family…</string>
+    <string name="s_switch_family">Switch family</string>
     <!-- An accessibility label, not a sentence: the catalogue's own phrasing
          ("%@, %lld unread", and "непрочитанных: %lld" etc.) is the same for
          every count, so it is one string on every platform. -->
@@ -875,8 +875,8 @@
     <string name="s_invite_to">Invite to “%s”</string>
     <string name="s_invite_empty">Members of your other families who aren\'t in this one appear here.</string>
     <string name="s_invited">Invited</string>
-    <string name="s_pending_invitations">Pending Invitations</string>
-    <string name="s_withdraw_invitation">Withdraw Invitation</string>
+    <string name="s_pending_invitations">Pending invitations</string>
+    <string name="s_withdraw_invitation">Withdraw invitation</string>
     <string name="e_invitation_gone">This invitation is no longer available.</string>
     <string name="e_too_many_families">You\'ve reached the most families one account can be in (%d).</string>
     <string name="e_already_own_a_family">You already own a family, so you can\'t start another.</string>
@@ -891,7 +891,7 @@
     <string name="e_subscription_required">A new family on this server needs a subscription.</string>
     <string name="s_banner_member">“%1$s” will be deleted on %2$s because its subscription has ended. Only %3$s, the owner, can renew it.</string>
     <string name="s_banner_owner_not_here">“%1$s” will be deleted on %2$s because your subscription has ended. It can’t be renewed from this app.</string>
-    <string name="s_allowance_title">This Month’s Allowance</string>
+    <string name="s_allowance_title">This month’s allowance</string>
     <string name="s_allowance_storage">Storage</string>
     <string name="s_allowance_assistant">Assistant</string>
     <string name="s_allowance_pictures">Pictures</string>

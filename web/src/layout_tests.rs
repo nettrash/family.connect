@@ -939,7 +939,7 @@ async fn a_poll_question_carries_its_mentions() {
         .dyn_into_html()
         .click();
     TimeoutFuture::new(20).await;
-    click_labelled(&root, ".attach-menu [role=menuitem]", "Poll");
+    click_labelled(&root, ".attach-menu [role=menuitem]", "Poll…");
     TimeoutFuture::new(20).await;
     type_into(
         &query(&root, ".dialog .field input"),
@@ -1095,12 +1095,12 @@ async fn the_assistant_photo_door_is_there_only_when_all_three_allow_it() {
     let family = menu_items(true, true, "family").await;
     assert!(!family.contains(&door), "only in the assistant's own chat");
     assert!(
-        family.contains(&"Poll".to_string()),
+        family.contains(&"Poll…".to_string()),
         "and Poll only in the family chat"
     );
     assert!(!menu_items(true, true, "ai")
         .await
-        .contains(&"Poll".to_string()));
+        .contains(&"Poll…".to_string()));
 }
 
 /// Send takes what is staged with it, the box's words as its caption.
@@ -2684,7 +2684,7 @@ async fn the_paperclip_asks_the_assistant_in_the_family_chat() {
             last_group.push(visible_text(&child).trim().to_string());
         }
     }
-    assert_eq!(last_group, ["Ask the Assistant", "Location", "Poll"]);
+    assert_eq!(last_group, ["Ask the Assistant", "Location", "Poll…"]);
     click_labelled(&root, ".attach-menu [role=menuitem]", "Ask the Assistant");
     TimeoutFuture::new(30).await;
     let area: HtmlTextAreaElement = query(&root, "textarea").dyn_into().unwrap();

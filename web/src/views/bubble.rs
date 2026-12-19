@@ -54,7 +54,7 @@ pub struct Transcription {
 
 impl Transcription {
     /// Where there is anything to offer: a server that transcribes. None
-    /// draws no "Show text" anywhere, and costs a bubble nothing.
+    /// draws no "Show Text" anywhere, and costs a bubble nothing.
     pub fn of(
         assistant: Option<&Assistant>,
         family: Option<&Family>,
@@ -70,7 +70,7 @@ impl Transcription {
         })
     }
 
-    /// The attachments of `message` that offer "Show text" to `my_user_id`
+    /// The attachments of `message` that offer "Show Text" to `my_user_id`
     /// in a chat of `chat_kind` (`fc_text::transcript::offers_show_text`).
     pub fn offered(
         &self,
@@ -163,7 +163,7 @@ pub struct BubbleProps {
     pub failed: Option<String>,
     /// The chat's kind as the server sent it — `family`, `direct`, `ai` or
     /// `group` — which decides the seen tick (fc_text::groups::offers) and
-    /// whose recordings "Show text" is offered for (fc_text::transcript).
+    /// whose recordings "Show Text" is offered for (fc_text::transcript).
     pub chat_kind: AttrValue,
     pub assistant_user_id: Option<i64>,
     /// Drawn on the thread surface: no editing, no reporting, no thread chip.
@@ -196,7 +196,7 @@ pub struct BubbleProps {
     pub on_add_fact: Option<Callback<String>>,
     /// Asked to show the quoted message.
     pub on_jump: Callback<i64>,
-    /// "Show text" under a recording — None where nothing is offered.
+    /// "Show Text" under a recording — None where nothing is offered.
     #[prop_or_default]
     pub transcription: Option<Transcription>,
     /// What this device holds of this message's recordings' text, by
@@ -226,7 +226,7 @@ fn restore_picker_focus(button: NodeRef) {
 #[function_component(Bubble)]
 pub fn bubble(props: &BubbleProps) -> Html {
     let menu_open = use_state(|| false);
-    // Only a redraw when the menu's own "Playback speed" changes it: the
+    // Only a redraw when the menu's own "Playback Speed" changes it: the
     // value drawn is the device's AS THE MENU DRAWS, read below — a chip on
     // any bubble may have changed it since this one was first drawn.
     let speed_redraw = use_state(|| 0u32);
@@ -513,7 +513,7 @@ pub fn bubble(props: &BubbleProps) -> Html {
         }
     };
 
-    // "Show text" under a recording: offered by the server's rule as far as
+    // "Show Text" under a recording: offered by the server's rule as far as
     // this client can know it, and whatever this device already holds
     // drawn either way (docs/protocol.md, "Transcripts on request").
     let transcribing = {
@@ -599,7 +599,7 @@ pub fn bubble(props: &BubbleProps) -> Html {
                     });
                     html! {
                         <button role="menuitem" onclick={act}>
-                            { if shown { t("Hide text") } else { t("Show text") } }
+                            { if shown { t("Hide Text") } else { t("Show Text") } }
                         </button>
                     }
                 })
@@ -654,7 +654,7 @@ pub fn bubble(props: &BubbleProps) -> Html {
                     if !*round {
                         <button role="menuitem" class="menu-value-row" onclick={cycle}
                                 aria-label={fc_text::i18n::t1("Playback speed, %@", &speed_now)}>
-                            <span>{ t("Playback speed") }</span>
+                            <span>{ t("Playback Speed") }</span>
                             <span class="menu-value" aria-hidden="true">{ speed_now.clone() }</span>
                         </button>
                     }
@@ -826,17 +826,17 @@ pub fn bubble(props: &BubbleProps) -> Html {
                                 </button>
                             }
                         }) }
-                        <button role="menuitem" class="link" onclick={more}>{ t("More reactions…") }</button>
+                        <button role="menuitem" class="link" onclick={more}>{ t("More Reactions…") }</button>
                     </div>
                     if !message.reactions().is_empty() {
-                        <button role="menuitem" onclick={who}>{ t("See who reacted") }</button>
+                        <button role="menuitem" onclick={who}>{ t("See Who Reacted") }</button>
                     }
                     if props.can_reply {
                         <button role="menuitem" onclick={reply}>{ t("Reply") }</button>
                     }
                     if can_view_thread {
                         <button role="menuitem" onclick={act(Action::OpenThread { chat_id, message_id: id })}>
-                            { t("View thread") }
+                            { t("View Thread") }
                         </button>
                     }
                     if can_edit {
@@ -862,7 +862,7 @@ pub fn bubble(props: &BubbleProps) -> Html {
                     // and the report goes to the people who run the server.
                     <div class="menu-section">{ t("Safety") }</div>
                     <button role="menuitem" onclick={report_assistant.clone()}>
-                        { t("Report this reply…") }
+                        { t("Report This Reply…") }
                     </button>
                 }
                 if is_other_member {
@@ -1768,7 +1768,7 @@ mod tests {
     }
 
     /// THE ASSISTANT'S REPLY gets one Safety row, and it is a different one:
-    /// "Report this reply…", which goes to the people who run the server
+    /// "Report This Reply…", which goes to the people who run the server
     /// rather than to the family owner, and NO Block — the assistant is not
     /// a member, so blocking it would name a non-member and the server would
     /// refuse (docs/protocol.md, "Reporting the assistant").
@@ -1798,7 +1798,7 @@ mod tests {
         settle().await;
         let rows = labels(&root, ".menu [role=menuitem]");
         assert!(
-            rows.contains(&"Report this reply…".to_string()),
+            rows.contains(&"Report This Reply…".to_string()),
             "the assistant's own row is missing: {rows:?}"
         );
         assert!(
@@ -1810,7 +1810,7 @@ mod tests {
             "there is nothing to block: {rows:?}"
         );
 
-        click_text(&root, ".menu [role=menuitem]", "Report this reply…");
+        click_text(&root, ".menu [role=menuitem]", "Report This Reply…");
         settle().await;
         assert_eq!(*reported.borrow(), vec![101], "it names the reply, by id");
         assert!(
@@ -2131,7 +2131,7 @@ mod tests {
         let (root, handle) = render(props).await;
         let buttons = show_buttons(&root);
         assert_eq!(buttons.len(), 2);
-        assert_eq!(buttons[0].text_content().as_deref(), Some("Show text"));
+        assert_eq!(buttons[0].text_content().as_deref(), Some("Show Text"));
         buttons[1].click();
         buttons[0].click();
         let asked: Vec<(i64, i64, crate::model::Attachment)> = actions
@@ -2227,7 +2227,7 @@ mod tests {
         );
         let hide = show_buttons(&root);
         assert_eq!(hide.len(), 1);
-        assert_eq!(hide[0].text_content().as_deref(), Some("Hide text"));
+        assert_eq!(hide[0].text_content().as_deref(), Some("Hide Text"));
         hide[0].click();
         assert!(actions
             .borrow()
@@ -2241,7 +2241,7 @@ mod tests {
         assert!(!text(&root).contains("Dinner at seven"));
         assert_eq!(
             show_buttons(&root)[0].text_content().as_deref(),
-            Some("Show text")
+            Some("Show Text")
         );
         handle.destroy();
         root.remove();
@@ -2317,7 +2317,7 @@ mod tests {
         let (root, handle) = render(props).await;
         assert!(!text(&root).contains("assistant allowance"));
         let show = show_buttons(&root);
-        assert_eq!(show[0].text_content().as_deref(), Some("Show text"));
+        assert_eq!(show[0].text_content().as_deref(), Some("Show Text"));
         show[0].click();
         assert!(actions.borrow().iter().any(|action| matches!(
             action,
@@ -2360,7 +2360,7 @@ mod tests {
         let (root, handle) = render(props).await;
         let buttons = show_buttons(&root);
         assert_eq!(buttons.len(), 1);
-        assert_eq!(buttons[0].text_content().as_deref(), Some("Show text"));
+        assert_eq!(buttons[0].text_content().as_deref(), Some("Show Text"));
         assert!(
             root.query_selector(".tile + .transcript")
                 .unwrap()
@@ -2428,7 +2428,7 @@ mod tests {
     /// A VIDEO MESSAGE IS DRAWN AS A CIRCLE WITHOUT A BUBBLE (S5.1, S5.2):
     /// the class `is-round-video`, the circle and nothing of a tile — and
     /// the same video without the flag is the tile it always was, which is
-    /// what an older server leaves it as. "Show text" goes under the circle,
+    /// what an older server leaves it as. "Show Text" goes under the circle,
     /// outside its gestures (S5.5).
     #[wasm_bindgen_test]
     async fn a_video_message_draws_round_and_a_plain_video_as_before() {
@@ -2744,7 +2744,7 @@ mod tests {
         click(&root, ".more");
         settle().await;
         let rows = labels(&root, ".menu [role=menuitem]");
-        for wanted in ["Reply", "Show text", "Download", "Report…"] {
+        for wanted in ["Reply", "Show Text", "Download", "Report…"] {
             assert!(rows.contains(&wanted.to_string()), "{wanted}: {rows:?}");
         }
         assert!(
@@ -2761,7 +2761,7 @@ mod tests {
             speed.get_attribute("aria-label").as_deref(),
             Some("Playback speed, 1.5×")
         );
-        assert_eq!(speed.text_content().as_deref(), Some("Playback speed1.5×"));
+        assert_eq!(speed.text_content().as_deref(), Some("Playback Speed1.5×"));
         speed.clone().dyn_into::<HtmlElement>().unwrap().click();
         settle().await;
         assert!(
@@ -2792,7 +2792,7 @@ mod tests {
             "Report… is red"
         );
         // Show text asks for THAT recording, and closes the menu.
-        click_text(&root, ".menu [role=menuitem]", "Show text");
+        click_text(&root, ".menu [role=menuitem]", "Show Text");
         settle().await;
         assert!(root.query_selector(".menu").unwrap().is_none());
         assert!(actions.borrow().iter().any(|action| matches!(
@@ -2834,7 +2834,7 @@ mod tests {
             let rows = labels(&root, ".menu [role=menuitem]");
             assert!(rows.contains(&"Copy".to_string()), "{rows:?}");
             assert_eq!(rows.contains(&"Download".to_string()), sound, "{rows:?}");
-            assert!(!rows.contains(&"Show text".to_string()), "{rows:?}");
+            assert!(!rows.contains(&"Show Text".to_string()), "{rows:?}");
             assert!(root
                 .query_selector(".menu .menu-value-row")
                 .unwrap()

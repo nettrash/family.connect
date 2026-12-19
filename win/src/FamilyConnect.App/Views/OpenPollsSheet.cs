@@ -21,7 +21,7 @@ internal static class OpenPollsSheet
         var problem = Dialogs.Problem();
         var ring = new ProgressRing { IsActive = true, HorizontalAlignment = HorizontalAlignment.Center };
         var list = new StackPanel { Spacing = 12 };
-        var dialog = Dialogs.Create(root, say.Get("Open polls"), new ScrollViewer
+        var dialog = Dialogs.Create(root, say.Get("Open Polls"), new ScrollViewer
         {
             Content = Dialogs.Column(problem, ring, list),
             MaxHeight = 560,

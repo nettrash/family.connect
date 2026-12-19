@@ -7,7 +7,7 @@ namespace FamilyConnect.App.Logic;
 
 /// <summary>
 /// Who may ask for the text of which recording, and what a failed ask says (docs/protocol.md, "Transcripts on
-/// request", issue #62). One place, because the bubble that offers "Show text" and the rule the server enforces must
+/// request", issue #62). One place, because the bubble that offers "Show Text" and the rule the server enforces must
 /// not drift apart: an offer the server then refuses is a button that lies.
 /// </summary>
 /// <remarks>
@@ -111,7 +111,7 @@ public static class TranscriptRules
     }
 
     /// <summary>
-    /// The whole decision for one recording's "Show text": a server that transcribes, the rule, and a form to ask in
+    /// The whole decision for one recording's "Show Text": a server that transcribes, the rule, and a form to ask in
     /// (<see cref="Form"/>). Text this device already HOLDS is always shown — it was given to this member, and showing it
     /// sends nothing anywhere.
     /// </summary>
@@ -187,13 +187,13 @@ public static class TranscriptRules
 /// <summary>Where one recording's text stands on this device.</summary>
 public enum TranscriptPhase
 {
-    /// <summary>Folded away, or never asked for: the "Show text" action.</summary>
+    /// <summary>Folded away, or never asked for: the "Show Text" action.</summary>
     Closed,
 
     /// <summary>Asked for and not answered yet: "Getting the text…".</summary>
     Asking,
 
-    /// <summary>Shown under the player, with "Hide text".</summary>
+    /// <summary>Shown under the player, with "Hide Text".</summary>
     Open,
 
     /// <summary>The last ask failed; <see cref="TranscriptLook.Error"/> says why.</summary>
@@ -245,7 +245,7 @@ public sealed record TranscriptLook(
 /// <para>
 /// <b>WHAT IS SHOWN IS THIS MODEL'S; WHAT IS KEPT IS THE STORE'S.</b> A bubble is rebuilt on every redraw, so whether the
 /// text is open, folded or still coming cannot live in the element; it lives here, per attachment, and the view draws
-/// <see cref="Look"/> and redraws on <see cref="Changed"/>. Folding the text away keeps it: "Show text" again reads the
+/// <see cref="Look"/> and redraws on <see cref="Changed"/>. Folding the text away keeps it: "Show Text" again reads the
 /// store and sends nothing.
 /// </para>
 /// <para>
@@ -281,7 +281,7 @@ public sealed class TranscriptModel(ApiClient api, TranscriptStore store, Func<D
 
     /// <summary>
     /// How this recording's text is drawn now. A failure that has run out (<see cref="TranscriptLook.Lapsed"/>) is drawn
-    /// closed again: "Show text", from the 1st on.
+    /// closed again: "Show Text", from the 1st on.
     /// </summary>
     public TranscriptLook Look(long attachmentId)
     {
@@ -295,7 +295,7 @@ public sealed class TranscriptModel(ApiClient api, TranscriptStore store, Func<D
     public bool Holds(long attachmentId) => store.Find(attachmentId) is not null;
 
     /// <summary>
-    /// "Show text": the kept text at once when this device holds it, and otherwise the question (when it is needed) and
+    /// "Show Text": the kept text at once when this device holds it, and otherwise the question (when it is needed) and
     /// the request. Ends with the look set — open, failed, or closed again when the member said Not Now.
     /// </summary>
     /// <param name="asksFirst">Read when the click lands (<see cref="BackdropConsent.AsksFirst"/>).</param>
@@ -306,7 +306,7 @@ public sealed class TranscriptModel(ApiClient api, TranscriptStore store, Func<D
         ShowAsync(chatId, messageId, attachmentId, TranscriptForm.Stored, null, asksFirst, ask, ct);
 
     /// <summary>
-    /// "Show text" in the form <see cref="TranscriptRules.Form"/> chose. <see cref="TranscriptForm.Supplied"/> makes the
+    /// "Show Text" in the form <see cref="TranscriptRules.Form"/> chose. <see cref="TranscriptForm.Supplied"/> makes the
     /// sound with <paramref name="sound"/> AFTER the consent question — nothing is downloaded or decoded for a member who
     /// says Not Now — and at most once per click, however many times the request goes. <see cref="TranscriptForm.Stored"/>
     /// asks for the server's copy, and falls back to the device's sound once if the server answers
@@ -424,7 +424,7 @@ public sealed class TranscriptModel(ApiClient api, TranscriptStore store, Func<D
         }
     }
 
-    /// <summary>"Hide text": folded away, and still kept — showing it again asks nobody.</summary>
+    /// <summary>"Hide Text": folded away, and still kept — showing it again asks nobody.</summary>
     public void Hide(long attachmentId)
     {
         lock (gate)

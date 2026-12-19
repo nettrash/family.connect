@@ -363,7 +363,7 @@ fn a_label_of_sixty_four_scalar_values_is_sent_trimmed() -> StoreResult<()> {
     Ok(())
 }
 
-/// "Add to family stickers" on a sent sticker carries the label it was given, too.
+/// "Add to Family Stickers" on a sent sticker carries the label it was given, too.
 #[test]
 fn a_sent_sticker_is_added_with_the_label_it_was_given() -> StoreResult<()> {
     let rig = PackRig::new()?;
@@ -568,7 +568,7 @@ fn an_upload_that_did_not_arrive_is_a_transient_failure_and_claims_nothing() -> 
     Ok(())
 }
 
-/// "Add to family stickers" on a sticker somebody SENT: the message's own bytes, uploaded again
+/// "Add to Family Stickers" on a sticker somebody SENT: the message's own bytes, uploaded again
 /// unprepared and claimed — read as the original even where the attachment says it has a preview.
 #[test]
 fn a_sent_sticker_is_added_from_the_messages_own_bytes() -> StoreResult<()> {

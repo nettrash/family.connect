@@ -19,7 +19,7 @@ public sealed partial class OfflineView : UserControl
         HeadingText.Text = say.Get("Offline");
         BodyText.Text = say.Get("Can't reach the server. Check your connection.");
         RetryButton.Content = say.Get("Try Again");
-        ChangeServerButton.Content = say.Get("Change server…");
+        ChangeServerButton.Content = say.Get("Change Server…");
         BusyText.Text = say.Get("Connecting…");
         RetryButton.Click += (_, _) => retry();
         ChangeServerButton.Click += (_, _) => changeServer();

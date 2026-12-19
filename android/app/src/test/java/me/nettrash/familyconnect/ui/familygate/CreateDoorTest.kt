@@ -27,7 +27,7 @@ class CreateDoorTest {
     fun `a server that charges, to somebody who does not pay, says it cannot be started here`() {
         assertThat(CreateDoor.of(FamilyGateMode.GATE, registrationEnabled = true, mustPayToStart = true))
             .isEqualTo(CreateDoor.CANNOT_START_HERE)
-        // "New Family…" stays on the menu and shows the sentence instead of the form.
+        // "New family…" stays on the menu and shows the sentence instead of the form.
         assertThat(CreateDoor.of(FamilyGateMode.NEW_FAMILY, registrationEnabled = true, mustPayToStart = true))
             .isEqualTo(CreateDoor.CANNOT_START_HERE)
     }
@@ -42,7 +42,7 @@ class CreateDoorTest {
     }
 
     /**
-     * `registration` is about a FIRST family only: "New Family…" is the
+     * `registration` is about a FIRST family only: "New family…" is the
      * `member_families` door, which the switcher offers only while it is
      * open — so behind it only the paid rule can apply.
      */

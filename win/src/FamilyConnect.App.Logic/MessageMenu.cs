@@ -18,13 +18,13 @@ public enum MessageAction
     ShowText,
     PlaybackSpeed,
 
-    /// <summary>"Save as…": any attachment with a file (#185) — a list of them first when there are several.</summary>
+    /// <summary>"Save As…": any attachment with a file (#185) — a list of them first when there are several.</summary>
     Save,
 
     /// <summary>"Share…": the first attachment with a file, as on every other client (#185).</summary>
     Share,
 
-    /// <summary>"Open file": a file attachment, in whatever Windows opens it with — what a click on it does too (#185).</summary>
+    /// <summary>"Open File": a file attachment, in whatever Windows opens it with — what a click on it does too (#185).</summary>
     OpenFile,
     OpenFullScreen,
     Copy,
@@ -41,10 +41,10 @@ public enum TextItem
     /// <summary>No item: the text is being asked for, or could not be had and asking again would not help.</summary>
     None,
 
-    /// <summary>"Show text": asks for it — as the words under the recording do.</summary>
+    /// <summary>"Show Text": asks for it — as the words under the recording do.</summary>
     Show,
 
-    /// <summary>"Hide text": folds it away.</summary>
+    /// <summary>"Hide Text": folds it away.</summary>
     Hide,
 }
 
@@ -70,7 +70,7 @@ public static class MessageMenu
 
     /// <summary>
     /// The text item for a recording whose text stands at <paramref name="look"/> — offered EXACTLY where the words under the
-    /// recording offer the same thing: "Hide text" while it is open, "Show text" while it is folded away or after a failure
+    /// recording offer the same thing: "Hide Text" while it is open, "Show Text" while it is folded away or after a failure
     /// that trying again could help (the row's "Try Again"), and nothing while it is being asked for ("Getting the text…") or
     /// after a failure the row deliberately offers no way past.
     /// </summary>
@@ -92,7 +92,7 @@ public static class MessageMenu
     /// <param name="message">The message the menu is for.</param>
     /// <param name="mayEdit">Whether the reader may edit it (<see cref="ConversationModel.MayEdit"/>).</param>
     /// <param name="inThread">The menu is the thread panel's, where Edit and View thread are not offered.</param>
-    /// <param name="offersText">"Show text" can be asked for here — the recording's place for its text is drawn.</param>
+    /// <param name="offersText">"Show Text" can be asked for here — the recording's place for its text is drawn.</param>
     /// <param name="mayAddFact">
     /// The reader may add one of the family's facts (<see cref="FamilyFacts.MayAdd"/>): "Add to Family Facts" follows Copy
     /// on a message with words, where iOS, the Mac, Android and the web put it.

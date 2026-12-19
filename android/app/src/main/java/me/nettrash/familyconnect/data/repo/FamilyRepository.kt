@@ -379,7 +379,7 @@ class FamilyRepository @Inject constructor(
             is ApiResult.NetworkError -> result
         }
 
-    /** Owner: "Withdraw Invitation". */
+    /** Owner: "Withdraw invitation". */
     suspend fun withdrawInvitation(invitationId: Long): ApiResult<Unit> =
         familyApi.withdrawInvitation(currentPath(), invitationId).resyncIfGone()
 
@@ -508,7 +508,7 @@ class FamilyRepository @Inject constructor(
         }
 
     /**
-     * "Agree With Lookups" / "Agree Without Lookups": the assistant consent,
+     * "Agree with lookups" / "Agree Without Lookups": the assistant consent,
      * and — only when asked for, and only once that one is recorded, since
      * the server refuses a lookup grant without it — the lookup consent.
      */
@@ -698,7 +698,7 @@ class FamilyRepository @Inject constructor(
 
     /**
      * `POST /families` — the first family from the gate, or ANOTHER one
-     * ("New Family…", docs/protocol.md, "Several families"). Either way the
+     * ("New family…", docs/protocol.md, "Several families"). Either way the
      * caller owns it, it goes on the list and it is shown. The assistant and
      * the roster come from `GET /families/{id}`, which [adopt] reads —
      * `POST /families` answers with the family alone.
@@ -716,7 +716,17 @@ class FamilyRepository @Inject constructor(
     }
 
     /**
-     * `POST /families/join` — from the gate, or "Join Another Family…".
+     * The server says this account is in a family this device has not heard
+     * of — joined on another device, say (`already_in_family` at the gate,
+     * #221). `/me` names it; true when it now does.
+     */
+    suspend fun adoptKnownFamily(): Boolean {
+        sessionRepository.refreshMe()
+        return state().families.isNotEmpty()
+    }
+
+    /**
+     * `POST /families/join` — from the gate, or "Join another family…".
      * `joined`: `/me` names the new family, which is then shown. `pending`:
      * with no family that is the waiting screen; with one, a pending row in
      * the switcher, which `/me` brings.

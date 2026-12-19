@@ -35,7 +35,7 @@ object PaidFamilies {
     const val AI_ALLOWANCE_USED = "ai_allowance_used"
 
     /**
-     * Whether "Create a family" and "New Family…" give way to the sentence
+     * Whether "Create a family" and "New family…" give way to the sentence
      * that a new family cannot be started from this app: the server charges
      * for families and the caller holds no active subscription. A subscriber
      * creates exactly as before — the server does not care which app sends

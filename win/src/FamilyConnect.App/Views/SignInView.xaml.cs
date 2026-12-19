@@ -29,7 +29,7 @@ public sealed partial class SignInView : UserControl
         PasswordField.Header = say.Get("Password");
         RulesText.Text = say.Get(
             "Usernames are 3–32 letters, digits, dots or underscores. Passwords need at least 8 characters.");
-        ChangeServerButton.Content = say.Get("Change server…");
+        ChangeServerButton.Content = say.Get("Change Server…");
         ServerText.Text = say.Format("Connected to %@", connection.Server.ToString());
 
         Modes.SelectedItem = LogInItem;

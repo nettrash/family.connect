@@ -52,7 +52,7 @@ struct MacMessageRow: View {
     var onReply: () -> Void = {}
     var onEdit: () -> Void = {}
     /// The chain (docs/protocol.md, "Threads"): "N replies" under a root,
-    /// "View thread" in the menu of any member of one.
+    /// "View Thread" in the menu of any member of one.
     var replyCount: Int64 = 0
     var canViewThread: Bool = false
     var onOpenThread: () -> Void = {}
@@ -130,7 +130,7 @@ struct MacMessageRow: View {
     /// The environment's own openURL, captured BEFORE this row overrides
     /// it: the override defers into this, never into itself.
     @Environment(\.openURL) private var systemOpenURL
-    /// What a recording's "Show text" asks (#79). Optional, as the store's.
+    /// What a recording's "Show Text" asks (#79). Optional, as the store's.
     @Environment(AppSession.self) private var session: AppSession?
     /// The in-flight deferred link open — non-nil exactly while a first
     /// click waits out the double-click window (see `handleLinkClick`).
@@ -518,14 +518,14 @@ struct MacMessageRow: View {
             Menu("React") {
                 QuickReactionItems(coordinator: coordinator, localID: message.localID)
                 Divider()
-                Button("More reactions…", action: showReactionPicker)
+                Button("More Reactions…", action: showReactionPicker)
             }
             if !message.reactions.isEmpty {
-                Button("See who reacted") { showsReactors = true }
+                Button("See Who Reacted") { showsReactors = true }
             }
             Button("Reply", action: onReply)
             if canViewThread {
-                Button("View thread", action: onOpenThread)
+                Button("View Thread", action: onOpenThread)
             }
             // A recording's own items (#79, the approved design): its text,
             // its speed, Save… — and no Copy or Edit, which have no words to
@@ -590,7 +590,7 @@ struct MacMessageRow: View {
         if isAssistantSender, canReport, message.serverID != nil {
             Divider()
             Menu("Safety") {
-                Button("Report this reply…") { onReportAssistant() }
+                Button("Report This Reply…") { onReportAssistant() }
             }
         } else if isOtherMember {
             Divider()
@@ -878,7 +878,7 @@ struct MacMessageRow: View {
                         // rule the single block explains.
                         .onTapGesture(count: 2) { quickHeart() }
                         .onTapGesture(count: 1) { onOpenAttachment(media[0]) }
-                    // Each video in the pile gets its own "Show text" under
+                    // Each video in the pile gets its own "Show Text" under
                     // the pile, numbered when there are several so each
                     // says which it is the text of.
                     ForEach(TranscriptDoor.pileVideos(media)) { video in
@@ -926,7 +926,7 @@ struct MacMessageRow: View {
         }
     }
 
-    /// The message, as "Show text" under a recording needs it
+    /// The message, as "Show Text" under a recording needs it
     /// (docs/protocol.md, "Transcripts on request").
     private var transcriptSubject: TranscriptSubject {
         TranscriptSubject(
@@ -992,7 +992,7 @@ struct MacMessageRow: View {
             .accessibilityAction { onOpenAttachment(attachment) }
     }
 
-    /// A video message: the circle alone, no balloon, and "Show text" under
+    /// A video message: the circle alone, no balloon, and "Show Text" under
     /// it outside its clicks (#79, S5.2, S5.5, S8.3). A click plays it in
     /// place with sound, a double click hearts, the row's context menu is
     /// the menu — "Open Full Screen" among it. No drag-out: it is a message,
@@ -1064,14 +1064,14 @@ struct MacMessageRow: View {
         {
             switch row {
             case .show:
-                Button("Show text") { store.transcripts.performMenuRow(.show, for: attachment.id) }
+                Button("Show Text") { store.transcripts.performMenuRow(.show, for: attachment.id) }
             case .hide:
-                Button("Hide text") { store.transcripts.performMenuRow(.hide, for: attachment.id) }
+                Button("Hide Text") { store.transcripts.performMenuRow(.hide, for: attachment.id) }
             }
         }
         if MessagePresentation.isVoiceMessage(message) {
             // A native submenu of the three speeds, the current one ticked.
-            Picker("Playback speed", selection: Binding(
+            Picker("Playback Speed", selection: Binding(
                 get: { VoicePlaybackSpeed.shared.rate },
                 set: { VoicePlaybackSpeed.shared.set($0) }
             )) {
@@ -1339,10 +1339,10 @@ private struct QuickReactionItems: View {
 /// Clicking one JOINS it and never removes — the phone's rule, and it was
 /// only ever a comment here: the click went straight to `toggleReaction`,
 /// which takes a reaction off when it is already yours. Removing is
-/// deliberate, through "See who reacted".
+/// deliberate, through "See Who Reacted".
 private struct MacReactionRow: View {
     let chips: [ReactionChip]
-    /// Who chose each emoji, as "See who reacted" lists them: what a chip
+    /// Who chose each emoji, as "See Who Reacted" lists them: what a chip
     /// says when the pointer rests on it (issue #134).
     let details: [ReactionDetail]
     /// True on my own tint-filled balloon — where an accent-colored ring

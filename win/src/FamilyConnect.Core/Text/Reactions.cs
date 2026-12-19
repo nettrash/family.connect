@@ -16,7 +16,7 @@ public sealed record ReactionChip(string Emoji, int Count, bool IncludesMe)
     public bool TapJoins => !IncludesMe;
 }
 
-/// <summary>One emoji's row in "See who reacted".</summary>
+/// <summary>One emoji's row in "See Who Reacted".</summary>
 public sealed record ReactionDetail(string Emoji, IReadOnlyList<string> Names, long? LeadUserId);
 
 /// <summary>What a toggle does before the server answers.</summary>
@@ -117,7 +117,7 @@ public static class Reactions
     }
 
     /// <summary>
-    /// The rows of "See who reacted", in the SAME order as the chips. The reader is "You" and comes
+    /// The rows of "See Who Reacted", in the SAME order as the chips. The reader is "You" and comes
     /// first; everybody else keeps reaction order, by name or "Someone".
     /// </summary>
     /// <remarks>
@@ -161,7 +161,7 @@ public static class Reactions
 
     /// <summary>
     /// What hovering a chip says (issue #134, as the Linux client has it): who chose that emoji, named exactly as
-    /// "See who reacted" names them — the same rows (<see cref="Details"/>), so "You" leads and a blocked member is
+    /// "See Who Reacted" names them — the same rows (<see cref="Details"/>), so "You" leads and a blocked member is
     /// not named — and joined as that flyout joins them.
     /// </summary>
     /// <returns>Null when the chip has nobody it may name — every reactor blocked, or no row for the emoji: a tooltip

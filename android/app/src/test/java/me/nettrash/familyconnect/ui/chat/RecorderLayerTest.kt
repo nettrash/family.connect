@@ -356,7 +356,7 @@ class RecorderLayerTest {
         )
         compose.onNodeWithText("Family needs permission to use your camera. Turn it on in Settings.")
             .assertIsDisplayed()
-        compose.onNodeWithText("Open Settings").assertIsDisplayed()
+        compose.onNodeWithText("Open settings").assertIsDisplayed()
         compose.onNodeWithText("Record a voice message instead").assertIsDisplayed()
     }
 

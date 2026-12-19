@@ -1,4 +1,4 @@
-//! `TranscriptModelTests`: "Show text", from the click to the text under the player
+//! `TranscriptModelTests`: "Show Text", from the click to the text under the player
 //! (docs/protocol.md, "Transcripts on request") — the consent question in the backdrop's order, the
 //! request, the answer kept on this device, and what is drawn while it all runs.
 //!
@@ -425,7 +425,7 @@ fn a_failed_ask_can_be_asked_again() -> StoreResult<()> {
 
 /// A used-up month lasts until it renews (docs/protocol.md, "Transcripts on request"): the failure
 /// takes its day when it comes, keeps it however late it is drawn again, and offers no retry until
-/// then — and from the 1st it is "Show text" again, which asks again.
+/// then — and from the 1st it is "Show Text" again, which asks again.
 #[test]
 fn a_used_up_month_lasts_until_it_renews() -> StoreResult<()> {
     let rig = Rig::new()?;
@@ -455,7 +455,7 @@ fn a_used_up_month_lasts_until_it_renews() -> StoreResult<()> {
         .advance(Duration::from_secs(31 * 24 * 3600) - Duration::from_secs(1));
     assert_eq!(look, model.look(34));
 
-    // The 1st: back to "Show text", and a click asks again.
+    // The 1st: back to "Show Text", and a click asks again.
     rig.clock.advance(Duration::from_secs(1));
     assert_eq!(TranscriptLook::closed(), model.look(34));
     rig.show(&model, false)?;

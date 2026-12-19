@@ -106,7 +106,7 @@ public sealed class MessageMenuTests
 
     // ---- the text item, as the words under the recording offer it -------------------------------------------------
 
-    /// <summary>Folded away: "Show text"; open: "Hide text" — the same two the row under the player shows.</summary>
+    /// <summary>Folded away: "Show Text"; open: "Hide Text" — the same two the row under the player shows.</summary>
     [Fact]
     public void TheTextItemIsShowOrHideAsTheRowIs()
     {

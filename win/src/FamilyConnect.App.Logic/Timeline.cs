@@ -125,7 +125,8 @@ public static class Timeline
     }
 
     /// <summary>
-    /// The pill between day sections: "Today", "Yesterday", otherwise the short weekday and the month and day — no year —
+    /// The pill between day sections: "Today", "Yesterday", otherwise the short weekday and the month and day — and the
+    /// year when the day is not in this one, so last December's "Mon, Dec 15" is not read as this December's (#221) —
     /// the three labels the apps draw.
     /// </summary>
     public static string DayLabel(DateOnly day, DateOnly today, CultureInfo culture, IStringCatalog say)
@@ -139,9 +140,12 @@ public static class Timeline
             return say.Get("Yesterday");
         }
         var date = day.ToDateTime(TimeOnly.MinValue);
-        // The culture's own month-and-day order, with the month shortened: "Aug 17", "17. Aug.", "8月17日".
-        var monthDay = culture.DateTimeFormat.MonthDayPattern.Replace("MMMM", "MMM", StringComparison.Ordinal);
-        return $"{culture.DateTimeFormat.GetAbbreviatedDayName(date.DayOfWeek)}, {date.ToString(monthDay, culture)}";
+        var format = culture.DateTimeFormat;
+        // The culture's own order, with the month shortened: "Aug 17", "17. Aug.", "8月17日"; in another year its long
+        // date without the weekday: "Dec 15, 2025", "15. Dez. 2025", "2025年12月15日".
+        var pattern = (day.Year == today.Year ? format.MonthDayPattern : PaidFamilies.WithoutWeekday(format.LongDatePattern))
+            .Replace("MMMM", "MMM", StringComparison.Ordinal);
+        return $"{format.GetAbbreviatedDayName(date.DayOfWeek)}, {date.ToString(pattern, culture)}";
     }
 
     /// <summary>The divider's words.</summary>

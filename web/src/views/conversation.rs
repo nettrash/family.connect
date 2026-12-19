@@ -1562,7 +1562,7 @@ pub fn conversation(props: &ConversationProps) -> Html {
         }
     });
 
-    // "Show text" under a recording, which raises this chat's consent
+    // "Show Text" under a recording, which raises this chat's consent
     // screen when this member has not agreed yet.
     let transcription = {
         let consent_open = consent_open.clone();
@@ -1966,7 +1966,7 @@ pub fn conversation(props: &ConversationProps) -> Html {
                         let on_action = props.on_action.clone();
                         Callback::from(move |_: MouseEvent| on_action.emit(Action::ShowOpenPolls { chat_id }))
                     }>
-                        { t("Open polls") }
+                        { t("Open Polls") }
                         if props.unanswered_polls > 0 {
                             <span class="badge">{ props.unanswered_polls }</span>
                         }

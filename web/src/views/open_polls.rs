@@ -52,9 +52,9 @@ pub fn open_polls_panel(props: &OpenPollsProps) -> Html {
     let blocked = std::rc::Rc::new(props.blocked.clone());
     let member_ids = std::rc::Rc::new(props.member_ids.clone());
     html! {
-        <aside class="thread-panel open-polls-panel" aria-label={t("Open polls")} onkeydown={on_key}>
+        <aside class="thread-panel open-polls-panel" aria-label={t("Open Polls")} onkeydown={on_key}>
             <header class="thread-bar">
-                <h2>{ t("Open polls") }</h2>
+                <h2>{ t("Open Polls") }</h2>
                 <button class="link" onclick={close} aria-label={t("Close")}>{ "✕" }</button>
             </header>
             <div class="thread-messages">

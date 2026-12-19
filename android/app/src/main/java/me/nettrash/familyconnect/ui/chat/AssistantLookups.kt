@@ -49,7 +49,7 @@ object AssistantLookups {
 
         /**
          * The member has agreed to nothing yet and lookups are offered:
-         * "Agree With Lookups" (both consents), "Agree Without Lookups"
+         * "Agree with lookups" (both consents), "Agree Without Lookups"
          * (the assistant only) and "Not Now".
          */
         AGREE_WITH_OR_WITHOUT_LOOKUPS,
@@ -81,7 +81,7 @@ object AssistantLookups {
         /** Not agreed: "Review and Allow Lookups…", which opens the consent screen. */
         ALLOW,
 
-        /** Agreed: "Agreed", and "Stop Lookups" under it. */
+        /** Agreed: "Agreed", and "Stop lookups" under it. */
         AGREED,
     }
 

@@ -5,7 +5,8 @@
  * The gate on a server that takes no new families (docs/protocol.md,
  * "Starting a family"): it follows what `/me` said, live, and says a
  * refused creation in the app's own words. The same for a server that
- * charges for new families (#89, "Paid families").
+ * charges for new families (#89, "Paid families"). And an account that
+ * turns out to be in a family already goes on to its chats (#221).
  */
 
 package me.nettrash.familyconnect.ui.familygate
@@ -26,6 +27,7 @@ import kotlinx.serialization.json.Json
 import me.nettrash.familyconnect.R
 import me.nettrash.familyconnect.data.db.AppDatabase
 import me.nettrash.familyconnect.data.net.ApiResult
+import me.nettrash.familyconnect.data.net.dto.FamilyDto
 import me.nettrash.familyconnect.data.net.dto.MeResponse
 import me.nettrash.familyconnect.data.repo.FamilyRepository
 import me.nettrash.familyconnect.data.repo.SessionRepository
@@ -37,6 +39,7 @@ import me.nettrash.familyconnect.testutil.FakeSettingsRepository
 import me.nettrash.familyconnect.testutil.FakeTokenStore
 import me.nettrash.familyconnect.testutil.RecordingWiper
 import me.nettrash.familyconnect.testutil.createTestDb
+import me.nettrash.familyconnect.testutil.userDto
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
@@ -53,6 +56,7 @@ class FamilyGateViewModelTest {
     private val repoScope = CoroutineScope(dispatcher + SupervisorJob())
     private lateinit var db: AppDatabase
     private val familyApi = FakeFamilyApi()
+    private val authApi = FakeAuthApi()
     private val settings = FakeSettingsRepository(SettingsState(serverUrl = "https://chat.example.com"))
 
     @Before
@@ -70,7 +74,7 @@ class FamilyGateViewModelTest {
 
     private fun newViewModel(): FamilyGateViewModel {
         val sessionRepository = SessionRepository(
-            authApi = FakeAuthApi(),
+            authApi = authApi,
             tokenStore = FakeTokenStore("tok"),
             settings = settings,
             wiper = RecordingWiper(),
@@ -141,6 +145,55 @@ class FamilyGateViewModelTest {
         viewModel.createFamily()
 
         assertThat(viewModel.state.value.nameError).isEqualTo("1〜64文字")
+    }
+
+    /**
+     * `already_in_family` with no family on this device (#221): joined on
+     * another device, say. `/me` names the family, and the gate goes on to
+     * its chats — from Join and, on a server from before several families,
+     * from Create. It used to say "pull to refresh", with nothing to pull.
+     */
+    @Test
+    fun anAccountAlreadyInAFamilyGoesOnToItsChats() = runTest(dispatcher) {
+        authApi.meResult = ApiResult.Ok(
+            MeResponse(user = userDto(7, "anna"), family = FamilyDto(3, "The Smiths", "approval"), role = "member"),
+        )
+        familyApi.joinResult = ApiResult.HttpError(409, "already_in_family", "already in a family")
+        val joining = newViewModel()
+        runCurrent()
+        joining.onInviteCodeChange("ABCD1234")
+        joining.join()
+        runCurrent()
+        assertThat(joining.state.value.outcome).isEqualTo(FamilyGateViewModel.Outcome.JOINED)
+        assertThat(joining.state.value.generalError).isNull()
+        assertThat(joining.state.value.busy).isFalse()
+    }
+
+    @Test
+    fun anOlderServersCreateRefusalGoesOnToTheChatsToo() = runTest(dispatcher) {
+        authApi.meResult = ApiResult.Ok(
+            MeResponse(user = userDto(7, "anna"), family = FamilyDto(3, "The Smiths", "approval"), role = "member"),
+        )
+        familyApi.createResult = ApiResult.HttpError(409, "already_in_family", "already in a family")
+        val viewModel = newViewModel()
+        runCurrent()
+        viewModel.onFamilyNameChange("The Smiths")
+        viewModel.createFamily()
+        runCurrent()
+        assertThat(viewModel.state.value.outcome).isEqualTo(FamilyGateViewModel.Outcome.JOINED)
+    }
+
+    /** `/me` out of reach: the gate cannot go on, and says why — no pull to refresh. */
+    @Test
+    fun anUnreachableMeSaysTheAccountIsInAFamily() = runTest(dispatcher) {
+        familyApi.joinResult = ApiResult.HttpError(409, "already_in_family", "already in a family")
+        val viewModel = newViewModel()
+        runCurrent()
+        viewModel.onInviteCodeChange("ABCD1234")
+        viewModel.join()
+        runCurrent()
+        assertThat(viewModel.state.value.outcome).isNull()
+        assertThat(viewModel.state.value.generalError).isEqualTo("You're already in a family.")
     }
 
     @Test

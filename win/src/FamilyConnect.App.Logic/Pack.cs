@@ -220,7 +220,7 @@ public sealed class PackModel(
     }
 
     /// <summary>
-    /// "Add to family stickers" on a sticker somebody SENT: the pack's own flow, with the message's
+    /// "Add to Family Stickers" on a sticker somebody SENT: the pack's own flow, with the message's
     /// bytes — uploaded again, unprepared, and claimed.
     /// </summary>
     public async Task<(PackAdded? Added, ApiError? Error)> AddFromMessageAsync(
@@ -242,7 +242,7 @@ public sealed class PackModel(
     /// <c>size</c> and <c>mime</c> match, and whose bytes are the same.
     /// </summary>
     /// <remarks>
-    /// A wrong "no" costs nothing. It offers "Add to family stickers" for something the pack
+    /// A wrong "no" costs nothing. It offers "Add to Family Stickers" for something the pack
     /// already has, and the server answers <c>200</c> with the item that was there.
     /// </remarks>
     public async Task<bool> HoldsAsync(AttachmentDto picture, CancellationToken ct = default)

@@ -3,7 +3,7 @@
 //  FamilyConnect
 //
 //  A sticker from a chat, shown larger — and, when the family's pack does
-//  not hold it, the offer to keep it: "Add to family stickers"
+//  not hold it, the offer to keep it: "Add to Family Stickers"
 //  (docs/protocol.md, "Tapping one shows it larger").
 //
 //  Not the photo viewer. That one pages, zooms and shares, which is what a
@@ -89,7 +89,7 @@ struct StickerViewer: View {
             Button {
                 add()
             } label: {
-                Label("Add to family stickers", systemImage: "plus.circle")
+                Label("Add to Family Stickers", systemImage: "plus.circle")
             }
             .buttonStyle(.borderedProminent)
         case .adding:
@@ -104,7 +104,7 @@ struct StickerViewer: View {
                     .foregroundStyle(.red)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
-                Button("Add to family stickers") { add() }
+                Button("Add to Family Stickers") { add() }
             }
         }
     }

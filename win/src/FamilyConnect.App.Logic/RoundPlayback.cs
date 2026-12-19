@@ -25,7 +25,7 @@ public enum RoundPhase
     /// <summary>Paused part way — by a tap, or by something else starting, a call, a lock, a hidden window.</summary>
     Paused,
 
-    /// <summary>"Couldn't load the video. Tap to try again."</summary>
+    /// <summary>"Couldn't load the video. Click to try again."</summary>
     Failed,
 }
 
@@ -248,7 +248,7 @@ public sealed class RoundPlayback
         return (RoundAct.Stop, through);
     }
 
-    /// <summary>Load <paramref name="load"/> could not be fetched or played: "Couldn't load the video. Tap to try again."</summary>
+    /// <summary>Load <paramref name="load"/> could not be fetched or played: "Couldn't load the video. Click to try again."</summary>
     public RoundAct Failed(int load)
     {
         if (load != Load || !Active)
@@ -370,7 +370,7 @@ public static class RoundInline
     /// <summary>The expand control at the top trailing edge — Open Full Screen — while it plays or is paused part way (S5.4).</summary>
     public static bool ShowsExpand(RoundPhase phase, bool hasFrames) => ShowsFrames(phase, hasFrames);
 
-    /// <summary>"Couldn't load the video. Tap to try again." under the circle.</summary>
+    /// <summary>"Couldn't load the video. Click to try again." under the circle.</summary>
     public static bool ShowsFailure(RoundPhase phase) => phase == RoundPhase.Failed;
 
     /// <summary>The capsule: how far it has played once it has started, its whole length otherwise ("0:23").</summary>

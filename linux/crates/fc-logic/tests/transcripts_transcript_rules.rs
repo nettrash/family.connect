@@ -437,7 +437,7 @@ fn the_devices_own_failures_say_what_they_were() {
     assert!(!transcript_rules::may_retry(&transcript_sound::unreadable()));
 }
 
-/// "Show text" ON VIDEOS AND UNSUPPORTED AUDIO, under exactly the same rule as a voice note: your
+/// "Show Text" ON VIDEOS AND UNSUPPORTED AUDIO, under exactly the same rule as a voice note: your
 /// own anywhere; another member's in the family chat with the owner's switch on; the other
 /// person's in a direct chat; never the assistant's.
 #[test]
@@ -654,8 +654,8 @@ fn the_sentences_are_the_catalogues_in_every_language() {
         )
     );
     for key in [
-        "Show text",
-        "Hide text",
+        "Show Text",
+        "Hide Text",
         "Getting the text…",
         "Text of the recording",
         "Voice and video as text",

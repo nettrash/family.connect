@@ -430,7 +430,7 @@ pub async fn run(h: &Harness) {
     column.append(&with_text);
     h.sleep(Duration::from_millis(300)).await;
     let say = shell.say.clone();
-    let offered = super::settings::button(&with_text, say.get("Show text"));
+    let offered = super::settings::button(&with_text, say.get("Show Text"));
     if let Some(show) = &offered {
         show.emit_clicked();
     }
@@ -441,12 +441,12 @@ pub async fn run(h: &Harness) {
         .await;
     h.sleep(Duration::from_millis(300)).await;
     h.screenshot("voice-text").await;
-    if let Some(hide) = super::settings::button(&with_text, say.get("Hide text")) {
+    if let Some(hide) = super::settings::button(&with_text, say.get("Hide Text")) {
         hide.emit_clicked();
     }
     let folded = h
         .wait_until(WAIT, || {
-            super::settings::button(&with_text, say.get("Show text")).is_some()
+            super::settings::button(&with_text, say.get("Show Text")).is_some()
         })
         .await;
     h.check(

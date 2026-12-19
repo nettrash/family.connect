@@ -222,7 +222,7 @@ fn the_thread_panel_saves_too() {
 
 // ---- the text item, as the words under the recording offer it ----------------------------------
 
-/// Folded away: "Show text"; open: "Hide text" — the same two the row under the player shows.
+/// Folded away: "Show Text"; open: "Hide Text" — the same two the row under the player shows.
 #[test]
 fn the_text_item_is_show_or_hide_as_the_row_is() {
     assert_eq!(

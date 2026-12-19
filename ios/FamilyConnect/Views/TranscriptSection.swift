@@ -2,7 +2,7 @@
 //  TranscriptSection.swift
 //  FamilyConnect
 //
-//  "Show text" under a voice note, an audio file or a video, and the text
+//  "Show Text" under a voice note, an audio file or a video, and the text
 //  itself once it has been given (docs/protocol.md, "Transcripts on
 //  request"). A recording the server cannot send itself — a video, an Ogg
 //  file, one over the ceiling — has its sound taken out on this device
@@ -13,7 +13,7 @@
 //  asked: nothing is transcribed unasked and nothing is added to the
 //  message for anybody else. The text comes back in the response, is kept
 //  on this device (`TranscriptStore`) and is drawn here under the player —
-//  selectable, so it can be copied, and folded away with "Hide text".
+//  selectable, so it can be copied, and folded away with "Hide Text".
 //
 //  Whether the action is offered at all is `TranscriptDoor`'s, one rule
 //  for the phone and the Mac. Asking needs the asker's consent to the
@@ -68,7 +68,7 @@ struct TranscriptSection: View {
     }
 
     /// The door for one recording — the section's own, and what a message's
-    /// menu asks before it offers "Show text" (#79).
+    /// menu asks before it offers "Show Text" (#79).
     static func door(
         attachment: AttachmentDTO, subject: TranscriptSubject?, session: AppSession,
         coordinator: ChatSyncCoordinator
@@ -105,13 +105,13 @@ struct TranscriptSection: View {
                 // now: the reader already has it, and a switch turned off
                 // since does not take back what was read.
                 if kept.hidden {
-                    actionButton("Show text") {
+                    actionButton("Show Text") {
                         store.setHidden(false, for: attachment.id)
                     }
                 } else {
                     VStack(alignment: .leading, spacing: 4) {
                         textBlock(kept)
-                        actionButton("Hide text") {
+                        actionButton("Hide Text") {
                             store.setHidden(true, for: attachment.id)
                         }
                     }
@@ -119,7 +119,7 @@ struct TranscriptSection: View {
             } else if door.isOffered {
                 switch activity {
                 case .idle:
-                    actionButton("Show text", action: ask)
+                    actionButton("Show Text", action: ask)
                 case .asking:
                     HStack(spacing: 6) {
                         ProgressView()
@@ -142,7 +142,7 @@ struct TranscriptSection: View {
                         // this device cannot take out or fit, offers no
                         // retry: asking again gets the same answer.
                         if failure.offersRetry {
-                            actionButton("Show text", action: ask)
+                            actionButton("Show Text", action: ask)
                         }
                     }
                     .padding(.horizontal, 8)
@@ -150,7 +150,7 @@ struct TranscriptSection: View {
                 }
             }
         }
-        // "Show text" from the message's menu: asked here, where the consent
+        // "Show Text" from the message's menu: asked here, where the consent
         // sheet lives (#79).
         .onChange(of: store.showRequests[attachment.id] ?? 0) { _, _ in ask() }
         .sheet(isPresented: $showAssistantConsent) {

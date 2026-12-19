@@ -98,7 +98,7 @@ pub fn group(
     group.add_css_class("fc-family-facts");
     if may_add {
         let add = gtk::Button::builder()
-            .label(say.get("Add a fact"))
+            .label(say.get("Add a Fact"))
             .valign(gtk::Align::Center)
             .sensitive(idle)
             .build();
@@ -389,7 +389,7 @@ impl FamilyDialog {
 pub fn add(parent: &impl IsA<gtk::Widget>, connection: &Rc<Connection>, start: Prefill) {
     let shell = Shell::get();
     let say = Rc::clone(&shell.say);
-    let (dialog, view, _) = ui::dialog(say.get("Add a fact"), 440, 420);
+    let (dialog, view, _) = ui::dialog(say.get("Add a Fact"), 440, 420);
     dialog.add_css_class("fc-add-fact-dialog");
     let (header, add) = ui::dialog_bar(&dialog, say.get("Cancel"), say.get("Add"), false);
     view.add_top_bar(&header);

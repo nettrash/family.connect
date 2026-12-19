@@ -1,4 +1,4 @@
-//! A recording's sound, made on this device for "Show text" (docs/protocol.md, "Transcripts on
+//! A recording's sound, made on this device for "Show Text" (docs/protocol.md, "Transcripts on
 //! request"): fc-logic's [`SoundTrackMaker`] on GStreamer. `transcript_sound::sound_track` decides
 //! which attempts and judges what came out; this module reads a held file's sound track and makes
 //! ONE attempt of it — the AAC frames copied into an M4A (`parsebin`, nothing decoded), or the sound

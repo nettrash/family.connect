@@ -1,7 +1,7 @@
 //! The family's sticker pack (shell-design §8.4, §3.2; the Mac's `StickerPackView`, which its
 //! Family screen opens): an `adw::Dialog` "Family Stickers" with every sticker in the order it was
 //! added (88-pt cells, `StickerLook::MANAGE_CELL`), a remove control on the ones this reader may
-//! remove (whoever added it, or the family's owner — `PackModel::may_remove`), "Add a sticker", and
+//! remove (whoever added it, or the family's owner — `PackModel::may_remove`), "Add a Sticker", and
 //! the footer: how full the pack is and what may be added. P4's Family dialog opens it with
 //! [`present`]; nothing here is offered on a server with no packs (`PackModel::offered`).
 //!
@@ -56,9 +56,9 @@ impl PackDialog {
         let say = &shell.say;
         let add = gtk::Button::builder()
             .icon_name("list-add-symbolic")
-            .tooltip_text(say.get("Add a sticker"))
+            .tooltip_text(say.get("Add a Sticker"))
             .build();
-        add.update_property(&[gtk::accessible::Property::Label(say.get("Add a sticker"))]);
+        add.update_property(&[gtk::accessible::Property::Label(say.get("Add a Sticker"))]);
         let header = adw::HeaderBar::new();
         header.pack_start(&add);
         let notice = gtk::Label::builder()
@@ -262,7 +262,7 @@ impl PackDialog {
         alert.present(Some(&self.dialog));
     }
 
-    /// "Add a sticker": a picture chosen, planned, made if it must be, labelled, added.
+    /// "Add a Sticker": a picture chosen, planned, made if it must be, labelled, added.
     fn pick(self: &Rc<Self>) {
         let me = Rc::clone(self);
         glib::spawn_future_local(async move {
@@ -356,7 +356,7 @@ impl PackDialog {
             .max_length(i32::try_from(pack_label::MAX_LENGTH * 2).unwrap_or(64))
             .activates_default(true)
             .build();
-        let alert = adw::AlertDialog::new(Some(say.get("Add a sticker")), None);
+        let alert = adw::AlertDialog::new(Some(say.get("Add a Sticker")), None);
         alert.set_extra_child(Some(&entry));
         alert.add_response("cancel", say.get("Cancel"));
         alert.add_response("add", say.get("Add"));

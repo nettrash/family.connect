@@ -856,9 +856,9 @@ impl Wall {
                 let label = if drawing {
                     say.get("Drawing…")
                 } else if note.attachment.is_none() {
-                    say.get("Draw a backdrop")
+                    say.get("Draw a Backdrop")
                 } else {
-                    say.get("Draw another backdrop")
+                    say.get("Draw Another Backdrop")
                 };
                 section.append(
                     Some(label),
@@ -986,7 +986,7 @@ impl Wall {
         });
     }
 
-    /// "Draw a backdrop": nothing reaches the model unasked — an author who has not agreed is asked
+    /// "Draw a Backdrop": nothing reaches the model unasked — an author who has not agreed is asked
     /// first and it is drawn on a yes, and the server's own `assistant_consent_required` (a consent
     /// withdrawn on another device) raises the same question once instead of a failure
     /// (`backdrop_consent::run`). A refusal by the provider's filter says so; anything else is

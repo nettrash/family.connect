@@ -10,7 +10,7 @@ namespace FamilyConnect.App.Logic;
 /// it is, never a loop.
 /// </summary>
 /// <remarks>
-/// The board's "Draw a backdrop" (<see cref="BackdropConsent"/>) and a recording's "Show text" (<see cref="TranscriptModel"/>)
+/// The board's "Draw a Backdrop" (<see cref="BackdropConsent"/>) and a recording's "Show Text" (<see cref="TranscriptModel"/>)
 /// are both this, which is why the order lives in one place and is pinned once.
 /// </remarks>
 public static class ConsentedAsk

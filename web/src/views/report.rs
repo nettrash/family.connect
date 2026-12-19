@@ -167,7 +167,7 @@ pub fn assistant_report_dialog(props: &AssistantReportProps) -> Html {
         Callback::from(move |_: MouseEvent| on_cancel.emit(()))
     };
     html! {
-        <Modal title={t("Report this reply")} on_cancel={props.on_cancel.clone()}>
+        <Modal title={t("Report This Reply")} on_cancel={props.on_cancel.clone()}>
                 <fieldset class="reasons">
                     <legend>{ t("What was wrong with this reply?") }</legend>
                     { for REASONS.iter().map(|(code, label)| html! {

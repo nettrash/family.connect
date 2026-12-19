@@ -9,13 +9,13 @@
 //! - [`markdown`] — the markdown subset people type, as styled runs (only a
 //!   table splits a body), exactly as Apple's Foundation renders it.
 //! - [`emoji`] — which messages are "emoji only" and how big they draw, the
-//!   quick reaction set, and the "More reactions…" catalogue.
+//!   quick reaction set, and the "More Reactions…" catalogue.
 //! - [`emoji_typing`] — emoji as you type (#101): `:-)` and Telegram's other
 //!   emoticons, and `:name:` shortcodes, become emoji the moment they are
 //!   typed; a Backspace straight after takes one back.
 //! - [`emoji_search`] — localized reaction names, keyword and shortcode ranking,
 //!   and recent reaction choices (#116).
-//! - [`reactions`] — a message's reactions as chips and as "See who reacted".
+//! - [`reactions`] — a message's reactions as chips and as "See Who Reacted".
 //! - [`mentions`] — `@Name`: the composer's trigger and suggestions, who a
 //!   text names at send, and which tokens an incoming body highlights.
 //! - [`assistant`] — `@ai` and `/draw`, by the server's own grammar.

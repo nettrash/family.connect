@@ -46,7 +46,7 @@ struct AttachmentView: View {
     /// nothing for a pale photo to melt into, and the stroke would be a
     /// frame around a picture.
     var onBalloon: Bool = true
-    /// The message this attachment is on, for "Show text" under a voice
+    /// The message this attachment is on, for "Show Text" under a voice
     /// note, an audio file or a video (docs/protocol.md, "Transcripts on
     /// request"). Nil where there is no message to name, and then no
     /// action is drawn.

@@ -127,6 +127,13 @@ public sealed class TimelineTests
         // Across a month and a year boundary the calendar, not 24 hours, decides.
         Assert.Equal("Yesterday", Timeline.DayLabel(new DateOnly(2025, 12, 31), new DateOnly(2026, 1, 1), english, say));
         Assert.StartsWith("Mo, 17.", Timeline.DayLabel(new DateOnly(2026, 8, 17), today, CultureInfo.GetCultureInfo("de-DE"), say));
+        // Another year names its year (#221): last December is not this one.
+        Assert.Equal("Mon, Dec 15, 2025", Timeline.DayLabel(new DateOnly(2025, 12, 15), today, english, say));
+        Assert.DoesNotContain("2026", Timeline.DayLabel(new DateOnly(2026, 3, 2), today, english, say));
+        var german = Timeline.DayLabel(new DateOnly(2025, 12, 15), today, CultureInfo.GetCultureInfo("de-DE"), say);
+        Assert.StartsWith("Mo, 15.", german);
+        Assert.Contains("2025", german);
+        Assert.Contains("2025", Timeline.DayLabel(new DateOnly(2025, 12, 15), today, CultureInfo.GetCultureInfo("ja-JP"), say));
 
         Assert.Equal("1 new message", Timeline.DividerText(1, say));
         Assert.Equal("3 new messages", Timeline.DividerText(3, say));

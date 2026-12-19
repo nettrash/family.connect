@@ -6,7 +6,7 @@ using Xunit;
 namespace FamilyConnect.App.Logic.Tests;
 
 /// <summary>
-/// "Draw a backdrop" is asked about exactly as a <c>/draw</c> is (docs/protocol.md, "Consenting to the assistant",
+/// "Draw a Backdrop" is asked about exactly as a <c>/draw</c> is (docs/protocol.md, "Consenting to the assistant",
 /// amended 2026-09-30): asked first when <c>/me</c> says no, asked after when the server says
 /// <c>assistant_consent_required</c>, and drawn only on a yes the server kept.
 /// </summary>

@@ -7,7 +7,7 @@ using FamilyConnect.Core.Store;
 namespace FamilyConnect.App.Logic.Tests;
 
 /// <summary>
-/// "Show text", from the click to the text under the player (docs/protocol.md, "Transcripts on request"): the consent
+/// "Show Text", from the click to the text under the player (docs/protocol.md, "Transcripts on request"): the consent
 /// question in the backdrop's order, the request, the answer kept on this device, and what is drawn while it all runs.
 /// </summary>
 public sealed class TranscriptModelTests : IDisposable
@@ -230,7 +230,7 @@ public sealed class TranscriptModelTests : IDisposable
         now = renews.AddSeconds(-1);
         Assert.Equal(look, model.Look(34));
 
-        // The 1st: back to "Show text", and a click asks again.
+        // The 1st: back to "Show Text", and a click asks again.
         now = renews;
         Assert.Equal(TranscriptLook.Closed, model.Look(34));
         Assert.Equal(TextItem.Show, MessageMenu.TextItemFor(model.Look(34)));

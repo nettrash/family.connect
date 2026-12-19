@@ -117,7 +117,7 @@ fn an_earlier_refusal_opens_straight_to_it_with_the_camera_off() {
     );
     assert_eq!(RecorderStage::Refused, recorder.stage());
     assert_eq!(
-        "Family needs permission to use your camera. Turn it on in Settings.",
+        "Family Connect needs permission to use your camera. Turn it on in your system's privacy settings.",
         recorder.status(0, false, false).line
     );
     // Record is not live; a voice message is offered instead.
@@ -134,7 +134,7 @@ fn a_microphone_refusal_offers_no_voice_message() {
     let mut recorder = recorder();
     recorder.open(0, Some(RecorderRefusal::Microphone), false);
     assert_eq!(
-        "Family needs permission to use your microphone. Turn it on in Settings.",
+        "Family Connect needs permission to use your microphone. Turn it on in your system's privacy settings.",
         recorder.status(0, false, false).line
     );
     assert!(recorder.voice_instead(false).is_empty());

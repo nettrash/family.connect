@@ -233,16 +233,16 @@ class VoiceRowsTest {
             MediaStrip(state = state, onDismiss = {}, onOpenSettings = { opened++ })
         }
         compose.onNodeWithText("You can record a message after the call.").assertIsDisplayed()
-        compose.onNodeWithText("Open Settings").assertDoesNotExist()
+        compose.onNodeWithText("Open settings").assertDoesNotExist()
 
         state = ChatViewModel.MediaSendState.Failed("Family needs permission to use the microphone.")
-        compose.onNodeWithText("Open Settings").assertDoesNotExist()
+        compose.onNodeWithText("Open settings").assertDoesNotExist()
 
         state = ChatViewModel.MediaSendState.Failed(
             "Family needs permission to use the microphone.",
             opensSettings = true,
         )
-        compose.onNodeWithText("Open Settings").performClick()
+        compose.onNodeWithText("Open settings").performClick()
         assertThat(opened).isEqualTo(1)
     }
 

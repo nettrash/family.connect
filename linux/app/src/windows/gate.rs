@@ -11,12 +11,12 @@
 //! | --- | --- | --- | --- |
 //! | Booting | spinner | — | the app's icon (`hero`) and an `adw::Spinner` in the gate's form |
 //! | Server | `ServerSetupView` | `ServerView` | address row; `doorway::server_check` probes `GET /me` with no token before anything is saved |
-//! | SignIn | `AuthView` | `SignInView` | Log In / Register on one page (`adw::ToggleGroup`), `sign_in_form::may_submit`, refusals by `door_sentences::sign_in`; "Change server…" |
+//! | SignIn | `AuthView` | `SignInView` | Log In / Register on one page (`adw::ToggleGroup`), `sign_in_form::may_submit`, refusals by `door_sentences::sign_in`; "Change Server…" |
 //! | Offline | — | `OfflineView` | "a flaky network is not a sign-out": Try Again (`Shell::retry`), Change server… |
 //! | Family | `FamilyGateView` | `DoorView` | join with a code / create (only where `family_registration_enabled`, and — on a server that charges for families — only with an active subscription, else where a family is started: `paid_families::create_door`) through `FamilyDoor`; the declined line; the familyless-account footnote; Log out |
 //! | Pending | `PendingApprovalView` | `PendingView` | the family's name, Log out, `GET /me` again every 15 s while shown |
 //!
-//! "Change server…" swaps the page's own slot to the server form (Cancel brings the page back): the
+//! "Change Server…" swaps the page's own slot to the server form (Cancel brings the page back): the
 //! gate has no "choosing a server" state of its own, and none is needed — a server that answers is
 //! opened with `Shell::open_server`, which shows Booting at once.
 
@@ -255,7 +255,7 @@ fn booting_page() -> gtk::Widget {
     form(&content)
 }
 
-/// The server form. `back`: what Cancel puts back in `slot` (the page "Change server…" was
+/// The server form. `back`: what Cancel puts back in `slot` (the page "Change Server…" was
 /// pressed on); `None` on the Server page itself, which has no Cancel.
 fn server_page(shell: &Rc<Shell>, slot: &adw::Bin, back: Option<gtk::Widget>) -> gtk::Widget {
     let say = &shell.say;
@@ -382,7 +382,7 @@ fn server_page(shell: &Rc<Shell>, slot: &adw::Bin, back: Option<gtk::Widget>) ->
     page
 }
 
-/// "Change server…": the server form in this page's slot, Cancel bringing the page back.
+/// "Change Server…": the server form in this page's slot, Cancel bringing the page back.
 fn change_server(shell: &Rc<Shell>, slot: &adw::Bin) {
     let back = slot.child();
     let page = server_page(shell, slot, back);
@@ -391,7 +391,7 @@ fn change_server(shell: &Rc<Shell>, slot: &adw::Bin) {
 
 fn change_server_button(shell: &Rc<Shell>, slot: &adw::Bin) -> gtk::Button {
     let button = gtk::Button::builder()
-        .label(shell.say.get("Change server…"))
+        .label(shell.say.get("Change Server…"))
         .css_classes(["flat"])
         .halign(gtk::Align::Center)
         .build();
@@ -642,21 +642,27 @@ fn offline_page(shell: &Rc<Shell>, slot: &adw::Bin) -> gtk::Widget {
         .upcast()
 }
 
-/// "Log out" — the gate's way back to the sign-in form: quiet, like "Change server…", since
+/// "Log Out" — the gate's way back to the sign-in form: quiet, like "Change Server…", since
 /// nothing is lost by it and it is never the page's purpose.
 fn log_out_button(shell: &Rc<Shell>) -> gtk::Button {
     let button = gtk::Button::builder()
-        .label(shell.say.get("Log out"))
+        .label(shell.say.get("Log Out"))
         .css_classes(["flat"])
         .halign(gtk::Align::Center)
         .build();
-    button.connect_clicked(|_| {
+    button.connect_clicked(|button| {
         let Some(connection) = Shell::get().connection() else {
             return;
         };
+        let button = button.clone();
         glib::spawn_future_local(async move {
             if let Err(error) = connection.session.sign_out().await {
                 crate::fc_warn!("sign-out: the cache refused ({})", log::store_error(&error));
+                // Said, as sign-in says it: never a click that did nothing (#221).
+                crate::chats::banners::toast(
+                    &button,
+                    Shell::get().say.get("Something went wrong. Try again."),
+                );
             }
         });
     });
@@ -990,7 +996,7 @@ fn pending_page(shell: &Rc<Shell>) -> gtk::Widget {
     content.append(
         &gtk::Label::builder()
             .label(say.get(
-                "The family owner needs to approve your request. This screen updates automatically — or pull down to check right now.",
+                "The family owner needs to approve your request. This screen updates automatically.",
             ))
             .wrap(true)
             .justify(gtk::Justification::Center)

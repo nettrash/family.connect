@@ -125,7 +125,7 @@
     <string name="s_your_family">Deine Familie</string>
     <string name="s_your_other_devices_will_be_signed_out_this_one_stays_signe">Deine anderen Geräte werden abgemeldet. Dieses bleibt angemeldet.</string>
     <string name="e_action_failed">Aktion fehlgeschlagen</string>
-    <string name="e_already_in_family">Du bist schon in einer Familie – zum Aktualisieren ziehen</string>
+    <string name="e_already_in_family">Du bist schon in einer Familie.</string>
     <string name="e_already_in_that_family">Du bist bereits in dieser Familie.</string>
     <string name="e_change_password_failed">Dein Passwort konnte nicht geändert werden.</string>
     <string name="e_change_policy_failed">Die Regel konnte nicht geändert werden</string>

@@ -600,7 +600,7 @@ impl ConversationPage {
         button.update_property(&[gtk::accessible::Property::Description(&described)]);
     }
 
-    /// The window's own buttons for this chat: "Open polls" in a shared chat.
+    /// The window's own buttons for this chat: "Open Polls" in a shared chat.
     fn add_header_buttons(&self) {
         let Some(header) = self.host.header() else {
             return;
@@ -612,10 +612,10 @@ impl ConversationPage {
         if chat_kinds::is_shared(Some(&chat.kind)) {
             let polls_button = gtk::Button::builder()
                 .icon_name("view-list-bullet-symbolic")
-                .tooltip_text(say.get("Open polls"))
+                .tooltip_text(say.get("Open Polls"))
                 .build();
             polls_button
-                .update_property(&[gtk::accessible::Property::Label(say.get("Open polls"))]);
+                .update_property(&[gtk::accessible::Property::Label(say.get("Open Polls"))]);
             let overlay = gtk::Overlay::new();
             overlay.set_child(Some(&polls_button));
             let badge = gtk::Label::builder()
@@ -1410,7 +1410,7 @@ impl ConversationPage {
     }
 
     /// Who reacted, beside `anchor`: one row per emoji — `only` that one, from its chip, or all of
-    /// them ("See who reacted") — with the first person's face and every name; the reader's own
+    /// them ("See Who Reacted") — with the first person's face and every name; the reader's own
     /// row carries the one way a reaction comes off, so it never happens by accident (the Mac's
     /// `reactorList`). Blocked reactors are not named (`reaction_details`).
     pub fn reactors(&self, message: &MessageDto, only: Option<&str>, anchor: &gtk::Widget) {
@@ -1501,7 +1501,7 @@ impl ConversationPage {
         popover.popup();
     }
 
-    /// "See who reacted" over the message's own row, wherever `timeline` draws it.
+    /// "See Who Reacted" over the message's own row, wherever `timeline` draws it.
     pub fn all_reactors(&self, message_id: i64, timeline: &Timeline) {
         let (Some(message), Some(row)) = (
             self.message(message_id),

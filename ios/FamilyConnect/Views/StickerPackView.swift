@@ -258,13 +258,13 @@ struct StickerPackView: View {
             Image(systemName: "plus")
         }
         .disabled(busy)
-        .accessibilityLabel("Add a sticker")
+        .accessibilityLabel("Add a Sticker")
         #else
         Button {
             guard checkRoom() else { return }
             showsFiles = true
         } label: {
-            Label("Add a sticker", systemImage: "plus")
+            Label("Add a Sticker", systemImage: "plus")
         }
         .disabled(busy)
         #endif
@@ -430,7 +430,7 @@ struct StickerAddSheet: View {
                 Spacer(minLength: 0)
             }
             .padding(20)
-            .navigationTitle("Add a sticker")
+            .navigationTitle("Add a Sticker")
             .inlineNavigationTitle()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

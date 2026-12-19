@@ -5,7 +5,7 @@ using Windows.Storage;
 namespace FamilyConnect.App.Services;
 
 /// <summary>
-/// The sound a "Show text" sends when the server cannot send its own copy — a video, an Ogg file, a recording over the
+/// The sound a "Show Text" sends when the server cannot send its own copy — a video, an Ogg file, a recording over the
 /// ceiling (docs/protocol.md, "Transcripts on request"): the file this device already holds, or downloads through the
 /// attachment cache as it would to play it, made into an M4A of AAC by <see cref="MediaPreparing.SoundTrackAsync"/>.
 /// </summary>

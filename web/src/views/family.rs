@@ -394,7 +394,7 @@ pub fn family_pane(props: &FamilyProps) -> Html {
                 </div>
                 <span class="row-actions">
                     if !is_me && !blocked {
-                        <button class="link" aria-label={t1("Message %@", &member.display_name)} onclick={message}>{ t("Message") }</button>
+                        <button class="link" aria-label={t1("Message %@", &member.display_name)} onclick={message}>{ t("Send Message") }</button>
                     }
                     if !is_me {
                         <span class="menu-anchor">
@@ -860,7 +860,7 @@ fn reports(props: &ReportsProps) -> Html {
                         }
                         <span class="row-actions">
                             <button class="link" disabled={resolving.is_some()} onclick={resolve(report.id)}>
-                                { t("Mark as handled") }
+                                { t("Mark as Handled") }
                             </button>
                         </span>
                     </article>

@@ -287,7 +287,7 @@ pub fn poll_composer(props: &PollComposerProps) -> Html {
     html! {
         <div class="dialog-backdrop">
             <div ref={dialog} class="dialog" role="dialog" aria-modal="true" aria-labelledby="poll-title">
-                <h2 id="poll-title">{ t("New poll") }</h2>
+                <h2 id="poll-title">{ t("New Poll") }</h2>
                 <label class="field">
                     <span>{ t("Question") }</span>
                     <input value={(*question).clone()} oninput={on_question} maxlength="4000" autocapitalize="sentences" />

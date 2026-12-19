@@ -26,15 +26,22 @@ struct PendingApprovalView: View {
                         .padding(.top, 60)
                     Text("Waiting for approval")
                         .font(.title2.bold())
-                    Text("The family owner needs to approve your request. This screen updates automatically — or pull down to check right now.")
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
-                        .multilineTextAlignment(.center)
-                        .padding(.horizontal, 32)
+                    Group {
+                        #if os(macOS)
+                        // A Mac has no pull to refresh: `.refreshable` draws nothing there (#221).
+                        Text("The family owner needs to approve your request. This screen updates automatically.")
+                        #else
+                        Text("The family owner needs to approve your request. This screen updates automatically — or pull down to check right now.")
+                        #endif
+                    }
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 32)
                     ProgressView()
                         .padding(.top, 8)
 
-                    Button("Log out", role: .destructive) {
+                    Button("Log Out", role: .destructive) {
                         Task { await session.logout() }
                     }
                     .font(.footnote)

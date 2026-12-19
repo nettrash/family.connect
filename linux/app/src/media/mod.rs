@@ -8,7 +8,7 @@
 //! | [`output_watch`] | the default output device changing (headphones going) pauses what plays | `PlaybackEvent::OutputChanged` |
 //! | [`voice_bubble`], [`waves`] | the voice note in a bubble: waveform, seek, speed, dot | `ConversationSlots::voice` |
 //! | [`circle`] | a received video message in place, clipped round | `ConversationSlots::circle` |
-//! | [`transcript`], [`sound_tracks`] | "Show text" under a voice note and a circle; the sound a circle's text is asked with | the views of fc-logic's `TranscriptModel`; its `SoundTrackMaker` |
+//! | [`transcript`], [`sound_tracks`] | "Show Text" under a voice note and a circle; the sound a circle's text is asked with | the views of fc-logic's `TranscriptModel`; its `SoundTrackMaker` |
 //! | [`voice_recorder`] | the microphone into an M4A with a live meter; the sender's waveform | fc-logic's `VoiceRecorder`, `VoiceRecording`, `VoiceMeter`, `VoiceDecoder` |
 //! | [`recording`], `composer::recording_row` | recording inside P1's composer: the row, not-sent rows, parking | `ComposerSlots`, `ComposerRecording` (W.3) |
 //! | [`camera`] | the Camera portal + PipeWire, then PipeWire's devices, then `v4l2src` | `Camera` (W.3) — P6 opens it for calls too |

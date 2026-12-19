@@ -102,12 +102,12 @@ impl BoardWindow {
         ];
         let tooltips = [
             say.get("Add a note"),
-            say.get("Add an event"),
+            say.get("Add Event"),
             say.get("Add a task list"),
         ];
         let labels = [
             say.get("Add Note"),
-            say.get("Add an event"),
+            say.get("Add Event"),
             say.get("Add List"),
         ];
         for (at, (name, icon, kind)) in buttons.into_iter().enumerate() {

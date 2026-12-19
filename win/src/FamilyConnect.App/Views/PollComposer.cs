@@ -35,7 +35,7 @@ internal static class PollComposer
             rows,
             add,
             Dialogs.Footnote(say.Get("Between 2 and 10 options. They can't be changed once the poll is sent.")));
-        var dialog = Dialogs.Create(root, say.Get("New poll"), new ScrollViewer { Content = form, MaxHeight = 520 });
+        var dialog = Dialogs.Create(root, say.Get("New Poll"), new ScrollViewer { Content = form, MaxHeight = 520 });
         dialog.PrimaryButtonText = say.Get("Create");
         dialog.CloseButtonText = say.Get("Cancel");
 

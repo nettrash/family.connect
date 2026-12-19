@@ -88,7 +88,7 @@ internal static class FactDialogs
         }
         content.Children.Add(problem);
         content.Children.Add(Footnote(say.Get("Everyone in the family can read it, and the assistant may repeat it to anyone in the family.")));
-        var dialog = Create(root, say.Get("Add a fact"), content);
+        var dialog = Create(root, say.Get("Add a Fact"), content);
         dialog.PrimaryButtonText = say.Get("Add");
         dialog.CloseButtonText = say.Get("Cancel");
         // The reason the last Add saved nothing stays until the words change; then only the words' own problem is said.

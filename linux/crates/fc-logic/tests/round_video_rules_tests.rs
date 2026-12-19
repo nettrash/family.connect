@@ -627,7 +627,7 @@ fn a_refusal_says_where_to_mend_it() {
     let say = common::english();
     assert_eq!(
         (
-            "Family needs permission to use your camera. Turn it on in Settings.".to_string(),
+            "Family Connect needs permission to use your camera. Turn it on in your system's privacy settings.".to_string(),
             Some(SettingsPage::Camera)
         ),
         rules::refusal(
@@ -638,7 +638,7 @@ fn a_refusal_says_where_to_mend_it() {
     );
     assert_eq!(
         (
-            "Family needs permission to use your microphone. Turn it on in Settings.".to_string(),
+            "Family Connect needs permission to use your microphone. Turn it on in your system's privacy settings.".to_string(),
             Some(SettingsPage::Microphone)
         ),
         rules::refusal(

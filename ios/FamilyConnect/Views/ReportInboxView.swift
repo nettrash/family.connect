@@ -108,7 +108,7 @@ struct ReportInboxView: View {
                 // removing a member, resetting a password and closing the
                 // family; it does not have deleting somebody else's
                 // message. What "dealt with" means is the owner's business.
-                Text("Mark as handled")
+                Text("Mark as Handled")
             }
         }
         .disabled(resolving.contains(report.id))

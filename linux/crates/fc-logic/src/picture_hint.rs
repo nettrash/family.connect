@@ -44,7 +44,7 @@ pub fn for_composer(
         && fc_text::assistant::starts_picture_request(draft.unwrap_or(""))
 }
 
-/// "Draw a backdrop" on an event — and the line beside it, since the title IS the description: the
+/// "Draw a Backdrop" on an event — and the line beside it, since the title IS the description: the
 /// author's own event on a server that can draw at all (docs/protocol.md, "Board";
 /// `pictures_unavailable` otherwise).
 ///

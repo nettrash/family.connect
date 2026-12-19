@@ -220,7 +220,7 @@ public class ChatOracleTests
         }
     }
 
-    /// <summary>The "More reactions…" catalogue is the original's: the same sections, the same order, the same bytes.</summary>
+    /// <summary>The "More Reactions…" catalogue is the original's: the same sections, the same order, the same bytes.</summary>
     [Fact]
     public void TheEmojiCatalogueIsTheOriginals()
     {
@@ -463,7 +463,7 @@ public class ChatOracleTests
     }
 
     /// <summary>
-    /// "See who reacted": "You" first, names or "Someone", and a BLOCKED reactor left out of the
+    /// "See Who Reacted": "You" first, names or "Someone", and a BLOCKED reactor left out of the
     /// names while the chip still counts them.
     /// </summary>
     [Fact]

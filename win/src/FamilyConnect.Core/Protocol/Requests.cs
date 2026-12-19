@@ -476,7 +476,7 @@ public sealed record AssistantDto(
     /// </summary>
     string? Processor = null,
     /// <summary>
-    /// Whether this server can turn a recording into text — the whole of the capability check for "Show text"
+    /// Whether this server can turn a recording into text — the whole of the capability check for "Show Text"
     /// (docs/protocol.md, "Transcripts on request"). Absent on an older server, which reads as false.
     /// </summary>
     bool Transcribe = false,
