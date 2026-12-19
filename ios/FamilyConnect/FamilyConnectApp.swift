@@ -711,16 +711,14 @@ struct FamilyConnectApp: App {
         // leaves idle and closed when it returns (RootView), never by the
         // person — closing it does not hang up.
         Window("Call", id: MacWindow.call) {
-            // Video needs room; a voice call just centers in it. The
-            // window is resizable down to the minimum the frame sets —
-            // .contentSize would pin it at the default forever.
-            windowContents {
-                CallView()
-                    .frame(minWidth: 480, minHeight: 400)
-            }
+            windowContents { MacCallWindow() }
         }
         .defaultSize(width: 780, height: 560)
         .windowResizability(.contentMinSize)
+        // Not in the Window menu: there it opened a call window with no
+        // call in it, and in German and Russian read as a verb, "Anrufen"
+        // (#213). The manager opens it; "Return to Call" reopens it.
+        .commandsRemoved()
 
         // Keyed BY ALBUM AND INDEX — the message's media plus the one that
         // was clicked — so two photos open as two windows and the same
