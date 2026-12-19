@@ -140,6 +140,25 @@ struct RingbackToneTests {
         let probe = 4000 // 0.5 s in: mid-burst
         #expect(data.uint16(at: 44 + probe * 2) == UInt16(bitPattern: pcm[probe]))
     }
+
+    @Test("Interruption cue: G5, E5, B4 with silent gaps and a soft peak")
+    func interruptedCall() throws {
+        let data = CallInterruptionTone.wav
+        #expect(CallInterruptionTone.lead + CallInterruptionTone.playback == .milliseconds(760))
+        #expect(data.uint32(at: 24) == 24_000)
+        try #require(data.count == 44 + 680 * 24 * 2)
+        let pcm = (0..<(680 * 24)).map { Int16(bitPattern: data.uint16(at: 44 + 2 * $0)) }
+        #expect(pcm.map { abs(Int($0)) }.max() == 9175)
+        for gap in [123..<145, 283..<305, 530..<680] {
+            #expect(pcm[(gap.lowerBound * 24)..<(gap.upperBound * 24)].allSatisfy { $0 == 0 })
+        }
+        for (start, hz) in [(0, 783.99), (145, 659.25), (305, 493.88)] {
+            // Count rising zero crossings over 100 ms of each note.
+            let first = (start + 10) * 24
+            let cycles = (first..<(first + 2400)).filter { pcm[$0] <= 0 && pcm[$0 + 1] > 0 }
+            #expect(abs(Double(cycles.count * 10) - hz) < 10)
+        }
+    }
 }
 
 private extension Data {
