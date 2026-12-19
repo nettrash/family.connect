@@ -218,6 +218,12 @@ impl CallMedia for RecordingMedia {
         self.shared.notes.borrow_mut().closed = true;
     }
 
+    fn close_interrupted(&self) {
+        self.shared.call("close_interrupted");
+        self.media.close_interrupted();
+        self.shared.notes.borrow_mut().closed = true;
+    }
+
     fn on_candidate_gathered(&self) -> &Event<IceCandidate> {
         &self.shared.gathered
     }

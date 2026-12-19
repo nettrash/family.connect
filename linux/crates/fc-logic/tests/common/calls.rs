@@ -229,6 +229,11 @@ impl CallMedia for Media {
         }
     }
 
+    fn close_interrupted(&self) {
+        self.say("interruption cue".to_string());
+        self.close();
+    }
+
     fn on_candidate_gathered(&self) -> &Event<IceCandidate> {
         &self.candidate_gathered
     }

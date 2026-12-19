@@ -63,6 +63,8 @@ impl CallMedia for NoCallMedia {
 
     fn close(&self) {}
 
+    fn close_interrupted(&self) {}
+
     fn on_candidate_gathered(&self) -> &Event<IceCandidate> {
         &self.candidate
     }

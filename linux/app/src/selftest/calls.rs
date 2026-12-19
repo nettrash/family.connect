@@ -1034,12 +1034,20 @@ async fn director(h: &Harness) {
     let camera_before = shell.camera.get();
     shell.camera.install(camera.clone());
     shell.settings.set_string(keys::VIDEO_CAMERA, CAMERA_ID);
+    let interruption_capture = std::env::var("FC_SELFTEST_CALL_INTERRUPTION").ok();
     calls::use_devices(
         &shell,
         CallDevices {
             microphone: AUDIO_SOURCE.into(),
-            speaker: AUDIO_SINK.into(),
-            ringer: AUDIO_SINK.into(),
+            speaker: interruption_capture
+                .clone()
+                .unwrap_or_else(|| AUDIO_SINK.into()),
+            ringer: if interruption_capture.is_some() {
+                std::env::var("FC_SELFTEST_CALL_INTERRUPTION_TONE_SINK")
+                    .unwrap_or_else(|_| "pulsesink".into())
+            } else {
+                AUDIO_SINK.into()
+            },
             video_sink: "gtk4paintablesink".into(),
             camera: None,
         },
@@ -1133,11 +1141,15 @@ async fn director(h: &Harness) {
         format!("pid {:?}", director.bob_pid),
     );
     if bob_ready && alice_ready {
-        voice_call(&director, world_a).await;
-        declined(&director, world_a).await;
-        video_call(&director, world_b, &camera).await;
-        escape_declines(&director, world_b).await;
-        quit_in_a_call(&director, world_a, &bob, &relay).await;
+        if interruption_capture.is_some() {
+            interruption_capture_calls(&director, world_a, &bob, &alice_server).await;
+        } else {
+            voice_call(&director, world_a).await;
+            declined(&director, world_a).await;
+            video_call(&director, world_b, &camera).await;
+            escape_declines(&director, world_b).await;
+            quit_in_a_call(&director, world_a, &bob, &relay).await;
+        }
     }
 
     // Whatever happened, Bob goes.
@@ -1166,6 +1178,89 @@ async fn director(h: &Harness) {
     );
     shell.camera.install(camera_before);
     installed.restore(&shell);
+}
+
+/// An opt-in run for audio/video capture. The speaker description selects the call output;
+/// the cue starts with the system PulseAudio default so its route can be checked independently.
+async fn interruption_capture_calls(
+    d: &Director<'_>,
+    world: World,
+    bob: &gio::Subprocess,
+    alice_server: &FakeServer,
+) {
+    let h = d.h;
+    for fail in [false, true] {
+        calls::place(&d.shell, DIRECT_CHAT, world.bob, false);
+        let incoming = d.wait_bob(WAIT, |side| side.at(CallStage::Incoming)).await;
+        d.line.tell(json!({"do": "press", "disc": "accept"}));
+        let talking = d
+            .wait_both(CALL_UP, |side| {
+                side.at(CallStage::Talking) && side.counts.audio_rtp_in > 10
+            })
+            .await;
+        h.check(
+            "interruption_capture_call_established",
+            incoming && talking,
+            "audio RTP on both peers",
+        );
+        if !talking {
+            return;
+        }
+        h.sleep(Duration::from_secs(1)).await;
+        let call_id = d.alice().call_id.unwrap_or_default();
+        if fail {
+            eprintln!("capture: injecting received terminal failure");
+            let prior = alice_server.frames_received().len();
+            alice_server.send_frame(
+                &json!({
+                    "type": "call_end", "call_id": call_id, "reason": "failed"
+                })
+                .to_string(),
+            );
+            let ended = d
+                .wait_alice(WAIT, |side| side.ended_reason.as_deref() == Some("failed"))
+                .await;
+            h.sleep(Duration::from_secs(1)).await;
+            h.check(
+                "interruption_capture_failed_without_reply",
+                ended && alice_server.frames_received().len() == prior,
+                "received failed; no outgoing WebSocket frame",
+            );
+        } else {
+            // Suspend only the synthetic peer, so incoming RTP genuinely stops and can resume.
+            eprintln!("capture: suspending synthetic peer");
+            bob.send_signal(19); // Linux SIGSTOP
+            h.sleep(Duration::from_secs(1)).await;
+            let stalled = d.alice();
+            h.sleep(Duration::from_secs(2)).await;
+            let before_resume = d.alice();
+            eprintln!("capture: resuming synthetic peer");
+            bob.send_signal(18); // Linux SIGCONT
+            let recovered = d
+                .wait_alice(WAIT, |side| {
+                    side.at(CallStage::Talking)
+                        && side.counts.audio_rtp_in > before_resume.counts.audio_rtp_in + 10
+                })
+                .await;
+            h.check(
+                "interruption_capture_recovered",
+                stalled.counts.audio_rtp_in == before_resume.counts.audio_rtp_in && recovered,
+                "incoming RTP stopped and resumed on the same Talking call",
+            );
+            h.sleep(Duration::from_secs(2)).await;
+            eprintln!("capture: pressing normal Hang Up");
+            d.press(Role::HangUp).await;
+            let ended = d
+                .wait_both(WAIT, |side| side.ended_reason.as_deref() == Some("hangup"))
+                .await;
+            h.check(
+                "interruption_capture_normal_end",
+                ended,
+                "both peers ended with hangup",
+            );
+            d.settle("interruption_capture_normal_end_settled").await;
+        }
+    }
 }
 
 /// Alice calls Bob (voice); Bob answers from his notification's action; mute; Bob hangs up.

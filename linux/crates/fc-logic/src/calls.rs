@@ -338,6 +338,10 @@ pub trait CallMedia {
     /// connection closed.
     fn close(&self);
 
+    /// Close the call and sound the interruption cue on its output. Starting new media or
+    /// ringing for a new call cancels the cue. The tone itself has no signaling.
+    fn close_interrupted(&self);
+
     /// A candidate this device found (`CandidateGathered`).
     fn on_candidate_gathered(&self) -> &Event<IceCandidate>;
 
@@ -855,7 +859,7 @@ impl Inner {
                 if let Some(inner) = weak.upgrade()
                     && let Some(call) = inner.call().filter(|call| call.stage != CallStage::Ended)
                 {
-                    inner.finish(&call.call_id, "failed", Some("failed"));
+                    inner.finish_with_cue(&call.call_id, "failed", Some("failed"), true);
                 }
             }
         });
@@ -939,7 +943,9 @@ impl Inner {
             ServerFrame::CallAnswer { call_id, sdp } => self.answered(call_id, sdp),
             ServerFrame::CallIce { call_id, candidate } => self.candidate(call_id, candidate),
             // The server's reason, shown; nothing said back.
-            ServerFrame::CallEnd { call_id, reason } => self.finish(call_id, reason, None),
+            ServerFrame::CallEnd { call_id, reason } => {
+                self.finish_with_cue(call_id, reason, None, reason == "failed");
+            }
             // It may land AFTER the call_end the server sent first, and then it says better what
             // happened.
             ServerFrame::Error {
@@ -1142,7 +1148,7 @@ impl Inner {
                 call_text::unload_reason(&call),
             ))
             .await;
-        self.teardown();
+        self.teardown(false);
     }
 
     // ---- frames ----------------------------------------------------------------------------
@@ -1179,7 +1185,7 @@ impl Inner {
         if self.call().is_some() {
             return;
         }
-        self.teardown();
+        self.teardown(false);
         self.state.borrow_mut().offer_sdp = Some(sdp.to_string());
         self.media.ring(RingTone::Incoming);
         self.set(CallState {
@@ -1234,6 +1240,9 @@ impl Inner {
                 return;
             }
             inner.remote_is_set(sdp).await;
+            if !inner.still(&call_id) {
+                return;
+            }
             inner.media.stop_ringing();
             inner.change(&call_id, |held| CallState {
                 stage: CallStage::Connecting,
@@ -1274,12 +1283,25 @@ impl Inner {
     /// it again. `say` is for the SERVER — only the protocol's four reasons — and `None` when the
     /// server said so first or never heard of the call.
     fn finish(self: &Rc<Self>, call_id: &str, shown: &str, say: Option<&str>) {
+        self.finish_with_cue(call_id, shown, say, false);
+    }
+
+    fn finish_with_cue(
+        self: &Rc<Self>,
+        call_id: &str,
+        shown: &str,
+        say: Option<&str>,
+        terminal_failure: bool,
+    ) {
         let Some(call) = self.call().filter(|call| call.call_id == call_id) else {
             return;
         };
         if let Some(reason) = say {
             self.say_retrying(client_frames::call_end(call_id, reason));
         }
+        // The first terminal event wins for playback. An already-ended call can still have its
+        // displayed reason refined, but has no conversation left to interrupt.
+        let interrupted = terminal_failure && call.stage == CallStage::Talking && !call.video;
         // Over BEFORE the media is given back: a media that reports its own close as a failure
         // then finds nothing to end.
         self.state.borrow_mut().call = Some(CallState {
@@ -1287,7 +1309,7 @@ impl Inner {
             ended_reason: Some(shown.to_string()),
             ..call
         });
-        self.teardown();
+        self.teardown(interrupted);
         {
             let mut state = self.state.borrow_mut();
             // Once, though `call_end` and the `error` that refines it end it twice.
@@ -1302,7 +1324,7 @@ impl Inner {
         self.linger(call_id);
     }
 
-    fn teardown(&self) {
+    fn teardown(&self, interrupted: bool) {
         let guard = {
             let mut state = self.state.borrow_mut();
             state.early.clear();
@@ -1318,7 +1340,11 @@ impl Inner {
             guard.cancel();
         }
         self.media.stop_ringing();
-        self.media.close();
+        if interrupted {
+            self.media.close_interrupted();
+        } else {
+            self.media.close();
+        }
     }
 
     fn clear(&self) {
