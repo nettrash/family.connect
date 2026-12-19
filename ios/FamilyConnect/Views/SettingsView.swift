@@ -41,7 +41,11 @@ final class SettingsModel {
     var errorText: String?
 
     /// `familyID` is the family on screen, as its requests name it.
-    func load(api: APIClient, familyID: Int64?) async {
+    /// Answers whether the family was read: Leave must not be offered on a
+    /// failed read, whose nil successor reads as "you're the only member
+    /// left" (#213).
+    @discardableResult
+    func load(api: APIClient, familyID: Int64?) async -> Bool {
         isLoading = true
         defer { isLoading = false }
         do {
@@ -49,8 +53,21 @@ final class SettingsModel {
             family = mine.family
             members = mine.members
             nextOwnerUserID = mine.nextOwnerUserID
+            return true
         } catch {
-            // Non-fatal: the cached session family still renders.
+            // Non-fatal for the screen: the cached session family still
+            // renders.
+            return false
+        }
+    }
+
+    /// Read the family, then ask — or say the read failed and ask nothing.
+    func prepareLeave(api: APIClient, familyID: Int64?) async {
+        errorText = nil
+        if await load(api: api, familyID: familyID) {
+            confirmLeave = true
+        } else {
+            errorText = String(localized: "Couldn't check the family right now. Try again.")
         }
     }
 }
@@ -169,8 +186,7 @@ struct SettingsView: View {
                 guard model.confirmLeave else { return }
                 model.confirmLeave = false
                 Task {
-                    await model.load(api: coordinator.api, familyID: session.apiFamilyID)
-                    model.confirmLeave = true
+                    await model.prepareLeave(api: coordinator.api, familyID: session.apiFamilyID)
                 }
             }
             .confirmationDialog(
@@ -419,10 +435,11 @@ struct SettingsView: View {
                 // to promise the family to somebody who already left
                 // (docs/protocol.md, `GET /families/mine`).
                 Task {
-                    await model.load(api: coordinator.api, familyID: session.apiFamilyID)
-                    model.confirmLeave = true
+                    await model.prepareLeave(api: coordinator.api, familyID: session.apiFamilyID)
                 }
             }
+            // While the family is read: a second press would only ask twice.
+            .disabled(model.isLoading)
         } header: {
             Text("Family")
         } footer: {
