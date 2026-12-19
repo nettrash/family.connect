@@ -19,9 +19,11 @@ use crate::services::log;
 use crate::shell::{Connection, Shell};
 use crate::text::typing_hooks;
 
-/// Report… (a member's message) or "Report this reply…" (the assistant's).
+/// Report… (a member's message) or "Report this reply…" (the assistant's), asked over `anchor`;
+/// how it went is a toast over `said_over` — a widget inside the surface's toasts (#219).
 pub fn report(
     anchor: &impl IsA<gtk::Widget>,
+    said_over: &impl IsA<gtk::Widget>,
     connection: &Rc<Connection>,
     message: &MessageDto,
     assistant: bool,
@@ -138,10 +140,10 @@ pub fn report(
     dialog.set_response_appearance("report", adw::ResponseAppearance::Destructive);
     dialog.set_default_response(Some("cancel"));
     dialog.set_close_response("cancel");
-    let (connection, message, anchor_widget) = (
+    let (connection, message, said_over_widget) = (
         Rc::clone(connection),
         message.clone(),
-        anchor.clone().upcast::<gtk::Widget>(),
+        said_over.clone().upcast::<gtk::Widget>(),
     );
     dialog.connect_response(None, move |_, response| {
         let _ = &hooks;
@@ -150,10 +152,10 @@ pub fn report(
         }
         let reason = chosen.borrow().clone();
         let text = typing_hooks::buffer_text(&note.buffer());
-        let (connection, message, anchor) = (
+        let (connection, message, said_over) = (
             Rc::clone(&connection),
             message.clone(),
-            anchor_widget.clone(),
+            said_over_widget.clone(),
         );
         glib::spawn_future_local(async move {
             let ok = if assistant {
@@ -172,9 +174,10 @@ pub fn report(
                     .into_result()
                     .is_ok()
             };
+            // A toast, not a dialog to dismiss: nothing is asked (#219).
             let shell = Shell::get();
-            banners::alert(
-                &anchor,
+            banners::toast(
+                &said_over,
                 if ok {
                     shell.say.get("Report sent.")
                 } else {

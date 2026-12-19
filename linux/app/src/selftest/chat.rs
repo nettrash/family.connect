@@ -1335,6 +1335,44 @@ async fn conversation(
                 })
                 .await;
             h.check("thread_reply", answered, format!("{:?}", world.last_send()));
+
+            // A refused reply is drawn as the chat draws one — Try Again and Delete, never
+            // "Sending…" for good — and Delete gives it up through the thread's own action (#219).
+            world.refuse_next.set(true);
+            thread.composer().set_text("This reply will fail");
+            thread.composer().send();
+            let refused = h
+                .wait_until(WAIT, || {
+                    family
+                        .model()
+                        .pending()
+                        .is_ok_and(|rows| rows.iter().any(|r| r.failed()))
+                })
+                .await;
+            let offered = h
+                .wait_until(SHORT, || {
+                    button(thread.timeline().widget(), shell.say.get("Try Again")).is_some()
+                })
+                .await;
+            h.screenshot("thread_failed").await;
+            let clicked = match button(thread.timeline().widget(), shell.say.get("Delete")) {
+                Some(delete) => {
+                    delete.emit_clicked();
+                    true
+                }
+                None => false,
+            };
+            let gone = h
+                .wait_until(WAIT, || {
+                    family.model().pending().is_ok_and(|rows| rows.is_empty())
+                })
+                .await;
+            h.check(
+                "thread_failed_reply",
+                refused && offered && clicked && gone,
+                format!("refused {refused}, offered {offered}, clicked {clicked}, gone {gone}"),
+            );
+
             verify_thread_image_copy(h, &world.fake, &thread, photo_reply).await;
             thread.close();
         }

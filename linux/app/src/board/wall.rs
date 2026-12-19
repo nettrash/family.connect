@@ -1117,12 +1117,22 @@ impl Wall {
         )?;
         crate::fc_info!("board: note {} written as a calendar file", note.id);
         let window = self.fixed.root().and_downcast::<gtk::Window>();
+        let toasts = self.toasts.clone();
         gtk::FileLauncher::new(Some(&gio::File::for_path(&path))).launch(
             window.as_ref(),
             None::<&gio::Cancellable>,
-            |answer| {
-                if let Err(error) = answer {
-                    crate::fc_info!("board: no calendar took the file ({})", error.message());
+            move |answer| {
+                let Err(error) = answer else {
+                    return;
+                };
+                match error.kind::<gtk::DialogError>() {
+                    // The app chooser, closed: the person changed their mind.
+                    Some(gtk::DialogError::Dismissed | gtk::DialogError::Cancelled) => {}
+                    other => {
+                        crate::fc_info!("board: no calendar took the file ({other:?})");
+                        // Said, not a menu item that did nothing (#219).
+                        ui::toast(&toasts, Shell::get().say.get("Couldn't open that file."));
+                    }
                 }
             },
         );

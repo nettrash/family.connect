@@ -465,6 +465,14 @@ pub fn statistics(parent: &impl IsA<gtk::Widget>) {
     view.add_top_bar(&adw::HeaderBar::new());
     let page = adw::PreferencesPage::new();
     view.set_content(Some(&page));
+    let waiting = statistics_waiting();
+    page.add(&waiting);
+    dialog.present(Some(parent));
+    load_statistics(page, waiting);
+}
+
+/// What Statistics shows while it asks: a spinner — on opening and on Retry alike (#219).
+fn statistics_waiting() -> adw::PreferencesGroup {
     let spinner = adw::Spinner::builder()
         .width_request(32)
         .height_request(32)
@@ -472,9 +480,7 @@ pub fn statistics(parent: &impl IsA<gtk::Widget>) {
         .build();
     let waiting = adw::PreferencesGroup::new();
     waiting.add(&spinner);
-    page.add(&waiting);
-    dialog.present(Some(parent));
-    load_statistics(page, waiting);
+    waiting
 }
 
 fn load_statistics(page: adw::PreferencesPage, waiting: adw::PreferencesGroup) {
@@ -499,7 +505,7 @@ fn load_statistics(page: adw::PreferencesPage, waiting: adw::PreferencesGroup) {
                 let (page_again, failed_again) = (page.clone(), failed.clone());
                 failed.add(&ui::button_row(say.get("Retry"), false, move || {
                     page_again.remove(&failed_again);
-                    let waiting = adw::PreferencesGroup::new();
+                    let waiting = statistics_waiting();
                     page_again.add(&waiting);
                     load_statistics(page_again.clone(), waiting);
                 }));

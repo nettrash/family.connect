@@ -478,6 +478,16 @@
       "sr": "Та датотека није отворена.",
       "sr-Latn": "Ta datoteka nije otvorena.",
       "zh-Hans": "无法打开该文件。"
+    },
+    "Copied": {
+      "de": "Kopiert",
+      "es": "Copiado",
+      "fr": "Copié",
+      "ja": "コピーしました",
+      "ru": "Скопировано",
+      "sr": "Копирано",
+      "sr-Latn": "Kopirano",
+      "zh-Hans": "已复制"
     }
   }
 }

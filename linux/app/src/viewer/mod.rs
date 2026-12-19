@@ -442,15 +442,24 @@ impl Viewer {
                         .title
                         .set_subtitle(shell.say.get("Full image unavailable"));
                     if viewer.window.photo.paintable().is_none() {
-                        viewer
-                            .window
-                            .failed
-                            .set_title(shell.say.get("The file could not be downloaded."));
-                        viewer.window.stack.set_visible_child_name(PAGE_FAILED);
+                        viewer.show_failed(
+                            "image-missing-symbolic",
+                            shell.say.get("The file could not be downloaded."),
+                        );
                     }
                 }
             }
         });
+    }
+
+    /// The failure page, all of it said each time — the Mac's "Attachment unavailable", with
+    /// this failure's icon and reason, never an earlier one's (#219).
+    fn show_failed(&self, icon: &str, reason: &str) {
+        let failed = &self.window.failed;
+        failed.set_icon_name(Some(icon));
+        failed.set_title(Shell::get().say.get("Attachment unavailable"));
+        failed.set_description(Some(reason));
+        self.window.stack.set_visible_child_name(PAGE_FAILED);
     }
 
     fn show_video(self: &Rc<Self>, album: &MediaAlbum) {
@@ -458,7 +467,12 @@ impl Viewer {
         let w = &self.window;
         let attachment = album.current().clone();
         let Some(connection) = shell.connection() else {
-            w.stack.set_visible_child_name(PAGE_FAILED);
+            self.show_failed(
+                "network-offline-symbolic",
+                shell
+                    .say
+                    .get("Can't reach the server. Check your connection."),
+            );
             return;
         };
         let quiet = album.is_animation();
@@ -528,10 +542,10 @@ impl Viewer {
             }
             PlayerState::Failed => {
                 self.release_playing();
-                let album = self.album.borrow().clone();
-                w.failed.set_icon_name(Some("video-x-generic-symbolic"));
-                w.failed.set_title(&album.title(say.as_ref()));
-                w.stack.set_visible_child_name(PAGE_FAILED);
+                self.show_failed(
+                    "video-x-generic-symbolic",
+                    say.get("Couldn't read that video."),
+                );
             }
             PlayerState::Paused | PlayerState::Ended | PlayerState::Idle => {
                 w.play.set_icon_name("media-playback-start-symbolic");

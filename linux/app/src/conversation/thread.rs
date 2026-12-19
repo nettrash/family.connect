@@ -22,6 +22,7 @@ use super::menu::{self, MessageActions, Safety};
 use super::page::ConversationPage;
 use super::safety;
 use super::timeline::Timeline;
+use crate::chats::banners;
 use crate::composer::{Composer, ComposerKind};
 use crate::services::log;
 
@@ -302,26 +303,27 @@ impl ThreadDialog {
                 )
             })
             .collect();
-        for row in &pending {
+        // Drawn as the chat draws them: "Sending…", or — refused — Try Again and Delete (#219).
+        for (at, row) in pending.iter().enumerate() {
             marks.push(RowMark::new(
                 conversation_rows::pending_key(&row.client_msg_id),
-                format!("{}|{}", row.body, row.failed()),
+                format!(
+                    "{}|{}|{}|{}|{}",
+                    row.body,
+                    row.failed(),
+                    row.pending_files.as_ref().map_or(0, Vec::len),
+                    row.failed_code.as_deref().unwrap_or_default(),
+                    at == 0
+                ),
             ));
         }
         let message_rows = rows.len();
-        let say = Rc::clone(&page.shell().say);
         self.timeline.update(marks, |index| {
             if index < message_rows {
                 bubble::row_widget(&ctx, &rows[index], joins[index])
             } else {
-                let row = &pending[index - message_rows];
-                let label = gtk::Label::builder()
-                    .label(format!("{} · {}", row.body, say.get("Sending…")))
-                    .css_classes(["fc-chat-pending"])
-                    .halign(gtk::Align::End)
-                    .wrap(true)
-                    .build();
-                label.upcast()
+                let at = index - message_rows;
+                page.pending_row(&pending[at], at == 0, "thread")
             }
         });
     }
@@ -338,16 +340,74 @@ impl ThreadDialog {
     fn react(&self, message_id: i64, emoji: &str) {
         let (model, weak, emoji) = (Rc::clone(&self.model), self.me.clone(), emoji.to_string());
         glib::spawn_future_local(async move {
-            if let Ok(Some(error)) = model.react(message_id, &emoji).await {
-                crate::fc_info!("thread react: refused ({})", error.code);
-            }
+            let refused = match model.react(message_id, &emoji).await {
+                Ok(Some(error)) => {
+                    crate::fc_info!("thread react: refused ({})", error.code);
+                    true
+                }
+                Ok(None) => false,
+                Err(error) => {
+                    crate::fc_warn!(
+                        "thread react: the cache refused ({})",
+                        log::store_error(&error)
+                    );
+                    false
+                }
+            };
             if let Some(thread) = weak.upgrade() {
+                // Said here, above this composer — not behind the dialog (#219).
+                if refused {
+                    thread.say_problem(
+                        thread
+                            .composer
+                            .say()
+                            .get("Couldn't change that right now. Try again."),
+                    );
+                }
                 thread.schedule();
                 if let Some(page) = thread.page.upgrade() {
                     page.schedule();
                 }
             }
         });
+    }
+
+    /// A vote on a poll drawn here — the page's model, which holds the chat's polls — and a
+    /// refusal said above this composer (#219).
+    fn vote(&self, message_id: i64, option_id: i64) {
+        let Some(page) = self.page.upgrade() else {
+            return;
+        };
+        let (model, weak) = (Rc::clone(page.model()), self.me.clone());
+        glib::spawn_future_local(async move {
+            let answer = model.vote(message_id, option_id).await;
+            let Some(thread) = weak.upgrade() else {
+                return;
+            };
+            if let Ok(Some(error)) = answer {
+                crate::fc_info!("thread vote: refused ({})", error.code);
+                thread.say_problem(
+                    thread
+                        .composer
+                        .say()
+                        .get("Couldn't change that right now. Try again."),
+                );
+            }
+            thread.schedule();
+            if let Some(page) = thread.page.upgrade() {
+                page.schedule();
+            }
+        });
+    }
+
+    /// A problem, above this dialog's composer.
+    pub fn say_problem(&self, text: &str) {
+        self.composer.notice(text);
+    }
+
+    /// Whether `widget` is this thread's dialog: where a problem asked about over it is said.
+    pub fn is_over(&self, widget: &gtk::Widget) -> bool {
+        widget == self.dialog.upcast_ref::<gtk::Widget>()
     }
 }
 
@@ -386,8 +446,8 @@ impl BubbleHost for ThreadHost {
     }
     fn open_thread(&self, _message_id: i64) {}
     fn vote(&self, message_id: i64, option_id: i64) {
-        if let Some(page) = self.0.upgrade().and_then(|t| t.page.upgrade()) {
-            BubbleHostForwarder(&page).vote(message_id, option_id);
+        if let Some(thread) = self.0.upgrade() {
+            thread.vote(message_id, option_id);
         }
     }
     fn close_poll(&self, message_id: i64) {
@@ -398,8 +458,10 @@ impl BubbleHost for ThreadHost {
         }
     }
     fn open_member(&self, user_id: i64) {
-        if let Some(page) = self.0.upgrade().and_then(|t| t.page.upgrade()) {
-            page.open_member(user_id);
+        if let Some(thread) = self.0.upgrade()
+            && let Some(page) = thread.page.upgrade()
+        {
+            page.open_member(user_id, thread.dialog.upcast_ref());
         }
     }
     fn menu(&self, message: &MessageDto, anchor: &gtk::Widget, x: f64, y: f64) {
@@ -415,22 +477,6 @@ impl BubbleHost for ThreadHost {
         if let Some(page) = self.0.upgrade().and_then(|t| t.page.upgrade()) {
             page.reactors(message, Some(emoji), anchor);
         }
-    }
-}
-
-/// The page's own vote, from the thread.
-struct BubbleHostForwarder<'a>(&'a Rc<ConversationPage>);
-
-impl BubbleHostForwarder<'_> {
-    fn vote(&self, message_id: i64, option_id: i64) {
-        let model = Rc::clone(self.0.model());
-        let page = Rc::downgrade(self.0);
-        glib::spawn_future_local(async move {
-            let _ = model.vote(message_id, option_id).await;
-            if let Some(page) = page.upgrade() {
-                page.schedule();
-            }
-        });
     }
 }
 
@@ -477,6 +523,7 @@ impl MessageActions for ThreadDialog {
     fn copy(&self, message_id: i64) {
         if let Some(message) = self.message(message_id) {
             self.dialog.clipboard().set_text(&message.body);
+            banners::toast(self.timeline.widget(), self.composer.say().get("Copied"));
         }
     }
     fn add_to_facts(&self, message_id: i64) {
@@ -500,6 +547,7 @@ impl MessageActions for ThreadDialog {
             let facts = page.thread_menu_facts(&message, self.model.revealed(message_id));
             safety::report(
                 &self.dialog,
+                self.timeline.widget(),
                 page.connection(),
                 &message,
                 facts.safety == Safety::Assistant,
