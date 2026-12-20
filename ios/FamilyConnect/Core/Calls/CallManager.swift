@@ -263,6 +263,8 @@ final class CallManager {
     var ringback: any CallRingback = RingbackPlayer()
     let interruptionCue = CallInterruptionCue()
     private var endRequested = false
+    private var releaseRecoveredAudio: (() -> Void)?
+    private var audioDeactivated = false
     /// Bring the socket up (ChatSyncCoordinator.ensureConnected).
     var ensureConnected: () async -> Void = {}
     /// The call is over — the coordinator decides about the socket.
@@ -569,8 +571,11 @@ final class CallManager {
     /// WebRTC is notified directly by CallKitController.
     func systemDidDeactivateAudio() {
         ringback.audioSessionDidDeactivate()
+        audioDeactivated = true
         interruptionCue.sessionLive = false
         interruptionCue.stop()
+        releaseRecoveredAudio?()
+        releaseRecoveredAudio = nil
     }
 
     // MARK: - The push path
@@ -882,17 +887,19 @@ final class CallManager {
         // once this is false. Android's CallManager clears it in finish
         // for the same reason.
         isRemoteVideoActive = false
-        if reportToSystem, let callUUID {
-            let report: () -> Void = { [weak systemBridge] in
+        // Keep only the manual activation through local playback. The
+        // release captures the session, never the media client or mic.
+        let report: () -> Void = { [weak systemBridge, callUUID, releaseRecoveredAudio] in
+            releaseRecoveredAudio?()
+            if reportToSystem, let callUUID {
                 systemBridge?.reportEnded(callID: callUUID, reason: reason)
             }
-            // Only the system report waits for playback. Media is already
-            // closed, and the UI and socket hold can finish immediately.
-            if terminalFailure, case .active = phase, !isVideo, !endRequested {
-                interruptionCue.play(reportEnd: report)
-            } else {
-                report()
-            }
+        }
+        releaseRecoveredAudio = nil
+        if terminalFailure, case .active = phase, !isVideo, !endRequested {
+            interruptionCue.play(reportEnd: report)
+        } else {
+            report()
         }
         if let callID {
             recentlyEnded.append(callID)
@@ -930,6 +937,7 @@ final class CallManager {
         interruptionCue.stop()
         interruptionCue.sessionLive = RingbackPlayer.sessionAlwaysLive
         endRequested = false
+        audioDeactivated = false
         lingerTask?.cancel()
         lingerTask = nil
         guardTask?.cancel()
@@ -1141,7 +1149,11 @@ extension CallManager: CallMediaClientDelegate {
                 Task {
                     try? await Task.sleep(for: .seconds(1.5))
                     guard id == self.callID, case .active = self.phase else { return }
-                    self.media?.ensureAudioRunning()
+                    // Never undo a system deactivation while waiting.
+                    guard !self.audioDeactivated, !self.endRequested,
+                          let release = self.media?.ensureAudioRunning() else { return }
+                    self.releaseRecoveredAudio = release
+                    self.interruptionCue.sessionLive = true
                 }
             }
         case .failed:

@@ -58,8 +58,9 @@ protocol CallMediaClient: AnyObject {
     /// activates the audio session and this is a no-op; when its
     /// `didActivate` never fires — the classic connected-but-silent call —
     /// this is the fallback that makes the call audible. A no-op on macOS
-    /// (audio is automatic) and in tests.
-    func ensureAudioRunning()
+    /// (audio is automatic). Only successful manual activation returns
+    /// a release action. The caller balances it when local output ends.
+    func ensureAudioRunning() -> (() -> Void)?
     /// iOS only; a no-op elsewhere.
     func setSpeaker(_ enabled: Bool)
 
@@ -93,7 +94,7 @@ protocol CallMediaClient: AnyObject {
 }
 
 extension CallMediaClient {
-    func ensureAudioRunning() {}
+    func ensureAudioRunning() -> (() -> Void)? { nil }
     func setCameraEnabled(_ enabled: Bool) {}
     func flipCamera() {}
     func setLocalVideoRenderer(_ renderer: (any RTCVideoRenderer)?) {}

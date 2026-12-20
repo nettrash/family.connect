@@ -4,6 +4,7 @@
 //
 
 import AVFoundation
+import os
 import WebRTC
 
 /// The three notes of sample 3 (#224). As with ringback, generate mono
@@ -79,6 +80,7 @@ final class CallInterruptionCue {
                   let player = try? self.makeSink(CallInterruptionTone.wav),
                   player.play() else { return }
             self.sink = player
+            AppLog.call.info("Call interruption cue started")
             try? await Task.sleep(for: CallInterruptionTone.playback)
         }
     }

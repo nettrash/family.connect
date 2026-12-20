@@ -42,6 +42,8 @@ struct CallManagerTests {
         var remoteCandidates: [IceCandidatePayload] = []
         var muted: Bool?
         var closed = false
+        var recover: () -> (() -> Void)? = { nil }
+        func ensureAudioRunning() -> (() -> Void)? { recover() }
         /// Emitted from inside createOffer/createAnswer, i.e. BEFORE the
         /// description has gone out — the buffering case.
         var candidatesDuringLocalDescription: [IceCandidatePayload] = []
@@ -626,7 +628,7 @@ struct CallManagerTests {
 
     // MARK: - Interrupted audio calls (#224)
 
-    private func connectedCall(video: Bool = false, incoming: Bool = false) async throws -> Harness {
+    private func connectedCall(video: Bool = false, incoming: Bool = false, activate: Bool = true) async throws -> Harness {
         let h = Harness(bridge: true)
         if incoming {
             h.manager.handle(frame: offer(id: UUID().uuidString))
@@ -638,7 +640,7 @@ struct CallManagerTests {
             h.manager.handle(frame: .callAnswer(callID: id, sdp: "v=0 answer"))
         }
         await h.drain()
-        h.manager.systemDidActivateAudio()
+        if activate { h.manager.systemDidActivateAudio() }
         h.media.emit(.connected)
         guard case .active = h.manager.phase else {
             Issue.record("Expected an established call")
@@ -648,6 +650,63 @@ struct CallManagerTests {
         h.manager.endedLinger = 2
         return h
     }
+
+    #if os(iOS)
+    @MainActor
+    final class RecoverySession: CallAudioSession {
+        var fails = false
+        var isActive = false
+        var isAudioEnabled = false
+        var locked = false
+        var attempts: [Bool] = []
+        func lockForConfiguration() { locked = true }
+        func unlockForConfiguration() { locked = false }
+        func setActive(_ active: Bool) throws {
+            #expect(locked)
+            attempts.append(active)
+            if fails { throw CocoaError(.userCancelled) }
+            isActive = active
+        }
+    }
+
+    @Test("Only successful manual recovery holds audio until the cue ends", arguments: [false, true])
+    func recoveredAudioCue(fails: Bool) async throws {
+        let h = try await connectedCall(incoming: true, activate: false)
+        let session = RecoverySession()
+        session.fails = fails
+        h.media.recover = { WebRTCClient.recoverAudio(session) }
+        // Even a stale positive session check cannot authorize a failed recovery.
+        h.manager.interruptionCue.sessionActive = { fails || session.isActive }
+        await h.waitUntil { !session.attempts.isEmpty }
+        #expect(session.attempts == [true])
+        #expect(!session.locked)
+        #expect(session.isAudioEnabled == !fails)
+        h.media.emit(.failed)
+        #expect(h.media.closed)
+        #expect(session.isActive == !fails)
+        await h.waitUntil { h.bridge?.events.last == "ended:failed" }
+        #expect(h.bridge?.events.last == "ended:failed")
+        #expect(h.cue.plays == (fails ? 0 : 1))
+        #expect(!session.isActive)
+        #expect(!session.isAudioEnabled)
+        #expect(session.attempts == (fails ? [true] : [true, false]))
+        #expect(!session.locked)
+    }
+
+    @Test("Deactivation after manual recovery cancels the cue and releases exactly once")
+    func lostRecoveredAudio() async throws {
+        let h = try await connectedCall(activate: false)
+        let session = RecoverySession()
+        h.media.recover = { WebRTCClient.recoverAudio(session) }
+        await h.waitUntil { session.isActive }
+        h.media.emit(.failed)
+        h.manager.systemDidDeactivateAudio()
+        h.manager.startCall(chatID: 42, peerUserID: 9)
+        #expect(session.attempts == [true, false])
+        #expect(!session.isAudioEnabled)
+        #expect(h.cue.plays == 0)
+    }
+    #endif
 
     @Test("Terminal media and explicit wire failure each play once, after closing media", arguments: [false, true])
     func interruptionOnce(wire: Bool) async throws {
