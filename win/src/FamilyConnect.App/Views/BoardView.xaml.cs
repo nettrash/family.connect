@@ -10,6 +10,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Documents;
+using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
 using Microsoft.UI.Xaml.Shapes;
@@ -90,6 +91,10 @@ public sealed partial class BoardView : UserControl
         EmptyTitle.Text = say.Get("The board is empty");
         EmptyText.Text = say.Get("Add a note — everyone in the family sees it.");
         AddNoteButton.Content = say.Get("Add Note");
+        // Ctrl+N on the board, the Mac's ⌘N (#234) — the chats' New Group is not on screen while the board is.
+        AddNoteButton.KeyboardAccelerators.Add(new KeyboardAccelerator { Key = VirtualKey.N, Modifiers = VirtualKeyModifiers.Control });
+        AddNoteButton.KeyboardAcceleratorPlacementMode = KeyboardAcceleratorPlacementMode.Hidden;
+        ToolTipService.SetToolTip(AddNoteButton, Shortcuts.Tooltip(say.Get("Add Note"), Shortcuts.New));
         AddEventButton.Content = say.Get("Add Event");
         AddListButton.Content = say.Get("Add List");
         PinPhotoButton.Content = say.Get("Pin a Photo");
@@ -170,6 +175,14 @@ public sealed partial class BoardView : UserControl
         Empty.Visibility = stickers.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         var layers = WallText.Layers(stickers);
         var me = connection.Chats.Reader;
+        // The note the keyboard is on is on it again after the redraw (#234): every arrow-key step redraws the wall, and so
+        // does somebody else's change, and the focus went with the old element — one step, then a click to take the next.
+        var (focusedNote, focusState) = XamlRoot is { } root
+            && FocusManager.GetFocusedElement(root) is ContentControl { Tag: long held } focused
+            && ReferenceEquals(focused.Parent, Wall)
+                ? ((long?)held, focused.FocusState)
+                : (null, FocusState.Unfocused);
+        ContentControl? refocus = null;
         Wall.Children.Clear();
         Wall.Children.Add(new Rectangle
         {
@@ -190,6 +203,15 @@ public sealed partial class BoardView : UserControl
             // Still above everything once put down, until the move is answered.
             Canvas.SetZIndex(holder, hand.Held ? 99_999 : layers[sticker.Note.Id]);
             Wall.Children.Add(holder);
+            if (sticker.Note.Id == focusedNote)
+            {
+                refocus = holder;
+            }
+        }
+        if (refocus is not null)
+        {
+            // Keyboard focus stays keyboard focus, ring and all; a click's stays a click's.
+            refocus.Focus(focusState == FocusState.Keyboard ? FocusState.Keyboard : FocusState.Programmatic);
         }
         foreach (var gone in hands.Where(pair => !pair.Value.Sending && stickers.All(sticker => sticker.Note.Id != pair.Key)).Select(pair => pair.Key).ToList())
         {
@@ -232,6 +254,8 @@ public sealed partial class BoardView : UserControl
             Height = sticker.Height,
             IsTabStop = true,
             UseSystemFocusVisuals = true,
+            // Which note it holds, for the redraw that gives the keyboard back to it (Draw).
+            Tag = id,
         };
         AutomationProperties.SetName(holder, AutomationProperties.GetName(card));
 

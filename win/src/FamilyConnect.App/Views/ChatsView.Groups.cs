@@ -221,7 +221,8 @@ public sealed partial class ChatsView
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             var version = connection.Chats.Member(member.UserId)?.AvatarVersion ?? 0;
             row.Children.Add(faces.Face(member.Name, false, member.UserId, version, 28));
-            var who = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, VerticalAlignment = VerticalAlignment.Center };
+            // The badge stays beside a long name, which is trimmed to make room for it (#234).
+            var who = new NameAndBadge { VerticalAlignment = VerticalAlignment.Center };
             who.Children.Add(new TextBlock
             {
                 Text = member.Name,

@@ -75,7 +75,8 @@
                     </StackPanel>
                 </Grid>
                 <Border x:Name="CallPicture" Height="1" CornerRadius="8" Background="Black">
-                    <WebView2 x:Name="CallMediaView" />
+                    <!-- Never a Tab stop: the call's buttons are below, and with no call it is a 1-pixel strip (#234). -->
+                    <WebView2 x:Name="CallMediaView" IsTabStop="False" />
                 </Border>
                 <StackPanel x:Name="CallActions" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" />
             </StackPanel>

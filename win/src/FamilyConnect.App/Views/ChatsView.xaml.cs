@@ -198,6 +198,14 @@ public sealed partial class ChatsView : UserControl
     private DispatcherQueueTimer? pendingLink;
     /// <summary>The album the viewer is showing, and a count that makes a load for an earlier page land nowhere.</summary>
     private MediaAlbum? viewing;
+    /// <summary>
+    /// An IME composition is open in the composer, or the thread's: its Enter confirms the conversion and must not send the
+    /// half-typed message (#234) — the web client's <c>isComposing</c>, the Mac's <c>hasMarkedText</c>.
+    /// </summary>
+    private bool composerComposing;
+    private bool threadComposing;
+    /// <summary>Where the keyboard was when the viewer opened — the tile, most often — and goes back to when it closes (#234).</summary>
+    private UIElement? viewerOpener;
     private int viewerShown;
     private bool copyingViewerPhoto;
     private long lastHeart;
@@ -506,6 +514,15 @@ public sealed partial class ChatsView : UserControl
         OpenPollsText.Text = say.Get("Open Polls");
 
         ChatList.SelectionChanged += OnChatPicked;
+        // The row's name on its item container as well (#234): what Narrator reads as the arrows move through the list,
+        // where it read the row's type name.
+        ChatList.ContainerContentChanging += (_, args) =>
+        {
+            if (args.Item is UIElement row && args.ItemContainer is { } container)
+            {
+                AutomationProperties.SetName(container, AutomationProperties.GetName(row));
+            }
+        };
         WireSlot();
         AutomationProperties.SetName(VideoDoorButton, say.Get("Record video message"));
         ToolTipService.SetToolTip(VideoDoorButton, say.Get("Record a video message"));
@@ -585,6 +602,9 @@ public sealed partial class ChatsView : UserControl
         };
         ViewerScroller.SizeChanged += (_, _) => FitViewerImage();
         ViewerOverlay.PreviewKeyDown += OnViewerKey;
+        // The messages, the chat's and the thread's, are entered at the newest (#234).
+        MessageStack.GettingFocus += (_, args) => EnterAtNewest(MessageStack, args, balloons);
+        ThreadStack.GettingFocus += (_, args) => EnterAtNewest(ThreadStack, args, threadBalloons);
         // A video message's own controls under its circle (S5.3, S5.4): play and pause, and scrubbing.
         ViewerRoundPlay.Click += (_, _) => ToggleViewerRound();
         // A click on the circle itself plays and pauses it, as the design's tile does: the play disc fades as it goes.
@@ -630,6 +650,8 @@ public sealed partial class ChatsView : UserControl
         ComposerPanel.Drop += OnDrop;
         BannerCancel.Click += (_, _) => EndComposerMode(clear: editing is not null);
         ComposerBox.PreviewKeyDown += OnComposerKey;
+        ComposerBox.TextCompositionStarted += (_, _) => composerComposing = true;
+        ComposerBox.TextCompositionEnded += (_, _) => composerComposing = false;
         // Capital letters at a sentence's start (issue #97) and emoji as you type (#101): the composer is a multi-line prose
         // field, editing included.
         CapitalLetters.Attach(ComposerBox);
@@ -681,6 +703,8 @@ public sealed partial class ChatsView : UserControl
         ThreadClose.Click += (_, _) => CloseThread();
         ThreadSend.Click += (_, _) => SendInThread();
         ThreadComposer.PreviewKeyDown += OnThreadComposerKey;
+        ThreadComposer.TextCompositionStarted += (_, _) => threadComposing = true;
+        ThreadComposer.TextCompositionEnded += (_, _) => threadComposing = false;
         // The second Esc (#106, doc 2.3): the first left a drafted reply for the panel, and this one, anywhere in the panel,
         // closes it. The field's own Esc never reaches here — its preview handler has taken it.
         ThreadPanel.KeyDown += (_, e) =>
@@ -692,7 +716,15 @@ public sealed partial class ChatsView : UserControl
             }
         };
         CapitalLetters.Attach(ThreadComposer);
-        ToolTipService.SetToolTip(NewGroupButton, say.Get("New Group"));
+        // Ctrl+N, the Mac's ⌘N (#234): the accelerator clicks the button. The tooltip names the keys itself, as the record
+        // button's does, so WinUI's own is hidden rather than said twice.
+        NewGroupButton.KeyboardAccelerators.Add(new KeyboardAccelerator
+        {
+            Key = Windows.System.VirtualKey.N,
+            Modifiers = Windows.System.VirtualKeyModifiers.Control,
+        });
+        NewGroupButton.KeyboardAcceleratorPlacementMode = KeyboardAcceleratorPlacementMode.Hidden;
+        ToolTipService.SetToolTip(NewGroupButton, Shortcuts.Tooltip(say.Get("New Group"), Shortcuts.New));
         AutomationProperties.SetName(NewGroupButton, say.Get("New Group"));
         NewGroupButton.Click += (_, _) => _ = NewGroupAsync();
         WireFamilies();
@@ -973,6 +1005,8 @@ public sealed partial class ChatsView : UserControl
         {
             strip.CancelPreparing();
         }
+        // A view on its way out hands the keyboard to nothing of its own.
+        viewerOpener = null;
         CloseViewer();
         thread = null;
         // Gone BEFORE the player goes: a playback event already queued finds a view with nothing left to draw into.
@@ -1407,6 +1441,8 @@ public sealed partial class ChatsView : UserControl
         lines.Children.Add(marks);
         Grid.SetColumn(lines, 1);
         grid.Children.Add(lines);
+        // What the row shows, in words (#234): Narrator read it as "Microsoft.UI.Xaml.Controls.Grid".
+        AutomationProperties.SetName(grid, Spoken.Row(row.Title, row.Unread, row.Mentioned, row.Preview, time, services.Say));
         return grid;
     }
 
@@ -1552,7 +1588,10 @@ public sealed partial class ChatsView : UserControl
         _ = FirstPageAsync(chat);
     }
 
-    private void DrawConversation(double? keepFromBottom)
+    private void DrawConversation(double? keepFromBottom) =>
+        KeepingBalloonFocus(balloons, () => DrawConversationRows(keepFromBottom));
+
+    private void DrawConversationRows(double? keepFromBottom)
     {
         if (open is not { } chat)
         {
@@ -2233,6 +2272,17 @@ public sealed partial class ChatsView : UserControl
                 balloon.BorderThickness = new Thickness(1);
             }
         }
+        // A message is a keyboard stop of its own (#234). The stack it sits in is ONE Tab stop that goes in at the newest
+        // (EnterAtNewest), the arrows walk it, and Shift+F10, the Menu key or Enter opens what a right-click does. A screen
+        // reader hears who said what — a hidden one keeps the stand-in's name above, never the words it hides.
+        balloon.IsTabStop = true;
+        balloon.UseSystemFocusVisuals = true;
+        if (bubble.Reads)
+        {
+            var who = mine ? say.Get("You") : BubbleText.Sender(bubble, connection.Chats, say);
+            var what = awaited ? failure ?? say.Get("The assistant is answering") : BubbleText.Words(shown, list, say);
+            AutomationProperties.SetName(balloon, Spoken.Message(who, what));
+        }
         column.Children.Add(balloon);
 
         if (bubble.Reads && message.Reactions is { Length: > 0 } reactions)
@@ -2283,13 +2333,14 @@ public sealed partial class ChatsView : UserControl
             column.Children.Add(when);
         }
 
+        Action? toggle = null;
         if (bubble.Hidden)
         {
             // A hidden bubble CAN be revealed here — unlike the list's — and the reveal belongs to the
             // conversation, so it outlives the next redraw.
             var id = message.Id;
             var revealed = bubble.Revealed;
-            balloon.Tapped += (_, _) =>
+            toggle = () =>
             {
                 // On the thread's panel the reveal is the panel's own.
                 if (inThread is not null)
@@ -2316,6 +2367,7 @@ public sealed partial class ChatsView : UserControl
                 }
                 DrawConversation(keepFromBottom: DistanceFromBottom);
             };
+            balloon.Tapped += (_, _) => toggle();
         }
         if (bubble.Reads)
         {
@@ -2335,7 +2387,127 @@ public sealed partial class ChatsView : UserControl
             AddSafety(menu, message, assistantChat, assistantId, mayReport: inThread is null);
             balloon.ContextFlyout = menu;
         }
+        if (balloon.ContextFlyout is { } messageMenu)
+        {
+            // A right-click on the words opens the message's menu too, not the text's own Copy / Select All, which stood in
+            // front of it (#234). The menu has Copy, and Ctrl+C still copies a selection.
+            PointTextMenusAt(stack, messageMenu);
+        }
+        balloon.KeyDown += (_, e) =>
+        {
+            // Only the balloon's own keys: Enter on a file or a link inside it is that control's.
+            if (!ReferenceEquals(e.OriginalSource, balloon)
+                || e.Key is not (Windows.System.VirtualKey.Enter or Windows.System.VirtualKey.Space))
+            {
+                return;
+            }
+            e.Handled = true;
+            if (!bubble.Reads && toggle is not null)
+            {
+                // What a click on the stand-in does: show it.
+                toggle();
+                return;
+            }
+            balloon.ContextFlyout?.ShowAt(balloon);
+        };
         return column;
+    }
+
+    /// <summary>
+    /// Every selectable piece of text under <paramref name="root"/> opens <paramref name="menu"/> on a right-click or Shift+F10
+    /// (#234): a selectable TextBlock brings WinUI's own Copy / Select All menu, which hid the message's.
+    /// </summary>
+    private static void PointTextMenusAt(DependencyObject root, Microsoft.UI.Xaml.Controls.Primitives.FlyoutBase menu)
+    {
+        switch (root)
+        {
+            case TextBlock { IsTextSelectionEnabled: true } text:
+                text.ContextFlyout = menu;
+                break;
+            case RichTextBlock { IsTextSelectionEnabled: true } rich:
+                rich.ContextFlyout = menu;
+                break;
+            case Panel panel:
+                foreach (var child in panel.Children)
+                {
+                    PointTextMenusAt(child, menu);
+                }
+                break;
+            case Border { Child: { } child }:
+                PointTextMenusAt(child, menu);
+                break;
+            case ContentControl { Content: DependencyObject content }:
+                PointTextMenusAt(content, menu);
+                break;
+        }
+    }
+
+    /// <summary>
+    /// Tab into the messages lands on the NEWEST one, wherever it comes from (#234) — not on the oldest loaded, a page of
+    /// history away. The stack is one Tab stop (TabFocusNavigation Once in the XAML) and the arrows walk it from there.
+    /// </summary>
+    private static void EnterAtNewest(Panel stack, GettingFocusEventArgs args, Dictionary<long, (Border Balloon, Brush Flash)> drawn)
+    {
+        if (args.InputDevice != FocusInputDeviceKind.Keyboard
+            || args.Direction is not (FocusNavigationDirection.Next or FocusNavigationDirection.Previous)
+            || IsInside(args.OldFocusedElement, stack))
+        {
+            return;
+        }
+        var newest = drawn
+            .Where(pair => pair.Value.Balloon.XamlRoot is not null && IsInside(pair.Value.Balloon, stack))
+            .OrderByDescending(pair => pair.Key)
+            .Select(pair => pair.Value.Balloon)
+            .FirstOrDefault();
+        if (newest is not null && !ReferenceEquals(newest, args.NewFocusedElement))
+        {
+            args.TrySetNewFocusedElement(newest);
+        }
+    }
+
+    /// <summary>
+    /// A redraw that builds a message again — a reveal, a reaction, a vote — gives the keyboard back to it (#234): the focus
+    /// was on the old balloon, or on something inside it, and went with it, out of the conversation altogether.
+    /// </summary>
+    private void KeepingBalloonFocus(Dictionary<long, (Border Balloon, Brush Flash)> drawn, Action draw)
+    {
+        long? held = null;
+        Border? was = null;
+        var state = FocusState.Unfocused;
+        if (XamlRoot is { } root && FocusManager.GetFocusedElement(root) is UIElement focused)
+        {
+            for (DependencyObject? at = focused; at is not null && held is null; at = VisualTreeHelper.GetParent(at))
+            {
+                if (at is Border border)
+                {
+                    foreach (var pair in drawn)
+                    {
+                        if (ReferenceEquals(pair.Value.Balloon, border))
+                        {
+                            (held, was, state) = (pair.Key, border, focused.FocusState);
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+        draw();
+        if (held is { } id && drawn.TryGetValue(id, out var now) && !ReferenceEquals(now.Balloon, was))
+        {
+            now.Balloon.Focus(state == FocusState.Keyboard ? FocusState.Keyboard : FocusState.Programmatic);
+        }
+    }
+
+    private static bool IsInside(DependencyObject? element, DependencyObject container)
+    {
+        for (var at = element; at is not null; at = VisualTreeHelper.GetParent(at))
+        {
+            if (ReferenceEquals(at, container))
+            {
+                return true;
+            }
+        }
+        return false;
     }
 
     /// <summary>
@@ -3508,7 +3680,30 @@ public sealed partial class ChatsView : UserControl
             SettlesWhen(() => image.Source is not null);
         }
         frame.Tapped += (_, _) => OpenViewer(album, index);
+        OpensFromTheKeyboard(frame, Spoken.Tile(video ? say.Get("Video") : say.Get("Photo"), index, album.Count, say),
+            () => OpenViewer(album, index));
         return frame;
+    }
+
+    /// <summary>
+    /// What a click opens, the keyboard opens too (#234): a stop Tab and the arrows reach, with the system's focus ring, a
+    /// name for Narrator, and Enter or Space doing what the click does — this file's rule, that an affordance only a mouse
+    /// can use is not one the product ships.
+    /// </summary>
+    private static void OpensFromTheKeyboard(FrameworkElement element, string name, Action open)
+    {
+        element.IsTabStop = true;
+        element.UseSystemFocusVisuals = true;
+        AutomationProperties.SetName(element, name);
+        element.KeyDown += (_, e) =>
+        {
+            if (ReferenceEquals(e.OriginalSource, element)
+                && e.Key is Windows.System.VirtualKey.Enter or Windows.System.VirtualKey.Space)
+            {
+                e.Handled = true;
+                open();
+            }
+        };
     }
 
     private async Task ShowPictureAsync(Image image, AttachmentDto attachment, bool preview)
@@ -3582,6 +3777,10 @@ public sealed partial class ChatsView : UserControl
         viewerDrawing = null;
         var holder = MessageHolding(items[Math.Clamp(index, 0, items.Count - 1)].Id);
         viewing = new MediaAlbum(items, index, round, holder is null ? null : AttachmentFiles.SentAt(holder));
+        if (ViewerOverlay.Visibility != Visibility.Visible)
+        {
+            viewerOpener = FocusManager.GetFocusedElement(XamlRoot) as UIElement;
+        }
         ViewerOverlay.Visibility = Visibility.Visible;
         ShowViewerItem();
         ViewerClose.Focus(FocusState.Programmatic);
@@ -3633,6 +3832,13 @@ public sealed partial class ChatsView : UserControl
         ViewerAddSticker.Visibility = Visibility.Collapsed;
         ViewerNotice.Visibility = Visibility.Collapsed;
         ViewerOverlay.Visibility = Visibility.Collapsed;
+        // The keyboard back where it was (#234) — the tile that opened it, unless a redraw has since let that go, and then
+        // nowhere rather than somewhere it was not.
+        if (viewerOpener is { XamlRoot: not null } opener)
+        {
+            opener.Focus(FocusState.Programmatic);
+        }
+        viewerOpener = null;
     }
 
     private void StepViewer(int direction)
@@ -4368,7 +4574,9 @@ public sealed partial class ChatsView : UserControl
     /// The chain, drawn exactly as the chat draws it — the same bubbles, quotes, hidden-row rule and reactions — with the
     /// day pills a chain running over several days needs as much as the chat does.
     /// </summary>
-    private void DrawThread(bool scrollToEnd = false)
+    private void DrawThread(bool scrollToEnd = false) => KeepingBalloonFocus(threadBalloons, () => DrawThreadRows(scrollToEnd));
+
+    private void DrawThreadRows(bool scrollToEnd)
     {
         if (thread is not { } chain || open is not { } chat || chain.ChatId != chat.ChatId)
         {
@@ -4444,6 +4652,11 @@ public sealed partial class ChatsView : UserControl
 
     private void OnThreadComposerKey(object sender, KeyRoutedEventArgs e)
     {
+        if (threadComposing && e.Key == Windows.System.VirtualKey.Enter)
+        {
+            // The IME's Enter, confirming a conversion: neither a send nor a name taken (#234).
+            return;
+        }
         // The strip walked and taken as the chat's is (#215).
         if (threadOffered.Count > 0)
         {
@@ -8429,7 +8642,6 @@ public sealed partial class ChatsView : UserControl
             BorderThickness = new Thickness(1),
             HorizontalAlignment = HorizontalAlignment.Left,
         };
-        AutomationProperties.SetName(card, $"{preview.Title}, {preview.SiteName}");
         AutomationProperties.SetHelpText(card, services.Say.Get("Opens the link"));
         ToolTipService.SetToolTip(card, preview.Url.AbsoluteUri);
         var url = preview.Url;
@@ -8438,6 +8650,7 @@ public sealed partial class ChatsView : UserControl
             e.Handled = true;
             OpenLinkSoon(url);
         };
+        OpensFromTheKeyboard(card, $"{preview.Title}, {preview.SiteName}", () => OpenLinkSoon(url));
         return card;
     }
 
@@ -8606,6 +8819,11 @@ public sealed partial class ChatsView : UserControl
 
     private void OnComposerKey(object sender, KeyRoutedEventArgs e)
     {
+        if (composerComposing && e.Key == Windows.System.VirtualKey.Enter)
+        {
+            // The IME's Enter, confirming a conversion: neither a send nor a name taken (#234).
+            return;
+        }
         if (offered.Count > 0)
         {
             var shifted = InputKeyboardSource.GetKeyStateForCurrentThread(Windows.System.VirtualKey.Shift)
@@ -10556,13 +10774,13 @@ public sealed partial class ChatsView : UserControl
         frame.Children.Add(word);
         var image = new Image { Stretch = Stretch.Uniform };
         frame.Children.Add(image);
-        AutomationProperties.SetName(frame, say.Get("Sticker"));
         _ = ShowStickerAsync(image, word, picture);
         // Drawn, or known to be undrawable here: either way a redraw has nothing to try again. Bytes that did not come are
         // not remembered (ShowStickerAsync), and the next redraw builds it again to ask.
         SettlesWhen(() => word.Visibility == Visibility.Collapsed || stickerPictures.Holds(picture.Id));
         IReadOnlyList<AttachmentDto> album = (AttachmentDto[])[picture];
         frame.Tapped += (_, _) => OpenViewer(album, 0);
+        OpensFromTheKeyboard(frame, say.Get("Sticker"), () => OpenViewer(album, 0));
         return frame;
     }
 

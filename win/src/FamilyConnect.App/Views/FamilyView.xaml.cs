@@ -852,7 +852,8 @@ public sealed partial class FamilyView : UserControl
         row.Children.Add(face);
 
         var words = new StackPanel();
-        var name = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        // The badge stays beside a long name, which is trimmed to make room for it (#234).
+        var name = new NameAndBadge();
         name.Children.Add(new TextBlock { Text = member.DisplayName, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
         if (member.Owner)
         {

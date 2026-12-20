@@ -110,7 +110,8 @@
                 pane's width, so the wheel works over the margins and its bar sits at the edge.
             -->
             <ScrollViewer x:Name="MessageScroller" Grid.Row="1" HorizontalScrollMode="Disabled" HorizontalScrollBarVisibility="Disabled">
-                <StackPanel x:Name="MessageStack" Padding="0,12,0,12" />
+                <!-- One Tab stop: the arrows walk the messages, each a keyboard stop with its menu (#234). -->
+                <StackPanel x:Name="MessageStack" Padding="0,12,0,12" TabFocusNavigation="Once" XYFocusKeyboardNavigation="Enabled" />
             </ScrollViewer>
             <!-- Down to the newest, over the messages while the reader is scrolled up them: inside the column, its right margin set from code (FitColumn). -->
             <Button
@@ -140,9 +141,11 @@
                     <!-- Nothing goes to the model until this member has said so, and the line says where it would go -->
                     <!-- (docs/protocol.md, "Consenting to the assistant"). The door is absent where there is nothing -->
                     <!-- to open: a server that named no processor cannot be agreed to. -->
-                    <StackPanel x:Name="ConsentBar" Margin="0,6,0,0" Orientation="Horizontal" Spacing="8" Visibility="Collapsed">
-                        <TextBlock x:Name="ConsentText" VerticalAlignment="Center" TextWrapping="Wrap" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                        <HyperlinkButton x:Name="ConsentReview" VerticalAlignment="Center" Visibility="Collapsed" />
+                    <!-- The link under the sentence, which wraps in the column's width: side by side, the sentence ran off the -->
+                    <!-- composer and could push Review… out of sight (#234). -->
+                    <StackPanel x:Name="ConsentBar" Margin="0,6,0,0" Spacing="2" Visibility="Collapsed">
+                        <TextBlock x:Name="ConsentText" TextWrapping="Wrap" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        <HyperlinkButton x:Name="ConsentReview" Padding="0,2,0,2" Visibility="Collapsed" />
                     </StackPanel>
                     <!-- What will reach the assistant's model, said before the pixels leave. -->
                     <TextBlock x:Name="PictureNoticeText" Margin="0,6,0,0" TextWrapping="Wrap" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Visibility="Collapsed" />
@@ -362,7 +365,7 @@
                     </Grid>
                 </Border>
                 <ScrollViewer x:Name="ThreadScroller" Grid.Row="1" HorizontalScrollMode="Disabled" HorizontalScrollBarVisibility="Disabled">
-                    <StackPanel x:Name="ThreadStack" Padding="16,12,16,12" />
+                    <StackPanel x:Name="ThreadStack" Padding="16,12,16,12" TabFocusNavigation="Once" XYFocusKeyboardNavigation="Enabled" />
                 </ScrollViewer>
                 <TextBlock x:Name="ThreadNotice" Grid.Row="2" Margin="20,4,20,0" TextWrapping="Wrap" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Visibility="Collapsed" />
                 <!--
@@ -429,7 +432,8 @@
             is and where in the album, Save and Close; the picture zooming inside a scroller, or the video in its own player;
             the arrows to either side; the zoom under it.
         -->
-        <Grid x:Name="ViewerOverlay" Grid.ColumnSpan="4" Visibility="Collapsed" Background="#E6000000">
+        <!-- Tab cycles inside it: what is behind it is out of reach while it is open (#234). -->
+        <Grid x:Name="ViewerOverlay" Grid.ColumnSpan="4" Visibility="Collapsed" Background="#E6000000" TabFocusNavigation="Cycle">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="*" />
