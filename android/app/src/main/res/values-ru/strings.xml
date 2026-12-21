@@ -948,4 +948,10 @@
     <string name="e_server_refused">Сервер это отклонил.</string>
     <string name="s_copy_image">Копировать изображение</string>
     <string name="s_full_image_unavailable">Изображение в полном размере недоступно</string>
+    <string name="s_message_actions">Действия с сообщением</string>
+    <string name="s_reveal">Показать</string>
+    <string name="s_see_who_reacted">Показать, кто отреагировал</string>
+    <string name="s_react_with">Поставить реакцию %1$s</string>
+    <string name="s_remove_reaction">Убрать реакцию</string>
+    <string name="s_your_reaction">Твоя реакция</string>
 </resources>

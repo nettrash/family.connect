@@ -331,6 +331,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.semantics.hideFromAccessibility
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.focus.focusProperties
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -620,6 +621,20 @@ fun ChatScreen(
     // divider itself on the pass where the row has not been built yet.
     val anchorTopMarginPx = with(LocalDensity.current) { ANCHOR_TOP_MARGIN.roundToPx() }
     val focusRequester = remember { FocusRequester() }
+    // Reply, from the menu and from TalkBack's actions on the message (#241).
+    fun beginReplyTo(entity: MessageEntity) {
+        val serverId = entity.serverId ?: return
+        viewModel.beginReply(
+            ReplyToDto(
+                messageId = serverId,
+                senderId = entity.senderId,
+                // Cut exactly as the server will, so the
+                // banner and the final bubble agree.
+                excerpt = ReplyToDto.excerpt(entity.body),
+            ),
+        )
+        focusRequester.requestFocus()
+    }
     val replyDraft by viewModel.replyDraft.collectAsStateWithLifecycle()
     val editTarget by viewModel.editTarget.collectAsStateWithLifecycle()
     // The poll being written, and whether this chat may hold one at all
@@ -1743,6 +1758,7 @@ fun ChatScreen(
                                         },
                                         onOpenThread = { rootId -> chat?.id?.let { openOwnThread(it, rootId) } },
                                         onTapMention = { userId -> viewModel.openDirectChat(userId, onOpenChat) },
+                                        onReply = { replied -> beginReplyTo(replied.entity) },
                                         onOpenAttachment = { attachment ->
                                             if (attachment.isSticker) {
                                                 // Shown larger, with "Add to
@@ -2148,20 +2164,8 @@ fun ChatScreen(
                 }
             },
             onReply = {
-                val entity = target.item.entity
                 pickerTarget = null
-                entity.serverId?.let { serverId ->
-                    viewModel.beginReply(
-                        ReplyToDto(
-                            messageId = serverId,
-                            senderId = entity.senderId,
-                            // Cut exactly as the server will, so the
-                            // banner and the final bubble agree.
-                            excerpt = ReplyToDto.excerpt(entity.body),
-                        ),
-                    )
-                    focusRequester.requestFocus()
-                }
+                beginReplyTo(target.item.entity)
             },
             onViewThread = {
                 val entity = target.item.entity
@@ -2407,6 +2411,12 @@ fun ChatScreen(
 }
 
 /**
+ * The least height the message menu is given, however little room the
+ * capsule leaves it: one row at the default font and the panel's padding.
+ */
+private val MENU_LEAST_HEIGHT = 56.dp
+
+/**
  * Full-window Popup hosting the scrim and the floating reaction capsule.
  * The position provider pins the popup to the window origin, so the
  * capsule can be absolutely placed against the bubble's boundsInWindow:
@@ -2542,16 +2552,37 @@ internal fun ReactionPickerPopup(
         } else {
             anchor.top.roundToInt() - gap - capsuleSize.height
         }
+        val capsuleBottom = y + capsuleSize.height
+        // At most the larger of the two spaces the capsule leaves, above
+        // it and below it (#241). Taller than that, the rows scroll inside
+        // it: in landscape or at a large font, a long menu used to stick
+        // to the top edge with its last rows, Share and Safety among them,
+        // off the screen. One row's height at the least. Nothing until the
+        // popup has been measured.
+        val menuMaxHeight = if (containerSize.height == 0) {
+            Dp.Unspecified
+        } else {
+            with(density) {
+                maxOf(
+                    containerSize.height - margin - capsuleBottom - gap,
+                    y - gap - margin,
+                    MENU_LEAST_HEIGHT.roundToPx(),
+                ).toDp()
+            }
+        }
+        val menuModifier = Modifier
+            .onSizeChanged { menuSize = it }
+            .heightIn(max = menuMaxHeight)
         // The menu goes under the bubble, but never on top of the
         // capsule: a bubble taller than the window pins BOTH against the
         // same edge, and the menu is drawn second, so without this it
         // would simply cover the capsule and take the reactions with it.
         // Stack under the capsule when there is room, otherwise above.
+        // The height above always fits one of the two.
         val menuX = (anchor.center.x - menuSize.width / 2f).roundToInt()
             .coerceIn(margin, maxOf(margin, containerSize.width - menuSize.width - margin))
         val preferredMenuY = (anchor.bottom.roundToInt() + gap)
             .coerceIn(margin, maxOf(margin, containerSize.height - menuSize.height - margin))
-        val capsuleBottom = y + capsuleSize.height
         val overlapsCapsule = preferredMenuY < capsuleBottom + gap &&
             preferredMenuY + menuSize.height > y - gap
         val menuY = when {
@@ -2628,7 +2659,7 @@ internal fun ReactionPickerPopup(
                         onBack = { onSafetyPage = false },
                         onReport = { exitThen(onReport) },
                         onToggleBlock = { exitThen(onToggleBlock) },
-                        modifier = Modifier.onSizeChanged { menuSize = it },
+                        modifier = menuModifier,
                     )
                 } else if (choicesPage != null) {
                     val action = choicesPage ?: AttachmentSaving.Action.SAVE_TO
@@ -2640,7 +2671,7 @@ internal fun ReactionPickerPopup(
                         },
                         onBack = { choicesPage = null },
                         onPick = { attachment -> exitThen { onAttachmentAction(attachment, action) } },
-                        modifier = Modifier.onSizeChanged { menuSize = it },
+                        modifier = menuModifier,
                     )
                 } else {
                 MessageContextMenu(
@@ -2651,7 +2682,7 @@ internal fun ReactionPickerPopup(
                     onClosePoll = { exitThen(onClosePoll) },
                     onCopy = { exitThen(onCopy) },
                     onShare = { exitThen(onShare) },
-                    modifier = Modifier.onSizeChanged { menuSize = it },
+                    modifier = menuModifier,
                     galleryChoices = galleryChoices,
                     saveToChoices = saveToChoices,
                     openWithChoices = openWithChoices,
@@ -2876,7 +2907,8 @@ internal fun MessageContextMenu(
         shadowElevation = 6.dp,
         modifier = modifier.width(IntrinsicSize.Max),
     ) {
-        Column(modifier = Modifier.padding(vertical = 4.dp)) {
+        // Scrolls when the popup caps its height (#241).
+        Column(modifier = Modifier.verticalScroll(rememberScrollState()).padding(vertical = 4.dp)) {
             if (canReply) {
                 MessageContextMenuItem(
                     label = stringResource(R.string.s_reply),
@@ -3020,7 +3052,8 @@ internal fun MessageAttachmentChoicesMenu(
         shadowElevation = 6.dp,
         modifier = modifier.width(IntrinsicSize.Max),
     ) {
-        Column(modifier = Modifier.padding(vertical = 4.dp)) {
+        // Scrolls when the popup caps its height (#241).
+        Column(modifier = Modifier.verticalScroll(rememberScrollState()).padding(vertical = 4.dp)) {
             MessageContextMenuItem(
                 label = stringResource(R.string.s_back),
                 icon = Icons.AutoMirrored.Outlined.ArrowBack,
@@ -3061,7 +3094,8 @@ private fun MessageSafetyMenu(
         shadowElevation = 6.dp,
         modifier = modifier.width(IntrinsicSize.Max),
     ) {
-        Column(modifier = Modifier.padding(vertical = 4.dp)) {
+        // Scrolls when the popup caps its height (#241).
+        Column(modifier = Modifier.verticalScroll(rememberScrollState()).padding(vertical = 4.dp)) {
             // First, so the way out is the first thing to find and the two
             // destructive rows are not where the finger already was.
             MessageContextMenuItem(
@@ -3203,6 +3237,9 @@ private fun ReactionCapsule(
                                 interactionSource = pressSource,
                                 indication = ripple(),
                             ) { onPick(emoji) }
+                            // The fill is the only sign of the reader's
+                            // current reaction; TalkBack says it (#241).
+                            .semantics { this.selected = emoji == myReaction }
                             .padding(5.dp),
                     ) {
                         Text(emoji, style = MaterialTheme.typography.titleLarge)
@@ -3586,6 +3623,11 @@ internal fun MessageBubble(
     /** A tap on a member the message names (docs/protocol.md, "Mentioning a member"). */
     onTapMention: (Long) -> Unit = {},
     /**
+     * The menu's Reply, offered to TalkBack on the message itself (#241);
+     * null where nothing can be answered.
+     */
+    onReply: ((ChatListItem.MessageItem) -> Unit)? = null,
+    /**
      * The assistant wrote this row. Decides only whether the link-preview
      * card is drawn ([LookupFooter.suppressesPreview]): an answer's
      * sources, and words it is still writing, are never fetched.
@@ -3679,6 +3721,16 @@ internal fun MessageBubble(
         // did not, so a line of text stays readable and a photo's balloon
         // stays photo-sized.
         val bubbleMaxWidth = ConversationColumn.bubbleMaxWidth(rowWidth)
+        // What TalkBack offers on the message (#241). Resolved out here:
+        // the semantics lambda below is not composable.
+        val messageActionsLabel = stringResource(R.string.s_message_actions)
+        val revealLabel = stringResource(R.string.s_reveal)
+        val replyLabel = stringResource(R.string.s_reply)
+        val heartLabel = if (item.myReaction == DOUBLE_TAP_REACTION) {
+            stringResource(R.string.s_remove_reaction)
+        } else {
+            stringResource(R.string.s_react_with, DOUBLE_TAP_REACTION)
+        }
         val bubbleModifier = Modifier
             .widthIn(max = bubbleMaxWidth)
             .onGloballyPositioned {
@@ -3686,12 +3738,30 @@ internal fun MessageBubble(
                 onPositioned(item, it)
             }
             .clip(surfaceShape)
-            .then(
-                if (bodyBlocks.none { it.links.isNotEmpty() }) {
-                    Modifier
-                } else {
-                    Modifier.semantics {
-                        customActions = bodyBlocks.flatMap { bodyBlock ->
+            // BEFORE the clickable below, on purpose: of two modifiers on
+            // one node that both set the click action, the earlier one is
+            // what TalkBack gets.
+            .semantics {
+                val serverId = entity.serverId
+                // A hidden row offers nothing but its reveal and its
+                // menu: its links would read its words out, and Reply or
+                // the heart would act on a message the reader has not read.
+                if (!isHidden) {
+                    val actions = buildList {
+                        if (serverId != null) {
+                            if (onReply != null) {
+                                add(CustomAccessibilityAction(replyLabel) { onReply(item); true })
+                            }
+                            // The double-tap heart, which TalkBack's own
+                            // double-tap can never reach.
+                            add(
+                                CustomAccessibilityAction(heartLabel) {
+                                    onToggleReaction(serverId, DOUBLE_TAP_REACTION)
+                                    true
+                                },
+                            )
+                        }
+                        bodyBlocks.forEach { bodyBlock ->
                             // The RENDERED text of THIS block, not the raw
                             // body and not some concatenation of all of
                             // them: the label is a slice at the span's own
@@ -3699,25 +3769,39 @@ internal fun MessageBubble(
                             // announce the wrong words.
                             val text = (bodyBlock.block as? MessageMarkdown.Block.Text)
                                 ?.rendered?.text.orEmpty()
-                            bodyBlock.links.map { span ->
-                                CustomAccessibilityAction(
-                                    MessageLinks.accessibilityLabel(text, span),
-                                ) {
-                                    MemberMention.userIdFrom(span.url)?.let { userId ->
-                                        onTapMention(userId)
-                                        true
-                                    } ?: runCatching { uriHandler.openUri(span.url) }.isSuccess
-                                }
+                            bodyBlock.links.forEach { span ->
+                                add(
+                                    CustomAccessibilityAction(
+                                        MessageLinks.accessibilityLabel(text, span),
+                                    ) {
+                                        MemberMention.userIdFrom(span.url)?.let { userId ->
+                                            onTapMention(userId)
+                                            true
+                                        } ?: runCatching { uriHandler.openUri(span.url) }.isSuccess
+                                    },
+                                )
                             }
                         }
                     }
-                },
-            )
+                    if (actions.isNotEmpty()) customActions = actions
+                    // A sighted tap on a message does nothing, and a
+                    // TalkBack double-tap that does nothing is a dead end:
+                    // here it opens the menu the long press opens.
+                    if (serverId != null) {
+                        onSemanticsClick(label = messageActionsLabel) {
+                            onLongPress(item, bubbleCoordinates.windowBounds())
+                            true
+                        }
+                    }
+                }
+            }
             .then(
                 if (entity.serverId != null) {
                     Modifier.combinedClickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
+                        onClickLabel = if (isHidden) revealLabel else null,
+                        onLongClickLabel = messageActionsLabel,
                         // Normally a no-op. On a HIDDEN row it is the
                         // reveal — one tap, and nothing else happens: no
                         // frame, no request, and no movement of the read
@@ -4272,6 +4356,13 @@ private fun ReactionChipView(
     // message text already uses, so contrast is whatever the bubble
     // already guarantees.
     val onBubble = LocalContentColor.current
+    // What TalkBack says (#241): the border is the only sign that the
+    // reaction is the reader's own, and the tap does different things on
+    // either side of it — adds the reader's on somebody else's, lists who
+    // reacted on their own.
+    val seeWhoReacted = stringResource(R.string.s_see_who_reacted)
+    val tapLabel = if (chip.includesMe) seeWhoReacted else stringResource(R.string.s_react_with, chip.emoji)
+    val yours = stringResource(R.string.s_your_reaction)
     Surface(
         shape = shape,
         color = Color.Transparent,
@@ -4284,7 +4375,16 @@ private fun ReactionChipView(
         border = if (chip.includesMe) BorderStroke(1.dp, onBubble) else null,
         modifier = modifier
             .clip(shape)
-            .combinedClickable(onClick = onTap, onLongClick = onLongPress),
+            .combinedClickable(
+                onClick = onTap,
+                onClickLabel = tapLabel,
+                onLongClick = onLongPress,
+                onLongClickLabel = seeWhoReacted,
+            )
+            .semantics {
+                selected = chip.includesMe
+                if (chip.includesMe) stateDescription = yours
+            },
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
