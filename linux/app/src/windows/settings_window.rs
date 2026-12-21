@@ -123,6 +123,18 @@ impl SettingsWindow {
         window.add_css_class("fc-settings");
         window.set_size_request(MINIMUM_SIZE.0, MINIMUM_SIZE.1);
         window.set_application(Some(&shell.app));
+        // Escape closes it, as it closes every dialog of the app (#137 l10). GTK's own
+        // `window.close`, Ctrl+W's action, so `hide_on_close` holds. In the bubble phase: an open
+        // popover, combo list or alert takes its Escape first.
+        let escape = gtk::ShortcutController::new();
+        escape.add_shortcut(gtk::Shortcut::new(
+            Some(gtk::KeyvalTrigger::new(
+                gtk::gdk::Key::Escape,
+                gtk::gdk::ModifierType::empty(),
+            )),
+            Some(gtk::NamedAction::new(crate::seams::actions::WINDOW_CLOSE)),
+        ));
+        window.add_controller(escape);
 
         // ---- who you are -------------------------------------------------------------------
         // A centred hero, GNOME's identity pattern (Settings ▸ Users, the About dialog): the face,

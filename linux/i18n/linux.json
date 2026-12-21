@@ -528,6 +528,126 @@
       "sr": "Family Connect треба дозволу за приступ твом микрофону. Укључи је у подешавањима приватности система.",
       "sr-Latn": "Family Connect treba dozvolu za pristup tvom mikrofonu. Uključi je u podešavanjima privatnosti sistema.",
       "zh-Hans": "Family Connect 需要使用你的麦克风的权限。请在系统的隐私设置中开启。"
+    },
+    "Member actions": {
+      "de": "Mitgliedsaktionen",
+      "es": "Acciones del miembro",
+      "fr": "Actions sur le membre",
+      "ja": "メンバーの操作",
+      "ru": "Действия с участником",
+      "sr": "Радње за члана",
+      "sr-Latn": "Radnje za člana",
+      "zh-Hans": "成员操作"
+    },
+    "New Line": {
+      "de": "Neue Zeile",
+      "es": "Nueva línea",
+      "fr": "Nouvelle ligne",
+      "ja": "改行",
+      "ru": "Новая строка",
+      "sr": "Нови ред",
+      "sr-Latn": "Novi red",
+      "zh-Hans": "换行"
+    },
+    "Paste Attachment": {
+      "de": "Anhang einfügen",
+      "es": "Pegar adjunto",
+      "fr": "Coller une pièce jointe",
+      "ja": "添付ファイルをペースト",
+      "ru": "Вставить вложение",
+      "sr": "Налепи прилог",
+      "sr-Latn": "Nalepi prilog",
+      "zh-Hans": "粘贴附件"
+    },
+    "Cancel Reply or Edit": {
+      "de": "Antwort oder Bearbeitung abbrechen",
+      "es": "Cancelar respuesta o edición",
+      "fr": "Annuler la réponse ou la modification",
+      "ja": "返信または編集をキャンセル",
+      "ru": "Отменить ответ или правку",
+      "sr": "Откажи одговор или измену",
+      "sr-Latn": "Otkaži odgovor ili izmenu",
+      "zh-Hans": "取消回复或编辑"
+    },
+    "Move Between Messages": {
+      "de": "Zwischen Nachrichten wechseln",
+      "es": "Moverse entre mensajes",
+      "fr": "Passer d’un message à l’autre",
+      "ja": "メッセージ間を移動",
+      "ru": "Переход между сообщениями",
+      "sr": "Крећи се кроз поруке",
+      "sr-Latn": "Kreći se kroz poruke",
+      "zh-Hans": "在消息之间移动"
+    },
+    "Context Menu": {
+      "de": "Kontextmenü",
+      "es": "Menú contextual",
+      "fr": "Menu contextuel",
+      "ja": "コンテキストメニュー",
+      "ru": "Контекстное меню",
+      "sr": "Контекстни мени",
+      "sr-Latn": "Kontekstni meni",
+      "zh-Hans": "上下文菜单"
+    },
+    "Move Note": {
+      "de": "Notiz verschieben",
+      "es": "Mover nota",
+      "fr": "Déplacer la note",
+      "ja": "メモを移動",
+      "ru": "Переместить заметку",
+      "sr": "Помери белешку",
+      "sr-Latn": "Pomeri belešku",
+      "zh-Hans": "移动便签"
+    },
+    "Photos and Videos": {
+      "de": "Fotos und Videos",
+      "es": "Fotos y vídeos",
+      "fr": "Photos et vidéos",
+      "ja": "写真とビデオ",
+      "ru": "Фотографии и видео",
+      "sr": "Фотографије и видео снимци",
+      "sr-Latn": "Fotografije i video snimci",
+      "zh-Hans": "照片和视频"
+    },
+    "Zoom In": {
+      "de": "Vergrößern",
+      "es": "Ampliar",
+      "fr": "Zoom avant",
+      "ja": "拡大",
+      "ru": "Увеличить",
+      "sr": "Увећај",
+      "sr-Latn": "Uvećaj",
+      "zh-Hans": "放大"
+    },
+    "Zoom Out": {
+      "de": "Verkleinern",
+      "es": "Reducir",
+      "fr": "Zoom arrière",
+      "ja": "縮小",
+      "ru": "Уменьшить",
+      "sr": "Умањи",
+      "sr-Latn": "Umanji",
+      "zh-Hans": "缩小"
+    },
+    "Actual Size": {
+      "de": "Originalgröße",
+      "es": "Tamaño real",
+      "fr": "Taille réelle",
+      "ja": "実際のサイズ",
+      "ru": "Реальный размер",
+      "sr": "Стварна величина",
+      "sr-Latn": "Stvarna veličina",
+      "zh-Hans": "实际大小"
+    },
+    "Play or Pause": {
+      "de": "Abspielen oder Pause",
+      "es": "Reproducir o pausar",
+      "fr": "Lire ou suspendre",
+      "ja": "再生または一時停止",
+      "ru": "Воспроизведение или пауза",
+      "sr": "Пусти или паузирај",
+      "sr-Latn": "Pusti ili pauziraj",
+      "zh-Hans": "播放或暂停"
     }
   }
 }

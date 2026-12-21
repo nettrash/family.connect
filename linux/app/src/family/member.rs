@@ -133,15 +133,54 @@ pub fn row(
             .icon_name("view-more-symbolic")
             .menu_model(&menu)
             .valign(gtk::Align::Center)
-            .tooltip_text(&person.display_name)
+            // What it does, not whose row it is: the tooltip is also its name for a screen
+            // reader, which reads the row's name with it (#137 l8).
+            .tooltip_text(say.get("Member actions"))
             .build();
         button.add_css_class("flat");
         button.insert_action_group("member", Some(&actions));
         row.add_suffix(&button);
-        // The same menu on the row itself, for the keyboard (Menu key, Shift+F10).
         row.insert_action_group("member", Some(&actions));
+        menu_from_the_row(&row, &button);
     }
     row
+}
+
+/// The button's menu from the row itself, as the chat list and the messages open theirs (#137 l8):
+/// a secondary click, a long press on a touch screen, and Shift+F10 or the Menu key on the focused
+/// row. It opens beside the button, where the row's menu always is.
+fn menu_from_the_row(row: &adw::ActionRow, button: &gtk::MenuButton) {
+    let click = gtk::GestureClick::builder().button(3).build();
+    {
+        let button = button.clone();
+        click.connect_pressed(move |gesture, _, _, _| {
+            gesture.set_state(gtk::EventSequenceState::Claimed);
+            button.popup();
+        });
+    }
+    row.add_controller(click);
+    let long = gtk::GestureLongPress::new();
+    long.set_touch_only(true);
+    {
+        let button = button.clone();
+        long.connect_pressed(move |_, _, _| button.popup());
+    }
+    row.add_controller(long);
+    let keys = gtk::EventControllerKey::new();
+    {
+        let button = button.clone();
+        keys.connect_key_pressed(move |_, key, _, state| {
+            let menu_key = key == gtk::gdk::Key::Menu
+                || (key == gtk::gdk::Key::F10
+                    && state.contains(gtk::gdk::ModifierType::SHIFT_MASK));
+            if !menu_key {
+                return glib::Propagation::Proceed;
+            }
+            button.popup();
+            glib::Propagation::Stop
+        });
+    }
+    row.add_controller(keys);
 }
 
 /// "Message": the direct chat, get-or-create (idempotent on the server), kept in the cache, then

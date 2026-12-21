@@ -257,7 +257,43 @@ pub async fn run(h: &Harness) {
             open,
             "adw::ShortcutsDialog",
         );
+        // Its other sections (#137 l11): every key they list is one GTK reads.
+        let sections = crate::windows::main_window::key_sections(shell.say.as_ref());
+        let unread: Vec<String> = sections
+            .iter()
+            .flat_map(|(_, items)| items.iter())
+            .flat_map(|(name, accelerators)| {
+                accelerators
+                    .split(' ')
+                    .filter(|key| gtk::accelerator_parse(*key).is_none())
+                    .map(move |key| format!("{name}: {key}"))
+            })
+            .collect();
+        h.check(
+            "shortcuts_list_the_other_keys",
+            sections.len() == 3 && unread.is_empty(),
+            format!(
+                "{} sections, {} items; unread {unread:?}",
+                sections.len(),
+                sections.iter().map(|(_, items)| items.len()).sum::<usize>()
+            ),
+        );
         h.screenshot("shortcuts").await;
+        // And the sections below the fold, to see how their keys are drawn.
+        if let Some(scroller) = main.window().visible_dialog().and_then(|dialog| {
+            // The page that is shown, not the search's: the one that has more to show.
+            super::settings::find::<gtk::ScrolledWindow>(&dialog, |scroller| {
+                let adjustment = scroller.vadjustment();
+                scroller.is_mapped() && adjustment.upper() > adjustment.page_size()
+            })
+        }) {
+            let adjustment = scroller.vadjustment();
+            adjustment.set_value((adjustment.upper() - adjustment.page_size()) * 0.45);
+            h.screenshot("shortcuts-messages").await;
+            adjustment.set_value(adjustment.upper());
+            h.screenshot("shortcuts-viewer").await;
+            adjustment.set_value(0.0);
+        }
         h.key("Escape").await;
         let closed = h
             .wait_until(Duration::from_secs(5), || {
