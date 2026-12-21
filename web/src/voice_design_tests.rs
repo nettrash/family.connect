@@ -720,10 +720,12 @@ async fn the_voice_bubble_and_the_recording_row_follow_the_design_in_light_and_d
              <span class="chip-wave"><i class="is-played" style="height:50%"></i><i style="height:50%"></i></span>
              <span class="chip-time">0:42</span></div>"#
     );
-    // (scheme, accent, unplayed bar, one's own unplayed bar, recording red)
-    for (dark, tint, off, mine_off, red) in [
+    // (scheme, accent, a filled button under a white glyph, unplayed bar,
+    // one's own unplayed bar, recording red)
+    for (dark, tint, fill, off, mine_off, red) in [
         (
             false,
+            "rgb(47, 111, 208)",
             "rgb(47, 111, 208)",
             "rgb(185, 192, 208)",
             "rgb(143, 177, 227)",
@@ -732,6 +734,7 @@ async fn the_voice_bubble_and_the_recording_row_follow_the_design_in_light_and_d
         (
             true,
             "rgb(111, 165, 245)",
+            "rgb(47, 111, 208)",
             "rgb(74, 79, 96)",
             "rgb(79, 111, 156)",
             "rgb(255, 99, 105)",
@@ -754,7 +757,7 @@ async fn the_voice_bubble_and_the_recording_row_follow_the_design_in_light_and_d
         let rect = play.get_bounding_client_rect();
         assert_eq!((rect.width(), rect.height()), (40.0, 40.0), "dark {dark}");
         assert_eq!(style(&inner, &play, "border-top-left-radius"), "50%");
-        assert_eq!(style(&inner, &play, "background-color"), tint);
+        assert_eq!(style(&inner, &play, "background-color"), fill);
         let wave = pick("#theirs .audio-wave").get_bounding_client_rect();
         assert_eq!(wave.height(), 28.0);
         assert!(wave.left() > rect.right(), "the waveform beside the button");
@@ -816,7 +819,7 @@ async fn the_voice_bubble_and_the_recording_row_follow_the_design_in_light_and_d
         let local = pick(".staged.is-voice .local-play");
         let local_rect = local.get_bounding_client_rect();
         assert_eq!((local_rect.width(), local_rect.height()), (30.0, 30.0));
-        assert_eq!(style(&inner, &local, "background-color"), tint);
+        assert_eq!(style(&inner, &local, "background-color"), fill);
         assert_eq!(
             style(
                 &inner,

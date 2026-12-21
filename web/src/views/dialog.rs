@@ -54,6 +54,41 @@ pub fn fresh_id(prefix: &str) -> String {
     })
 }
 
+/// Tab and Shift+Tab go round `container` rather than out of it, into a page
+/// behind it that a person using the keyboard cannot see — the dialogs',
+/// and the photo viewer's (#236).
+pub fn trap_tab(container: &HtmlElement, event: &KeyboardEvent) {
+    let Ok(list) = container.query_selector_all(FOCUSABLE) else {
+        return;
+    };
+    let items: Vec<HtmlElement> = (0..list.length())
+        .filter_map(|index| list.item(index))
+        .filter_map(|node| node.dyn_into::<HtmlElement>().ok())
+        .collect();
+    let (Some(first), Some(last)) = (items.first(), items.last()) else {
+        event.prevent_default();
+        return;
+    };
+    let active = web_sys::window()
+        .and_then(|window| window.document())
+        .and_then(|document| document.active_element());
+    let on = |element: &HtmlElement| {
+        active
+            .as_ref()
+            .is_some_and(|active| active == element.unchecked_ref::<web_sys::Element>())
+    };
+    let on_container = active
+        .as_ref()
+        .is_some_and(|active| active == container.unchecked_ref::<web_sys::Element>());
+    if event.shift_key() && (on(first) || on_container) {
+        event.prevent_default();
+        let _ = last.focus();
+    } else if !event.shift_key() && on(last) {
+        event.prevent_default();
+        let _ = first.focus();
+    }
+}
+
 #[function_component(Modal)]
 pub fn modal(props: &ModalProps) -> Html {
     let dialog = use_node_ref();
@@ -93,37 +128,8 @@ pub fn modal(props: &ModalProps) -> Html {
                 }
             }
             "Tab" => {
-                let Some(dialog) = dialog.cast::<HtmlElement>() else {
-                    return;
-                };
-                let Ok(list) = dialog.query_selector_all(FOCUSABLE) else {
-                    return;
-                };
-                let items: Vec<HtmlElement> = (0..list.length())
-                    .filter_map(|index| list.item(index))
-                    .filter_map(|node| node.dyn_into::<HtmlElement>().ok())
-                    .collect();
-                let (Some(first), Some(last)) = (items.first(), items.last()) else {
-                    event.prevent_default();
-                    return;
-                };
-                let active = web_sys::window()
-                    .and_then(|window| window.document())
-                    .and_then(|document| document.active_element());
-                let on = |element: &HtmlElement| {
-                    active
-                        .as_ref()
-                        .is_some_and(|active| active == element.unchecked_ref::<web_sys::Element>())
-                };
-                let on_dialog = active
-                    .as_ref()
-                    .is_some_and(|active| active == dialog.unchecked_ref::<web_sys::Element>());
-                if event.shift_key() && (on(first) || on_dialog) {
-                    event.prevent_default();
-                    let _ = last.focus();
-                } else if !event.shift_key() && on(last) {
-                    event.prevent_default();
-                    let _ = first.focus();
+                if let Some(dialog) = dialog.cast::<HtmlElement>() {
+                    trap_tab(&dialog, &event);
                 }
             }
             _ => {}
