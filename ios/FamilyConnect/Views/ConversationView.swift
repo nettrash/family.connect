@@ -101,6 +101,10 @@ struct ConversationView: View {
     @Environment(\.layoutDirection) private var layoutDirection
     /// The voice rows' cross-fades, and none under Reduce Motion (S1.1).
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// The reader's text size: the floating menus are measured in it
+    /// (`FloatingMenuRows`, #137), here for `size(...)` and in the menu
+    /// for its rows.
+    @Environment(\.dynamicTypeSize) private var typeSize
     /// The "app is frontmost" half of ChatPresence. Read here rather than
     /// taken from RootView because this is where the other two facts are,
     /// and all three have to be published together.
@@ -3620,8 +3624,14 @@ struct ConversationView: View {
                         .transition(.opacity)
 
                     let rect = proxy[anchor]
+                    let maxWidth = FloatingMenuLayout.panelMaxWidth(in: proxy)
                     if message.state == .failed {
-                        FloatingMenuLayout.place(size: FailedMessageMenu.size, over: rect, in: proxy) {
+                        let maxHeight = FloatingMenuLayout.panelMaxHeight(in: proxy)
+                        FloatingMenuLayout.place(
+                            size: FailedMessageMenu.size(
+                                typeSize: typeSize, maxWidth: maxWidth, maxHeight: maxHeight),
+                            over: rect, in: proxy
+                        ) {
                             FailedMessageMenu(
                                 onRetry: {
                                     coordinator.retry(localID: localID)
@@ -3630,7 +3640,9 @@ struct ConversationView: View {
                                 onDelete: {
                                     coordinator.deleteLocalMessage(localID: localID)
                                     dismissReactionPicker()
-                                })
+                                },
+                                maxWidth: maxWidth,
+                                maxHeight: maxHeight)
                         }
                     } else if message.serverID != nil {
                         // Reacting needs a server message id to PUT against.
@@ -3742,6 +3754,8 @@ struct ConversationView: View {
                         // file — a location on its own.
                         let canShare = !message.body.isEmpty
                             || AttachmentSaving.shareTarget(attachments) != nil
+                        let menuMaxHeight = FloatingMenuLayout.menuMaxHeight(
+                            capsule: capsuleSize, over: rect, in: proxy)
                         let menuSize = MessageContextMenu.size(
                             canReply: canReply,
                             canViewThread: canViewThread,
@@ -3749,6 +3763,7 @@ struct ConversationView: View {
                             canEdit: canEdit,
                             canCopy: canCopy,
                             canReport: canReport,
+                            reportsAssistant: canReportAssistant,
                             blockState: blockState,
                             page: menuPage,
                             isRecording: isRecording,
@@ -3757,7 +3772,10 @@ struct ConversationView: View {
                             canAddFact: canAddFact,
                             canShare: canShare,
                             photoTargets: photoChoices.count,
-                            fileTargets: fileChoices.count)
+                            fileTargets: fileChoices.count,
+                            typeSize: typeSize,
+                            maxWidth: maxWidth,
+                            maxHeight: menuMaxHeight)
                         FloatingMenuLayout.place(
                             size: menuSize,
                             over: rect,
@@ -3878,11 +3896,14 @@ struct ConversationView: View {
                                     }
                                 },
                                 page: menuPage,
-                                onPage: { menuPage = $0 })
+                                onPage: { menuPage = $0 },
+                                maxWidth: maxWidth,
+                                maxHeight: menuMaxHeight)
                         }
                     }
                 }
             }
+            .floatingMenuAccessibility(isOpen: reactionPickerID != nil) { dismissReactionPicker() }
         }
     }
 

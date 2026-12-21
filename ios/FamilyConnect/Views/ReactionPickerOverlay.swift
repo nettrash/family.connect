@@ -15,11 +15,13 @@
 //                       messages the server knows
 //    FailedMessageMenu  Retry / Delete — failed local messages
 //
-//  Both expose their exact size as statics (fixed per-item frames, no
-//  measurement pass) so the overlay can place and clamp them before the
-//  first layout — a measured size would land a frame late and jump. The
-//  capsule's width is also limited to the screen's (#135), and its emoji
-//  scroll inside it when there are more than fit.
+//  Both expose their exact size as statics so the overlay can place and
+//  clamp them before the first layout — a size measured by layout would
+//  land a frame late and jump. The capsule's items have fixed frames; its
+//  width is limited to the screen's (#135), and its emoji scroll inside it
+//  when there are more than fit. The menus' rows are measured from their
+//  words in the reader's text size (`FloatingMenuRows`, #137): as wide as
+//  the longest needs, up to the screen, and as tall as their lines.
 //
 
 // iOS only — the Mac has its own views (MacViews/).
@@ -113,6 +115,194 @@ enum FloatingMenuLayout {
             return capsuleBottom + gap + menu.height / 2
         }
         return max(margin + menu.height / 2, capsuleTop - gap - menu.height / 2)
+    }
+
+    /// The tallest the action menu may be beside the capsule: the larger
+    /// of the room under it and the room over it, which `menuCenterY` then
+    /// finds. Taller rows than that scroll inside the menu (#137) — at the
+    /// largest text sizes eight rows are taller than a phone.
+    static func menuMaxHeight(capsule: CGSize, over rect: CGRect, in proxy: GeometryProxy) -> CGFloat {
+        let gap: CGFloat = 8
+        let capsuleCenter = panelCenterY(size: capsule, over: rect, in: proxy)
+        let below = proxy.size.height - margin - (capsuleCenter + capsule.height / 2 + gap)
+        let above = capsuleCenter - capsule.height / 2 - gap - margin
+        return max(below, above, 0)
+    }
+
+    /// The tallest a menu on its own may be: the screen under the safe
+    /// area, less the margins.
+    static func panelMaxHeight(in proxy: GeometryProxy) -> CGFloat {
+        max(proxy.size.height - proxy.safeAreaInsets.top - margin * 2, 0)
+    }
+
+    /// The widest a menu may be: the screen less its margins.
+    static func panelMaxWidth(in proxy: GeometryProxy) -> CGFloat {
+        max(proxy.size.width - margin * 2, 0)
+    }
+}
+
+/// VoiceOver over the floating menus (#137): the layer they float in is
+/// MODAL while one is open — nothing behind the scrim is reachable, as
+/// nothing behind it is tappable — and VoiceOver's escape (a two-finger
+/// scrub) closes it, as a tap on the scrim does. Opening moves VoiceOver
+/// into it. Closed, the layer is hidden from VoiceOver altogether: it is
+/// empty then, and an empty container over the whole list is not
+/// something to leave in VoiceOver's way.
+///
+/// The layer's views and their transitions are untouched: these are
+/// accessibility modifiers on the one container, never a branch that
+/// would swap it for another view.
+private struct FloatingMenuAccessibility: ViewModifier {
+    let isOpen: Bool
+    let onEscape: () -> Void
+
+    func body(content: Content) -> some View {
+        content
+            .accessibilityElement(children: .contain)
+            .accessibilityAddTraits(isOpen ? .isModal : [])
+            .accessibilityAction(.escape) { onEscape() }
+            .accessibilityHidden(!isOpen)
+            .onChange(of: isOpen) { _, open in
+                // Only on opening: a row that closes the menu goes
+                // somewhere of its own (Reply to the field), and a
+                // "screen changed" then would pull VoiceOver back to the
+                // top. A beat late, so the menu's rows are there to land on.
+                guard open, UIAccessibility.isVoiceOverRunning else { return }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
+                    UIAccessibility.post(notification: .screenChanged, argument: nil)
+                }
+            }
+    }
+}
+
+extension View {
+    /// The floating menus' layer, for VoiceOver (`FloatingMenuAccessibility`).
+    func floatingMenuAccessibility(isOpen: Bool, onEscape: @escaping () -> Void) -> some View {
+        modifier(FloatingMenuAccessibility(isOpen: isOpen, onEscape: onEscape))
+    }
+}
+
+/// The rows of a floating menu, measured from their words before they are
+/// drawn (#137).
+///
+/// The menus used to be a fixed 220 × 44 pt: German "Wiedergabe-
+/// geschwindigkeit" or Russian "Пожаловаться на этот ответ…" did not fit
+/// and were cut, and at a larger text size every row was. The overlay
+/// still needs the size BEFORE layout (see the file's header), so it is
+/// arithmetic on the same font SwiftUI draws `.body` with at the reader's
+/// text size: the menu is as wide as its longest row needs — never less
+/// than the 220 it was, never more than the screen — and a row that still
+/// does not fit wraps onto more lines and is that much taller. Past
+/// `maxHeight` the rows scroll inside the menu.
+///
+/// The view draws each row at its height here as a MINIMUM, so a word this
+/// arithmetic under-measures by a point grows its row rather than being
+/// cut: the cost of a miss is a menu placed a few points off, never lost
+/// words.
+struct FloatingMenuRows: Equatable {
+    struct Row: Equatable {
+        var title: String
+        /// A value at the row's trailing end (Playback Speed's "1.5×").
+        var trailing: String? = nil
+        /// False for a row that truncates by design — a file's own name
+        /// on the save page — and so stays one line.
+        var wraps: Bool = true
+    }
+
+    static let leastWidth: CGFloat = 220
+    static let leastRowHeight: CGFloat = 44
+    static let horizontalInset: CGFloat = 16
+    /// Above and below the words: at the default size one line of body
+    /// (about 20 pt) and these make the 44 pt row it always was.
+    static let verticalInset: CGFloat = 11
+    /// Between a row's words and its trailing value.
+    static let trailingGap: CGFloat = 8
+
+    /// The icon column and the gap after it, scaled with the text.
+    let icon: CGFloat
+    let spacing: CGFloat
+    /// One line of the words, to the point. The icon is framed to it: an
+    /// SF Symbol at the larger sizes is taller than the line it sits on,
+    /// and would make its row taller than its words measure.
+    let lineHeight: CGFloat
+    let width: CGFloat
+    /// One per row, in order.
+    let heights: [CGFloat]
+    /// Rows and the hairlines between them, before `maxHeight`.
+    let naturalHeight: CGFloat
+    let height: CGFloat
+    var scrolls: Bool { naturalHeight > height }
+    var size: CGSize { CGSize(width: width, height: height) }
+
+    init(
+        _ rows: [Row],
+        typeSize: DynamicTypeSize = .large,
+        maxWidth: CGFloat = .infinity,
+        maxHeight: CGFloat = .infinity
+    ) {
+        let traits = UITraitCollection(preferredContentSizeCategory: UIContentSizeCategory(typeSize))
+        let font = UIFont.preferredFont(forTextStyle: .body, compatibleWith: traits)
+        let metrics = UIFontMetrics(forTextStyle: .body)
+        let icon = metrics.scaledValue(for: 26, compatibleWith: traits).rounded(.up)
+        let spacing = metrics.scaledValue(for: 10, compatibleWith: traits).rounded(.up)
+        let attributes: [NSAttributedString.Key: Any] = [.font: font]
+        // Two points over the typographic width: what SwiftUI lays out and
+        // what NSString measures can differ by a rounding, and a row a
+        // hair too narrow would wrap its last word.
+        func measured(_ text: String) -> CGFloat {
+            ceil((text as NSString).size(withAttributes: attributes).width) + 2
+        }
+        let fixed = Self.horizontalInset * 2 + icon + spacing
+        func trailingRoom(_ row: Row) -> CGFloat {
+            row.trailing.map { Self.trailingGap + measured($0) } ?? 0
+        }
+        let widest = rows.map { fixed + measured($0.title) + trailingRoom($0) }.max() ?? 0
+        let width = min(max(Self.leastWidth, widest), maxWidth)
+        let oneLine = ceil(font.lineHeight)
+        let heights = rows.map { row in
+            let room = max(width - fixed - trailingRoom(row), 1)
+            // Lines, then their height the way SwiftUI stacks them: the
+            // font's leading BETWEEN lines, not after each one (which is
+            // what `.usesFontLeading` would add).
+            let lines = row.wraps
+                ? max(
+                    1,
+                    Int(
+                        ((row.title as NSString).boundingRect(
+                            with: CGSize(width: room, height: .greatestFiniteMagnitude),
+                            options: [.usesLineFragmentOrigin],
+                            attributes: attributes, context: nil
+                        ).height / font.lineHeight).rounded()))
+                : 1
+            let text = ceil(CGFloat(lines) * font.lineHeight + CGFloat(lines - 1) * font.leading)
+            return max(Self.leastRowHeight, max(text, oneLine) + Self.verticalInset * 2)
+        }
+        let hairlines = CGFloat(max(rows.count - 1, 0))
+        self.icon = icon
+        self.spacing = spacing
+        self.lineHeight = oneLine
+        self.width = width
+        self.heights = heights
+        naturalHeight = heights.reduce(0, +) + hairlines
+        height = min(naturalHeight, maxHeight)
+    }
+}
+
+/// A floating menu row's icon and words: the icon in a fixed column, so the
+/// words start at one edge and `FloatingMenuRows` can count the width, and
+/// the words free to wrap.
+private struct FloatingMenuLabelStyle: LabelStyle {
+    let rows: FloatingMenuRows
+
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: rows.spacing) {
+            configuration.icon
+                .frame(width: rows.icon, height: rows.lineHeight)
+                .accessibilityHidden(true)
+            configuration.title
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
+        }
     }
 }
 
@@ -331,6 +521,15 @@ struct MessageContextMenu: View {
     var page: Page = .main
     /// Ask the caller to change pages.
     var onPage: (Page) -> Void = { _ in }
+    /// The SAME limits the caller gave `size(...)`, so the menu is drawn at
+    /// the size it was placed for (`FloatingMenuLayout.panelMaxWidth` and
+    /// `menuMaxHeight`).
+    var maxWidth: CGFloat = .infinity
+    var maxHeight: CGFloat = .infinity
+
+    /// The reader's text size, which the rows are measured in. The caller
+    /// reads the same environment for `size(...)`.
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     enum BlockState { case blocked, notBlocked }
 
@@ -422,13 +621,69 @@ struct MessageContextMenu: View {
         }
     }
 
-    private static let rowHeight: CGFloat = 44
-    private static let menuWidth: CGFloat = 220
+    /// The words of a row, as it is drawn AND as `size(...)` measures it —
+    /// one function, so the two cannot disagree about a single word.
+    ///
+    /// Titles are BARE — "Report…", "Block", never "Block Anna": the
+    /// member's name goes in the confirmation, where there is room, and a
+    /// destructive row is the one place somebody must be certain what they
+    /// are pressing.
+    private static func title(_ item: Item, reportsAssistant: Bool) -> String {
+        switch item {
+        case .reply: String(localized: "Reply")
+        case .thread: String(localized: "View Thread")
+        case .showText: String(localized: "Show Text")
+        case .hideText: String(localized: "Hide Text")
+        case .speed: String(localized: "Playback Speed")
+        case .saveToPhotos: String(localized: "Save to Photos")
+        case .saveToFiles: String(localized: "Save to Files")
+        case .fullScreen: String(localized: "Open Full Screen")
+        case .edit: String(localized: "Edit")
+        case .copy: String(localized: "Copy")
+        case .addFact: String(localized: "Add to Family Facts")
+        case .share: String(localized: "Share")
+        case .safety: String(localized: "Safety")
+        case .back: String(localized: "Back")
+        // Two labels, one row: the assistant's reply is reported down a
+        // different endpoint to a different reader, and a row that said
+        // "Report…" for both would tell somebody their family owner was
+        // about to read their private thread.
+        case .report: reportsAssistant ? String(localized: "Report This Reply…") : String(localized: "Report…")
+        case .block: String(localized: "Block")
+        case .unblock: String(localized: "Unblock")
+        // A file's own name, drawn from the choice and cut in the middle
+        // when it is long: it does not widen the menu.
+        case .saveChoice: ""
+        }
+    }
 
-    /// Exact rendered size — fixed-height rows and their hairlines. The
-    /// overlay needs the size up front to place the menu, BEFORE layout, so
-    /// a row the body draws and this does not count mis-places the whole
-    /// panel with no error anywhere.
+    /// What `FloatingMenuRows` measures for each row.
+    private static func measured(
+        _ items: [Item], reportsAssistant: Bool, typeSize: DynamicTypeSize,
+        maxWidth: CGFloat, maxHeight: CGFloat
+    ) -> FloatingMenuRows {
+        FloatingMenuRows(
+            items.map { item in
+                switch item {
+                // "1.5×" is the widest of the three speeds in every
+                // language — the only one with a decimal.
+                case .speed:
+                    FloatingMenuRows.Row(
+                        title: title(item, reportsAssistant: reportsAssistant),
+                        trailing: VoicePlaybackSpeed.label(1.5))
+                case .saveChoice:
+                    FloatingMenuRows.Row(title: "", wraps: false)
+                default:
+                    FloatingMenuRows.Row(title: title(item, reportsAssistant: reportsAssistant))
+                }
+            },
+            typeSize: typeSize, maxWidth: maxWidth, maxHeight: maxHeight)
+    }
+
+    /// Exact rendered size: the rows measured in the reader's text size
+    /// and the hairlines between them. The overlay needs the size up front
+    /// to place the menu, BEFORE layout, so a row the body draws and this
+    /// does not count mis-places the whole panel with no error anywhere.
     ///
     /// The main page has at most EIGHT rows: `canEdit` requires the message
     /// to be the reader's own and `canReport`/`blockState` require it not to
@@ -439,6 +694,9 @@ struct MessageContextMenu: View {
     /// Edit or Safety, Copy, Add to Family Facts, Share, Save to Photos and
     /// Save to Files (#138). The save page is Back and one row per
     /// attachment.
+    ///
+    /// `reportsAssistant` changes a WORD, and words are measured now: pass
+    /// the same value the menu gets.
     static func size(
         canReply: Bool,
         canViewThread: Bool = false,
@@ -446,6 +704,7 @@ struct MessageContextMenu: View {
         canEdit: Bool = false,
         canCopy: Bool = true,
         canReport: Bool = false,
+        reportsAssistant: Bool = false,
         blockState: BlockState? = nil,
         page: Page = .main,
         isRecording: Bool = false,
@@ -454,18 +713,22 @@ struct MessageContextMenu: View {
         canAddFact: Bool = false,
         canShare: Bool = true,
         photoTargets: Int = 0,
-        fileTargets: Int = 0
+        fileTargets: Int = 0,
+        typeSize: DynamicTypeSize = .large,
+        maxWidth: CGFloat = .infinity,
+        maxHeight: CGFloat = .infinity
     ) -> CGSize {
-        let n = CGFloat(
-            items(
-                canReply: canReply, canViewThread: canViewThread,
-                canOpenFullScreen: canOpenFullScreen, canEdit: canEdit,
-                canCopy: canCopy, canReport: canReport, blockState: blockState, page: page,
-                isRecording: isRecording, transcriptRow: transcriptRow, offersSpeed: offersSpeed,
-                canAddFact: canAddFact, canShare: canShare,
-                photoTargets: photoTargets, fileTargets: fileTargets
-            ).count)
-        return CGSize(width: menuWidth, height: rowHeight * n + (n - 1))
+        let items = items(
+            canReply: canReply, canViewThread: canViewThread,
+            canOpenFullScreen: canOpenFullScreen, canEdit: canEdit,
+            canCopy: canCopy, canReport: canReport, blockState: blockState, page: page,
+            isRecording: isRecording, transcriptRow: transcriptRow, offersSpeed: offersSpeed,
+            canAddFact: canAddFact, canShare: canShare,
+            photoTargets: photoTargets, fileTargets: fileTargets)
+        return measured(
+            items, reportsAssistant: reportsAssistant, typeSize: typeSize,
+            maxWidth: maxWidth, maxHeight: maxHeight
+        ).size
     }
 
     var body: some View {
@@ -476,58 +739,70 @@ struct MessageContextMenu: View {
             isRecording: isRecording, transcriptRow: transcriptRow, offersSpeed: offersSpeed,
             canAddFact: canAddFact, canShare: canShare,
             photoTargets: photoChoices.count, fileTargets: fileChoices.count)
-        return VStack(spacing: 0) {
+        let rows = Self.measured(
+            items, reportsAssistant: reportsAssistant, typeSize: typeSize,
+            maxWidth: maxWidth, maxHeight: maxHeight)
+        let stack = VStack(spacing: 0) {
             ForEach(Array(items.enumerated()), id: \.element) { index, item in
-                self.row(for: item)
+                self.row(for: item, height: rows.heights[index], rows: rows)
                 // BETWEEN adjacent rows only — never after the last, which
-                // is what `size`'s `(n - 1)` counts.
-                if index < items.count - 1 { Divider() }
+                // is what `FloatingMenuRows`' hairlines count, one point
+                // each: a bare Divider is a hairline of the screen's
+                // pixels, which the arithmetic cannot know.
+                if index < items.count - 1 { Divider().frame(height: 1) }
             }
         }
-        .frame(width: Self.menuWidth)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-        .shadow(color: .black.opacity(0.15), radius: 12, y: 4)
+        return FloatingMenuPanel(rows: rows) { stack }
     }
 
-    /// Titles are BARE — "Report…", "Block", never "Block Anna". The
-    /// VStack is a hard 220pt with 16pt padding and a symbol, leaving about
-    /// 188pt, and `rowHeight` is a hard 44 so a truncated label cannot
-    /// recover onto a second line. A truncated destructive row is the one
-    /// place somebody must be certain what they are pressing; the member's
-    /// name goes in the confirmation, where there is room.
     @ViewBuilder
-    private func row(for item: Item) -> some View {
+    private func row(for item: Item, height: CGFloat, rows: FloatingMenuRows) -> some View {
+        let title = Self.title(item, reportsAssistant: reportsAssistant)
         switch item {
         case .reply:
-            row("Reply", systemImage: "arrowshape.turn.up.left", action: onReply)
+            row(title, systemImage: "arrowshape.turn.up.left", height: height, rows: rows, action: onReply)
         case .thread:
-            row("View Thread", systemImage: "text.bubble", action: onViewThread)
+            row(title, systemImage: "text.bubble", height: height, rows: rows, action: onViewThread)
         case .showText:
-            row("Show Text", systemImage: "text.alignleft", action: onTranscript)
+            row(title, systemImage: "text.alignleft", height: height, rows: rows, action: onTranscript)
         case .hideText:
-            row("Hide Text", systemImage: "text.badge.minus", action: onTranscript)
+            row(title, systemImage: "text.badge.minus", height: height, rows: rows, action: onTranscript)
         case .speed:
             // The value beside the words, where a person looks for it; a tap
             // moves round the cycle and the menu stays to show the new one.
             Button(action: onSpeed) {
-                HStack {
-                    Label("Playback Speed", systemImage: "gauge.with.dots.needle.67percent")
-                    Spacer(minLength: 8)
+                HStack(spacing: FloatingMenuRows.trailingGap) {
+                    Label {
+                        Text(verbatim: title)
+                    } icon: {
+                        Image(systemName: "gauge.with.dots.needle.67percent")
+                    }
+                    .labelStyle(FloatingMenuLabelStyle(rows: rows))
+                    // The words take the room the value leaves, which is
+                    // the room they were measured for. No Spacer: the
+                    // stack's gap would come twice, on both sides of it,
+                    // and wrap the words a line early.
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .layoutPriority(1)
                     Text(verbatim: speedLabel)
                         .monospacedDigit()
                         .foregroundStyle(.secondary)
+                        .fixedSize()
                 }
-                .padding(.horizontal, 16)
-                .frame(height: Self.rowHeight)
+                .padding(.horizontal, FloatingMenuRows.horizontalInset)
+                .padding(.vertical, FloatingMenuRows.verticalInset)
+                .frame(minHeight: height)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .foregroundStyle(.primary)
             .accessibilityLabel(Text(String(localized: "Playback speed, \(speedLabel)")))
         case .saveToPhotos:
-            row("Save to Photos", systemImage: "photo.badge.arrow.down", action: { save(to: .photos) })
+            row(
+                title, systemImage: "photo.badge.arrow.down", height: height, rows: rows,
+                action: { save(to: .photos) })
         case .saveToFiles:
-            row("Save to Files", systemImage: "folder", action: { save(to: .files) })
+            row(title, systemImage: "folder", height: height, rows: rows, action: { save(to: .files) })
         case .saveChoice(let index):
             if case .save(let destination) = page {
                 let choices = destination == .photos ? photoChoices : fileChoices
@@ -539,16 +814,18 @@ struct MessageContextMenu: View {
                     Button {
                         onSave(choice, destination)
                     } label: {
-                        Label {
+                        HStack(spacing: rows.spacing) {
+                            Image(systemName: choice.systemImage)
+                                .frame(width: rows.icon, height: rows.lineHeight)
+                                .accessibilityHidden(true)
                             Text(verbatim: choice.label)
                                 .lineLimit(1)
                                 .truncationMode(.middle)
-                        } icon: {
-                            Image(systemName: choice.systemImage)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.horizontal, 16)
-                        .frame(height: Self.rowHeight)
+                        .padding(.horizontal, FloatingMenuRows.horizontalInset)
+                        .padding(.vertical, FloatingMenuRows.verticalInset)
+                        .frame(minHeight: height)
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
@@ -557,36 +834,32 @@ struct MessageContextMenu: View {
             }
         case .fullScreen:
             row(
-                "Open Full Screen", systemImage: "arrow.up.left.and.arrow.down.right",
+                title, systemImage: "arrow.up.left.and.arrow.down.right", height: height, rows: rows,
                 action: onOpenFullScreen)
         case .edit:
-            row("Edit", systemImage: "pencil", action: onEdit)
+            row(title, systemImage: "pencil", height: height, rows: rows, action: onEdit)
         case .copy:
-            row("Copy", systemImage: "doc.on.doc", action: onCopy)
+            row(title, systemImage: "doc.on.doc", height: height, rows: rows, action: onCopy)
         case .addFact:
-            row("Add to Family Facts", systemImage: "lightbulb", action: onAddFact)
+            row(title, systemImage: "lightbulb", height: height, rows: rows, action: onAddFact)
         case .share:
-            row("Share", systemImage: "square.and.arrow.up", action: onShare)
+            row(title, systemImage: "square.and.arrow.up", height: height, rows: rows, action: onShare)
         case .safety:
             // Groups Report and Block one level down. The label is a
             // NOUN for the area rather than either verb, so neither
             // action's name is visible until it opens — the App Review
             // notes have to say where these live (docs/appstore.md).
-            row("Safety", systemImage: "shield", action: { onPage(.safety) })
+            row(title, systemImage: "shield", height: height, rows: rows, action: { onPage(.safety) })
         case .back:
-            row("Back", systemImage: "chevron.backward", action: { onPage(.main) })
+            row(title, systemImage: "chevron.backward", height: height, rows: rows, action: { onPage(.main) })
         case .report:
-            // Two labels, one row: the assistant's reply is reported down a
-            // different endpoint to a different reader, and a row that said
-            // "Report…" for both would tell somebody their family owner was
-            // about to read their private thread.
-            row(
-                reportsAssistant ? "Report This Reply…" : "Report…",
-                systemImage: "exclamationmark.bubble", action: onReport)
+            row(title, systemImage: "exclamationmark.bubble", height: height, rows: rows, action: onReport)
         case .block:
-            row("Block", systemImage: "hand.raised", action: onBlock, isDestructive: true)
+            row(
+                title, systemImage: "hand.raised", height: height, rows: rows, action: onBlock,
+                isDestructive: true)
         case .unblock:
-            row("Unblock", systemImage: "hand.raised.slash", action: onUnblock)
+            row(title, systemImage: "hand.raised.slash", height: height, rows: rows, action: onUnblock)
         }
     }
 
@@ -601,70 +874,124 @@ struct MessageContextMenu: View {
         }
     }
 
-    /// `LocalizedStringKey`, NOT `String`. With a `String` variable
-    /// `Label(_:systemImage:)` picks the VERBATIM `StringProtocol`
-    /// overload, so every row here drew English in all nine languages —
-    /// invisibly, because the keys exist in the catalogue anyway, having
-    /// been extracted from the Mac's native `Button("Reply")` calls. The
-    /// same trap `LocationAttachmentView` records for `Text`.
+    /// The title arrives LOCALIZED (`title(_:reportsAssistant:)`), so it is
+    /// drawn verbatim. It used to be a `LocalizedStringKey` handed to
+    /// `Label(_:systemImage:)`, because a `String` there picks the VERBATIM
+    /// overload and drew English in all nine languages; now the lookup is
+    /// `String(localized:)`, once, and the same words are measured and drawn.
     private func row(
-        _ title: LocalizedStringKey, systemImage: String, action: @escaping () -> Void,
-        isDestructive: Bool = false
+        _ title: String, systemImage: String, height: CGFloat, rows: FloatingMenuRows,
+        action: @escaping () -> Void, isDestructive: Bool = false
     ) -> some View {
         Button(action: action) {
-            Label(title, systemImage: systemImage)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 16)
-                .frame(height: Self.rowHeight)
-                .contentShape(Rectangle())
+            FloatingMenuRow(title: title, systemImage: systemImage, height: height, rows: rows)
         }
         .buttonStyle(.plain)
         .foregroundStyle(isDestructive ? AnyShapeStyle(.red) : AnyShapeStyle(.primary))
     }
 }
 
-/// The floating menu for a failed bubble: Retry / Delete (the actions a
+/// One row's icon and words, at its measured height (as a minimum).
+private struct FloatingMenuRow: View {
+    let title: String
+    let systemImage: String
+    let height: CGFloat
+    let rows: FloatingMenuRows
+
+    var body: some View {
+        Label {
+            Text(verbatim: title)
+        } icon: {
+            Image(systemName: systemImage)
+        }
+        .labelStyle(FloatingMenuLabelStyle(rows: rows))
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, FloatingMenuRows.horizontalInset)
+        .padding(.vertical, FloatingMenuRows.verticalInset)
+        .frame(minHeight: height)
+        .contentShape(Rectangle())
+    }
+}
+
+/// A floating menu's card: its measured width, and its rows scrolling
+/// inside it when they are taller than the room it was given.
+private struct FloatingMenuPanel<Content: View>: View {
+    let rows: FloatingMenuRows
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        Group {
+            if rows.scrolls {
+                ScrollView {
+                    content
+                }
+                .frame(height: rows.height)
+                .scrollBounceBehavior(.basedOnSize)
+            } else {
+                content
+            }
+        }
+        .frame(width: rows.width)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .shadow(color: .black.opacity(0.15), radius: 12, y: 4)
+    }
+}
+
+/// The floating menu for a failed bubble: Try Again / Delete (the actions a
 /// message without a server id can offer). The parent owns dismissal.
 struct FailedMessageMenu: View {
     let onRetry: () -> Void
     let onDelete: () -> Void
+    /// The SAME limits the caller gave `size(...)`.
+    var maxWidth: CGFloat = .infinity
+    var maxHeight: CGFloat = .infinity
 
-    private static let rowHeight: CGFloat = 44
-    private static let menuWidth: CGFloat = 220
+    @Environment(\.dynamicTypeSize) private var typeSize
 
-    /// Exact rendered size — two fixed-height rows and a hairline.
-    static var size: CGSize {
-        CGSize(width: menuWidth, height: rowHeight * 2 + 1)
+    private static func measured(
+        typeSize: DynamicTypeSize, maxWidth: CGFloat, maxHeight: CGFloat
+    ) -> FloatingMenuRows {
+        FloatingMenuRows(
+            [
+                FloatingMenuRows.Row(title: String(localized: "Try Again")),
+                FloatingMenuRows.Row(title: String(localized: "Delete")),
+            ],
+            typeSize: typeSize, maxWidth: maxWidth, maxHeight: maxHeight)
+    }
+
+    /// Exact rendered size — two measured rows and a hairline.
+    static func size(
+        typeSize: DynamicTypeSize = .large,
+        maxWidth: CGFloat = .infinity,
+        maxHeight: CGFloat = .infinity
+    ) -> CGSize {
+        measured(typeSize: typeSize, maxWidth: maxWidth, maxHeight: maxHeight).size
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            Button {
-                onRetry()
-            } label: {
-                Label("Try Again", systemImage: "arrow.clockwise")
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 16)
-                    .frame(height: Self.rowHeight)
-                    .contentShape(Rectangle())
+        let rows = Self.measured(typeSize: typeSize, maxWidth: maxWidth, maxHeight: maxHeight)
+        FloatingMenuPanel(rows: rows) {
+            VStack(spacing: 0) {
+                Button {
+                    onRetry()
+                } label: {
+                    FloatingMenuRow(
+                        title: String(localized: "Try Again"), systemImage: "arrow.clockwise",
+                        height: rows.heights[0], rows: rows)
+                }
+                .buttonStyle(.plain)
+                Divider().frame(height: 1)
+                Button(role: .destructive) {
+                    onDelete()
+                } label: {
+                    FloatingMenuRow(
+                        title: String(localized: "Delete"), systemImage: "trash",
+                        height: rows.heights[1], rows: rows)
+                        .foregroundStyle(.red)
+                }
+                .buttonStyle(.plain)
             }
-            .buttonStyle(.plain)
-            Divider()
-            Button(role: .destructive) {
-                onDelete()
-            } label: {
-                Label("Delete", systemImage: "trash")
-                    .foregroundStyle(.red)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 16)
-                    .frame(height: Self.rowHeight)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
         }
-        .frame(width: Self.menuWidth)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-        .shadow(color: .black.opacity(0.15), radius: 12, y: 4)
     }
 }
 

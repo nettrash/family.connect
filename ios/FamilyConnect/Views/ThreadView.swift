@@ -73,6 +73,9 @@ struct ThreadView: View {
     @Environment(ChatSyncCoordinator.self) private var coordinator
     @Environment(AppSession.self) private var session
     @Environment(\.dismiss) private var dismiss
+    /// The reader's text size: the floating menus are measured in it
+    /// (`FloatingMenuRows`, #137).
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Query private var rows: [MessageEntity]
     @Query private var chats: [ChatEntity]
     @Query private var members: [MemberEntity]
@@ -946,7 +949,13 @@ struct ThreadView: View {
                         .transition(.opacity)
                     let rect = proxy[anchor]
                     if message.state == .failed {
-                        FloatingMenuLayout.place(size: FailedMessageMenu.size, over: rect, in: proxy) {
+                        let maxWidth = FloatingMenuLayout.panelMaxWidth(in: proxy)
+                        let maxHeight = FloatingMenuLayout.panelMaxHeight(in: proxy)
+                        FloatingMenuLayout.place(
+                            size: FailedMessageMenu.size(
+                                typeSize: typeSize, maxWidth: maxWidth, maxHeight: maxHeight),
+                            over: rect, in: proxy
+                        ) {
                             FailedMessageMenu(
                                 onRetry: {
                                     coordinator.retry(localID: localID)
@@ -955,13 +964,16 @@ struct ThreadView: View {
                                 onDelete: {
                                     coordinator.deleteLocalMessage(localID: localID)
                                     dismissMenu()
-                                })
+                                },
+                                maxWidth: maxWidth,
+                                maxHeight: maxHeight)
                         }
                     } else if message.serverID != nil {
                         menuPanels(for: message, over: rect, in: proxy)
                     }
                 }
             }
+            .floatingMenuAccessibility(isOpen: menuID != nil) { dismissMenu() }
         }
     }
 
@@ -1032,6 +1044,8 @@ struct ThreadView: View {
         let canShare = !message.body.isEmpty || AttachmentSaving.shareTarget(attachments) != nil
         // ONE set of values for the size call and the menu: out of step,
         // the overlay places one menu and draws another.
+        let maxWidth = FloatingMenuLayout.panelMaxWidth(in: proxy)
+        let menuMaxHeight = FloatingMenuLayout.menuMaxHeight(capsule: capsuleSize, over: rect, in: proxy)
         let menuSize = MessageContextMenu.size(
             canReply: true,
             canViewThread: false,
@@ -1039,6 +1053,7 @@ struct ThreadView: View {
             canEdit: canEdit,
             canCopy: canCopy,
             canReport: canReport,
+            reportsAssistant: canReportAssistant,
             blockState: blockState,
             page: menuPage,
             isRecording: isRecording,
@@ -1047,7 +1062,10 @@ struct ThreadView: View {
             canAddFact: canAddFact,
             canShare: canShare,
             photoTargets: photoChoices.count,
-            fileTargets: fileChoices.count)
+            fileTargets: fileChoices.count,
+            typeSize: typeSize,
+            maxWidth: maxWidth,
+            maxHeight: menuMaxHeight)
         FloatingMenuLayout.place(
             size: menuSize,
             over: rect,
@@ -1140,7 +1158,9 @@ struct ThreadView: View {
                     }
                 },
                 page: menuPage,
-                onPage: { menuPage = $0 })
+                onPage: { menuPage = $0 },
+                maxWidth: maxWidth,
+                maxHeight: menuMaxHeight)
         }
     }
 
