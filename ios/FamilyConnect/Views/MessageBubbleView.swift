@@ -1043,6 +1043,21 @@ struct MessageBubbleView: View {
             .onLongPressGesture {
                 onLongPress()
             }
+            // VoiceOver's way to the same menu (#137): a long press is a
+            // gesture, and a bare gesture is invisible to VoiceOver (the
+            // ZZAXProbe lesson on the quote and the chips). The action
+            // lands on whatever part of the message VoiceOver is on — its
+            // words, a photo — in the actions rotor. Offered only where the
+            // press opens something: not on a message still being sent.
+            .accessibilityActions {
+                if message.serverID != nil || message.state == .failed {
+                    Button {
+                        onLongPress()
+                    } label: {
+                        Text("Message actions")
+                    }
+                }
+            }
             // Text fires link taps through the environment's openURL —
             // and, measured on device: it fires them for EACH tap of a
             // double-tap while the count-2 gesture above never runs over
