@@ -7,6 +7,7 @@ use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
 use fc_text::i18n::{t, tn};
+use wasm_bindgen::JsCast;
 use yew::prelude::*;
 
 use crate::actions::Action;
@@ -16,6 +17,7 @@ use crate::views::attachments::{AttachmentStack, Transcribing};
 use crate::views::avatar::Avatar;
 use crate::views::body::Body;
 use crate::views::poll::PollView;
+use crate::views::popup;
 use crate::views::quiet::LiveRegion;
 use crate::views::reactions::{chips, details, EmojiPicker};
 use crate::views::round_tile::RoundVideoTile;
@@ -212,6 +214,26 @@ fn name_of(names: &HashMap<i64, String>, user: i64) -> String {
         .unwrap_or_else(|| t("Someone").to_string())
 }
 
+/// What a message's menu walks with the arrows and focuses first.
+const MENU_ITEMS: &str = "[role=menuitem]:not([disabled])";
+
+/// The inline style that puts a menu opened from `anchor` where it fits in
+/// the list (popup::place) — nothing, the stylesheet's own, if either is
+/// not drawn.
+fn placed(anchor: Option<&web_sys::Element>, article: &NodeRef) -> String {
+    match (anchor, article.cast::<web_sys::Element>()) {
+        (Some(anchor), Some(article)) => popup::place(anchor, &article).style(),
+        _ => String::new(),
+    }
+}
+
+/// The button an event happened in (or on).
+fn button_of(target: Option<web_sys::EventTarget>) -> Option<web_sys::Element> {
+    target
+        .and_then(|target| target.dyn_into::<web_sys::Element>().ok())
+        .and_then(|element| element.closest("button").ok().flatten())
+}
+
 // The More-reactions menu item is gone when the picker closes. Return to
 // the message's durable actions button after the modal's own cleanup.
 fn restore_picker_focus(button: NodeRef) {
@@ -234,6 +256,15 @@ pub fn bubble(props: &BubbleProps) -> Html {
     let picker_open = use_state(|| false);
     let actions_button = use_node_ref();
     let reactors_open = use_state(|| false);
+    // Where the menu and "Who reacted" open, measured as they open (#236):
+    // up from ⋯ on a message low in the list, where downward was out of
+    // sight. And what opened "Who reacted", for the focus to go back to.
+    let menu_style = use_state(String::new);
+    let reactors_style = use_state(String::new);
+    let menu_ref = use_node_ref();
+    let reactors_ref = use_node_ref();
+    let article_ref = use_node_ref();
+    let reactors_opener = use_mut_ref(|| Option::<web_sys::HtmlElement>::None);
     // A mention's click, made once per `on_action`: a fresh one each draw
     // drew the body again — its markdown parsed, its links found — for a
     // bubble whose words had not changed.
@@ -257,8 +288,13 @@ pub fn bubble(props: &BubbleProps) -> Html {
 
     let toggle_menu = {
         let menu_open = menu_open.clone();
+        let menu_style = menu_style.clone();
+        let article_ref = article_ref.clone();
         Callback::from(move |event: MouseEvent| {
             event.stop_propagation();
+            if !*menu_open {
+                menu_style.set(placed(button_of(event.target()).as_ref(), &article_ref));
+            }
             menu_open.set(!*menu_open);
         })
     };
@@ -276,6 +312,69 @@ pub fn bubble(props: &BubbleProps) -> Html {
     let close_menu = {
         let menu_open = menu_open.clone();
         Callback::from(move |_: MouseEvent| menu_open.set(false))
+    };
+    // A click or a tap anywhere else closes it (#236): on a touch screen
+    // there is no mouse to leave it with, and a second message's menu does
+    // not open over the first.
+    let dismiss_menu = {
+        let menu_open = menu_open.clone();
+        Callback::from(move |event: MouseEvent| {
+            event.stop_propagation();
+            menu_open.set(false);
+        })
+    };
+    let menu_keys = {
+        let menu_open = menu_open.clone();
+        let menu_ref = menu_ref.clone();
+        let actions_button = actions_button.clone();
+        Callback::from(move |event: KeyboardEvent| {
+            if popup::menu_key(&event, &menu_ref, MENU_ITEMS) {
+                menu_open.set(false);
+                popup::refocus(actions_button.clone());
+            }
+        })
+    };
+    // Opened, the menu takes the focus, so the arrows and Escape reach it.
+    {
+        let menu_ref = menu_ref.clone();
+        use_effect_with(*menu_open, move |open| {
+            if *open {
+                popup::focus_first(&menu_ref, MENU_ITEMS);
+            }
+        });
+    }
+    // "Who reacted" the same: opened from a chip of mine or from the menu,
+    // it takes the focus; Escape, Close or a click outside closes it.
+    {
+        let reactors_ref = reactors_ref.clone();
+        use_effect_with(*reactors_open, move |open| {
+            if *open {
+                popup::focus_first(&reactors_ref, "button");
+            }
+        });
+    }
+    let open_reactors = {
+        let reactors_open = reactors_open.clone();
+        let reactors_style = reactors_style.clone();
+        let reactors_opener = reactors_opener.clone();
+        let article_ref = article_ref.clone();
+        Callback::from(move |anchor: Option<web_sys::Element>| {
+            reactors_style.set(placed(anchor.as_ref(), &article_ref));
+            *reactors_opener.borrow_mut() = anchor.and_then(|anchor| anchor.dyn_into().ok());
+            reactors_open.set(true);
+        })
+    };
+    let close_reactors = {
+        let reactors_open = reactors_open.clone();
+        let reactors_opener = reactors_opener.clone();
+        let actions_button = actions_button.clone();
+        Callback::from(move |refocus: bool| {
+            reactors_open.set(false);
+            let opener = reactors_opener.borrow_mut().take();
+            if refocus {
+                popup::refocus_or(opener, actions_button.clone());
+            }
+        })
     };
     let report = {
         let on_report = props.on_report.clone();
@@ -309,18 +408,20 @@ pub fn bubble(props: &BubbleProps) -> Html {
         // menu offers Report and Unblock and nothing more — Copy would put
         // the hidden words on the clipboard (ios MacMessageRow).
         return html! {
-            <article id={format!("m-{id}")} class="bubble is-hidden">
+            <article id={format!("m-{id}")} class="bubble is-hidden" ref={article_ref.clone()}>
                 <button class="link" onclick={emit(Action::Reveal { message_id: id })}>
                     { t("Hidden — blocked member") }
                 </button>
                 <div class="bubble-foot">
                     <span class="meta">{ time::clock(&message.created_at) }</span>
                     if is_other_member {
-                        <button class="more" aria-label={t("Message actions")} aria-haspopup="menu" onclick={toggle_menu}>{ "⋯" }</button>
+                        <button ref={actions_button.clone()} class="more" aria-label={t("Message actions")} aria-haspopup="menu" onclick={toggle_menu}>{ "⋯" }</button>
                     }
                 </div>
                 if *menu_open && is_other_member {
-                    <div class="menu" role="menu" onmouseleave={close_menu}>
+                    <div class="menu-backdrop" onclick={dismiss_menu} aria-hidden="true"></div>
+                    <div ref={menu_ref.clone()} class="menu" role="menu" style={(*menu_style).clone()}
+                         onmouseleave={close_menu} onkeydown={menu_keys}>
                         <div class="menu-section">{ t("Safety") }</div>
                         if can_report {
                             <button role="menuitem" class="danger" onclick={report}>{ t("Report…") }</button>
@@ -382,8 +483,24 @@ pub fn bubble(props: &BubbleProps) -> Html {
             let target = quote.message_id;
             Callback::from(move |_: MouseEvent| on_jump.emit(target))
         };
+        // From the keyboard too (#236): Enter or Space on the quote itself —
+        // on its "hidden message" link they are the link's.
+        let jump_key = {
+            let on_jump = props.on_jump.clone();
+            let target = quote.message_id;
+            Callback::from(move |event: KeyboardEvent| {
+                let on_quote = event
+                    .target()
+                    .and_then(|target| target.dyn_into::<web_sys::Element>().ok())
+                    .is_some_and(|element| element.class_list().contains("quote"));
+                if on_quote && matches!(event.key().as_str(), "Enter" | " ") {
+                    event.prevent_default();
+                    on_jump.emit(target);
+                }
+            })
+        };
         html! {
-            <div class="quote" role="button" onclick={jump}>
+            <div class="quote" role="button" tabindex="0" onclick={jump} onkeydown={jump_key}>
                 if let Some(parent) = &quote.parent {
                     <div class="quote-parent">
                         if hidden_level(parent.sender_id, props.parent_revealed) {
@@ -423,8 +540,8 @@ pub fn bubble(props: &BubbleProps) -> Html {
                     // MacMessageRow — undoing what you never meant to do is
                     // worse than one more click).
                     let join = if chip.mine {
-                        let reactors_open = reactors_open.clone();
-                        Callback::from(move |_: MouseEvent| reactors_open.set(true))
+                        let open_reactors = open_reactors.clone();
+                        Callback::from(move |event: MouseEvent| open_reactors.emit(button_of(event.target())))
                     } else {
                         emit(Action::React {
                             chat_id,
@@ -448,15 +565,29 @@ pub fn bubble(props: &BubbleProps) -> Html {
     });
 
     let reactors = (*reactors_open).then(|| {
-        let close = {
-            let reactors_open = reactors_open.clone();
-            Callback::from(move |_: MouseEvent| reactors_open.set(false))
+        let close = close_reactors.reform(|_: MouseEvent| true);
+        let dismiss = close_reactors.reform(|event: MouseEvent| {
+            event.stop_propagation();
+            false
+        });
+        let keys = {
+            let close_reactors = close_reactors.clone();
+            Callback::from(move |event: KeyboardEvent| {
+                if event.key() == "Escape" {
+                    event.prevent_default();
+                    event.stop_propagation();
+                    close_reactors.emit(true);
+                }
+            })
         };
         // The chips' own order, "You" first, a blocked reactor counted on
         // the chip and not named here (fc_text::reactions::reaction_details).
         let rows = details(message.reactions(), &props.names, me, &props.blocked);
         html! {
-            <div class="popover" role="dialog" aria-label={t("Who reacted")}>
+            <>
+            <div class="menu-backdrop" onclick={dismiss} aria-hidden="true"></div>
+            <div ref={reactors_ref.clone()} class="popover" role="dialog" aria-label={t("Who reacted")}
+                 style={(*reactors_style).clone()} onkeydown={keys}>
                 { for rows.iter().map(|row| {
                     let own = my_reaction.as_deref() == Some(row.emoji.as_str());
                     html! {
@@ -473,6 +604,7 @@ pub fn bubble(props: &BubbleProps) -> Html {
                 }) }
                 <button class="link" onclick={close}>{ t("Close") }</button>
             </div>
+            </>
         }
     });
 
@@ -689,11 +821,13 @@ pub fn bubble(props: &BubbleProps) -> Html {
             })
         };
         let who = {
-            let reactors_open = reactors_open.clone();
+            let open_reactors = open_reactors.clone();
             let menu_open = menu_open.clone();
+            let actions_button = actions_button.clone();
             Callback::from(move |_: MouseEvent| {
                 menu_open.set(false);
-                reactors_open.set(true);
+                // From ⋯, where the menu was opened: the item is going.
+                open_reactors.emit(actions_button.cast::<web_sys::Element>());
             })
         };
         let copy = {
@@ -804,7 +938,10 @@ pub fn bubble(props: &BubbleProps) -> Html {
         let failed = props.failed.is_some();
         let client_msg_id = message.client_msg_id.clone().unwrap_or_default();
         html! {
-            <div class="menu" role="menu" onmouseleave={close_menu}>
+            <>
+            <div class="menu-backdrop" onclick={dismiss_menu.clone()} aria-hidden="true"></div>
+            <div ref={menu_ref.clone()} class="menu" role="menu" style={(*menu_style).clone()}
+                 onmouseleave={close_menu.clone()} onkeydown={menu_keys.clone()}>
                 if acked {
                     <div class="menu-reactions">
                         { for fc_text::emoji::capsule_emojis(my_reaction.as_deref(), &extras).into_iter().map(|emoji| {
@@ -883,6 +1020,7 @@ pub fn bubble(props: &BubbleProps) -> Html {
                     }
                 }
             </div>
+            </>
         }
     });
 
@@ -927,8 +1065,9 @@ pub fn bubble(props: &BubbleProps) -> Html {
             // Quiet while a voice message is being recorded (S6).
             <LiveRegion tag="span" class="meta send-failed" role="alert">
                 { reason }
-                <button class="link" onclick={emit(Action::Retry(client_msg_id.clone()))}>{ t("Retry") }</button>
-                <button class="link" onclick={emit(Action::Discard(client_msg_id))}>{ t("Discard") }</button>
+                // The menu's words for the same choice (#236).
+                <button class="link" onclick={emit(Action::Retry(client_msg_id.clone()))}>{ t("Try Again") }</button>
+                <button class="link" onclick={emit(Action::Discard(client_msg_id))}>{ t("Delete") }</button>
             </LiveRegion>
         }
     } else if !acked {
@@ -1029,9 +1168,39 @@ pub fn bubble(props: &BubbleProps) -> Html {
         }
     };
 
+    // A long press opens the menu on a touch screen (#236), where there is
+    // no pointer to hover over ⋯ with. Android Chrome reports one as a
+    // context menu; iPhone Safari never does, and there ⋯ is the way in.
+    // Not on a link, whose own menu (open, copy the address) is the
+    // browser's, and never for a mouse's right-click.
+    let on_long_press = {
+        let menu_open = menu_open.clone();
+        let menu_style = menu_style.clone();
+        let article_ref = article_ref.clone();
+        let actions_button = actions_button.clone();
+        Callback::from(move |event: MouseEvent| {
+            let on_link = event
+                .target()
+                .and_then(|target| target.dyn_into::<web_sys::Element>().ok())
+                .and_then(|element| element.closest("a[href]").ok().flatten())
+                .is_some();
+            if on_link || *menu_open || !popup::touch_only() {
+                return;
+            }
+            event.prevent_default();
+            menu_style.set(placed(
+                actions_button.cast::<web_sys::Element>().as_ref(),
+                &article_ref,
+            ));
+            menu_open.set(true);
+        })
+    };
+
     html! {
         <article
+            ref={article_ref}
             id={format!("m-{id}")}
+            oncontextmenu={on_long_press}
             class={classes!(
                 "bubble",
                 mine.then_some("is-mine"),
@@ -1516,6 +1685,161 @@ mod tests {
 
     async fn settle() {
         gloo_timers::future::TimeoutFuture::new(20).await;
+    }
+
+    fn key(target: &Element, name: &str) {
+        let init = web_sys::KeyboardEventInit::new();
+        init.set_key(name);
+        init.set_bubbles(true);
+        init.set_cancelable(true);
+        let event =
+            web_sys::KeyboardEvent::new_with_keyboard_event_init_dict("keydown", &init).unwrap();
+        target.dispatch_event(&event).unwrap();
+    }
+
+    fn focused() -> Element {
+        web_sys::window()
+            .unwrap()
+            .document()
+            .unwrap()
+            .active_element()
+            .unwrap()
+    }
+
+    /// The menu from the keyboard (#236): opened, it has the focus on its
+    /// first item; the arrows walk it and wrap; Escape closes it and gives
+    /// the focus back to ⋯.
+    #[wasm_bindgen_test]
+    async fn the_menu_takes_the_focus_walks_with_the_arrows_and_escape_gives_it_back() {
+        let actions = Rc::new(RefCell::new(Vec::new()));
+        let (root, handle) = render(props(message(101, ANNA, "Dinner?"), actions)).await;
+
+        click(&root, ".more");
+        settle().await;
+        let items = root.query_selector_all(".menu [role=menuitem]").unwrap();
+        let first = items.item(0).unwrap().dyn_into::<Element>().unwrap();
+        let second = items.item(1).unwrap().dyn_into::<Element>().unwrap();
+        let last = items
+            .item(items.length() - 1)
+            .unwrap()
+            .dyn_into::<Element>()
+            .unwrap();
+        assert_eq!(focused(), first, "the first item has the focus");
+
+        key(&focused(), "ArrowDown");
+        assert_eq!(focused(), second);
+        key(&focused(), "ArrowUp");
+        key(&focused(), "ArrowUp");
+        assert_eq!(focused(), last, "up from the first goes round to the last");
+
+        key(&focused(), "Escape");
+        settle().await;
+        assert!(
+            root.query_selector(".menu").unwrap().is_none(),
+            "Escape closes it"
+        );
+        assert_eq!(
+            focused(),
+            root.query_selector(".more").unwrap().unwrap(),
+            "and the focus is back on ⋯"
+        );
+        handle.destroy();
+        root.remove();
+    }
+
+    /// A click or a tap outside closes the menu and "Who reacted" (#236).
+    #[wasm_bindgen_test]
+    async fn a_click_outside_closes_the_menu_and_who_reacted() {
+        let actions = Rc::new(RefCell::new(Vec::new()));
+        let mut reacted = message(101, ANNA, "Dinner?");
+        reacted.reactions = Some(vec![Reaction {
+            user_id: ME,
+            emoji: QUICK_REACTIONS[0].to_string(),
+        }]);
+        let (root, handle) = render(props(reacted, actions.clone())).await;
+
+        click(&root, ".more");
+        settle().await;
+        click(&root, ".menu-backdrop");
+        settle().await;
+        assert!(root.query_selector(".menu").unwrap().is_none());
+
+        click(&root, ".chip.is-mine");
+        settle().await;
+        assert!(root.query_selector(".popover").unwrap().is_some());
+        key(&focused(), "Escape");
+        settle().await;
+        assert!(
+            root.query_selector(".popover").unwrap().is_none(),
+            "Escape closes it"
+        );
+        click(&root, ".chip.is-mine");
+        settle().await;
+        click(&root, ".menu-backdrop");
+        settle().await;
+        assert!(
+            root.query_selector(".popover").unwrap().is_none(),
+            "so does a click outside"
+        );
+        assert!(
+            actions.borrow().is_empty(),
+            "and neither does anything else"
+        );
+        handle.destroy();
+        root.remove();
+    }
+
+    /// A reply's quote is a keyboard stop, and Enter jumps to the original
+    /// as a click does (#236).
+    #[wasm_bindgen_test]
+    async fn enter_on_a_quote_jumps_to_what_it_answers() {
+        let actions = Rc::new(RefCell::new(Vec::new()));
+        let mut reply = message(102, ANNA, "Yes");
+        reply.reply_to = Some(crate::model::ReplyTo {
+            message_id: 77,
+            sender_id: ME,
+            excerpt: "Dinner?".into(),
+            parent: None,
+        });
+        let jumps = Rc::new(RefCell::new(Vec::new()));
+        let mut with_jump = props(reply, actions);
+        with_jump.on_jump = {
+            let jumps = jumps.clone();
+            Callback::from(move |id: i64| jumps.borrow_mut().push(id))
+        };
+        let (root, handle) = render(with_jump).await;
+
+        let quote = root.query_selector(".quote").unwrap().unwrap();
+        assert_eq!(quote.get_attribute("tabindex").as_deref(), Some("0"));
+        key(&quote, "Enter");
+        key(&quote, " ");
+        assert_eq!(*jumps.borrow(), vec![77, 77]);
+        handle.destroy();
+        root.remove();
+    }
+
+    /// One pair of words for a failed message, under it and in its menu
+    /// (#236).
+    #[wasm_bindgen_test]
+    async fn a_failed_message_says_try_again_and_delete_in_both_places() {
+        let actions = Rc::new(RefCell::new(Vec::new()));
+        let mut failed = props(message(0, ME, "lost"), actions);
+        failed.failed = Some("Not sent.".into());
+        let (root, handle) = render(failed).await;
+
+        assert_eq!(
+            labels(&root, ".send-failed button"),
+            ["Try Again", "Delete"]
+        );
+        click(&root, ".more");
+        settle().await;
+        let menu = labels(&root, ".menu [role=menuitem]");
+        assert!(
+            menu.contains(&"Try Again".to_string()) && menu.contains(&"Delete".to_string()),
+            "{menu:?}"
+        );
+        handle.destroy();
+        root.remove();
     }
 
     /// The quick row adds the reader's habits to the six (#135, #152): the

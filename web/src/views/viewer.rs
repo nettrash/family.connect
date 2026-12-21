@@ -1,10 +1,12 @@
 //! A message's photos and videos, one at a time and full size — the Mac's
 //! viewer window (MacAttachmentViewer), as an overlay over the chat.
 //!
-//! ←/→ page and stop at the ends, Esc closes. A photo zooms from 1× to 6× —
-//! double-click toggles 1× and 2×, a pinch (a browser's ctrl-wheel) or the
-//! buttons go between — and pans by dragging once it is bigger than the
-//! window. A video plays in the browser's own player, which brings full
+//! ←/→ page and stop at the ends, Esc closes, Tab stays inside, and closing
+//! gives the focus back to the tile that opened it (#236). A photo zooms
+//! from 1× to 6× — double-click toggles 1× and 2×, a pinch (two fingers, or
+//! a trackpad's ctrl-wheel) or the buttons go between — and pans by
+//! dragging once it is bigger than the window; at 1× a finger's sideways
+//! swipe pages, as the arrows do. A video plays in the browser's own player, which brings full
 //! screen and picture-in-picture with it. Download (and Share… where the
 //! browser can share files) hands over the ORIGINAL, never the preview a
 //! bubble draws, under the name every client gives it (#187).
@@ -20,6 +22,7 @@ use crate::media::{download, use_media, use_media_result, MediaLoader, Variant};
 use crate::model::Attachment;
 use crate::saving;
 use crate::views::animation::AnimationView;
+use crate::views::dialog::trap_tab;
 
 /// The zoom a photo may go to.
 pub const MAX_ZOOM: f64 = 6.0;
@@ -32,6 +35,29 @@ pub fn zoom_step(scale: f64, direction: f64) -> f64 {
         scale / 1.25
     };
     next.clamp(1.0, MAX_ZOOM)
+}
+
+/// The zoom a two-finger pinch has reached: the zoom it started at, scaled
+/// by how far apart the fingers are now against when they came down, and
+/// clamped as the buttons are.
+pub fn pinch_zoom(start_scale: f64, start_gap: f64, gap: f64) -> f64 {
+    if start_gap <= 0.0 {
+        return start_scale;
+    }
+    (start_scale * gap / start_gap).clamp(1.0, MAX_ZOOM)
+}
+
+/// How far a finger must travel sideways, in CSS pixels, to page.
+pub const SWIPE: f64 = 60.0;
+
+/// Where a finger's swipe at 1× pages: 1 to the next photo (a swipe to the
+/// left), -1 to the previous, nothing for a short one or one more up and
+/// down than across.
+pub fn swipe_step(dx: f64, dy: f64) -> Option<isize> {
+    if dx.abs() < SWIPE || dx.abs() < dy.abs() * 1.5 {
+        return None;
+    }
+    Some(if dx < 0.0 { 1 } else { -1 })
 }
 
 #[derive(Properties, PartialEq)]
@@ -58,12 +84,22 @@ pub fn viewer(props: &ViewerProps) -> Html {
     let item = props.items.get(index).cloned().unwrap_or_default();
     let count = props.items.len();
 
-    // Focus the overlay, so the keys reach it.
+    // Focus the overlay, so the keys reach it — and back, as it closes, to
+    // what had it: the tile that opened it (#236), as a dialog does.
     {
         let overlay = overlay.clone();
         use_effect_with((), move |_| {
+            let previous = web_sys::window()
+                .and_then(|window| window.document())
+                .and_then(|document| document.active_element())
+                .and_then(|element| element.dyn_into::<HtmlElement>().ok());
             if let Some(element) = overlay.cast::<HtmlElement>() {
                 let _ = element.focus();
+            }
+            move || {
+                if let Some(previous) = previous.filter(|element| element.is_connected()) {
+                    let _ = previous.focus();
+                }
             }
         });
     }
@@ -71,8 +107,15 @@ pub fn viewer(props: &ViewerProps) -> Html {
     let on_key = {
         let on_step = props.on_step.clone();
         let on_close = props.on_close.clone();
+        let overlay = overlay.clone();
         Callback::from(move |event: KeyboardEvent| match event.key().as_str() {
             "Escape" => on_close.emit(()),
+            // Round the viewer, not out into the chat behind it (#236).
+            "Tab" => {
+                if let Some(overlay) = overlay.cast::<HtmlElement>() {
+                    trap_tab(&overlay, &event);
+                }
+            }
             "ArrowLeft" if index > 0 => on_step.emit(index - 1),
             "ArrowRight" if index + 1 < count => on_step.emit(index + 1),
             _ => {}
@@ -81,6 +124,16 @@ pub fn viewer(props: &ViewerProps) -> Html {
     let close = props.on_close.reform(|_: MouseEvent| ());
     let previous = (index > 0).then(|| props.on_step.reform(move |_: MouseEvent| index - 1));
     let next = (index + 1 < count).then(|| props.on_step.reform(move |_: MouseEvent| index + 1));
+    // A swipe pages as the arrows do, and stops at the ends as they do.
+    let swipe = {
+        let on_step = props.on_step.clone();
+        Callback::from(move |by: isize| {
+            let to = index as isize + by;
+            if to >= 0 && (to as usize) < count {
+                on_step.emit(to as usize);
+            }
+        })
+    };
     // An animation is drawn as a picture that moves, and named as one.
     let animation = item.kind == "video" && item.animation;
     let title = if animation {
@@ -112,7 +165,7 @@ pub fn viewer(props: &ViewerProps) -> Html {
                 } else if item.kind == "video" {
                     <VideoView key={item.id} attachment={item.clone()} />
                 } else {
-                    <PhotoView key={item.id} attachment={item.clone()} />
+                    <PhotoView key={item.id} attachment={item.clone()} on_swipe={swipe} />
                 }
                 if let Some(next) = next {
                     <button class="viewer-arrow is-next" onclick={next} aria-label={t("Next")}>{ "›" }</button>
@@ -125,6 +178,34 @@ pub fn viewer(props: &ViewerProps) -> Html {
 #[derive(Properties, PartialEq)]
 struct ItemProps {
     attachment: Attachment,
+}
+
+#[derive(Properties, PartialEq)]
+struct PhotoProps {
+    attachment: Attachment,
+    /// A sideways swipe at 1×: 1 for the next photo, -1 for the previous.
+    on_swipe: Callback<isize>,
+}
+
+/// The fingers on a photo, and what they are doing (#236).
+#[derive(Default)]
+struct Touches {
+    /// Where each pointer that is down is now.
+    at: std::collections::HashMap<i32, (f64, f64)>,
+    /// Two fingers: how far apart they came down, and the zoom then.
+    pinch: Option<(f64, f64)>,
+    /// One finger at 1×: where it came down.
+    swipe: Option<(f64, f64)>,
+}
+
+impl Touches {
+    fn gap(&self) -> f64 {
+        let mut points = self.at.values();
+        match (points.next(), points.next()) {
+            (Some(a), Some(b)) => ((a.0 - b.0).powi(2) + (a.1 - b.1).powi(2)).sqrt(),
+            _ => 0.0,
+        }
+    }
 }
 
 #[derive(Properties, PartialEq)]
@@ -352,13 +433,14 @@ fn copy_image_button(props: &CopyImageProps) -> Html {
 }
 
 #[function_component(PhotoView)]
-fn photo_view(props: &ItemProps) -> Html {
+fn photo_view(props: &PhotoProps) -> Html {
     let attachment = &props.attachment;
     let full = use_media(attachment.id, Variant::Original, true);
     let preview = use_media(attachment.id, Variant::Preview, attachment.has_preview);
     let scale = use_state(|| 1.0_f64);
     let pan = use_state(|| (0.0_f64, 0.0_f64));
     let drag = use_mut_ref(|| Option::<(f64, f64, f64, f64)>::None);
+    let touches = use_mut_ref(Touches::default);
 
     let set_scale = {
         let scale = scale.clone();
@@ -388,9 +470,42 @@ fn photo_view(props: &ItemProps) -> Html {
     };
     let on_down = {
         let drag = drag.clone();
+        let touches = touches.clone();
         let pan = pan.clone();
         let current = *scale;
         Callback::from(move |event: PointerEvent| {
+            let point = (f64::from(event.client_x()), f64::from(event.client_y()));
+            let fingers = {
+                let mut touches = touches.borrow_mut();
+                touches.at.insert(event.pointer_id(), point);
+                touches.at.len()
+            };
+            if fingers == 2 {
+                // A second finger: a pinch, from the zoom it is at.
+                let mut touches = touches.borrow_mut();
+                touches.pinch = Some((touches.gap(), current));
+                touches.swipe = None;
+                *drag.borrow_mut() = None;
+                if let Some(target) = event
+                    .target()
+                    .and_then(|target| target.dyn_into::<web_sys::Element>().ok())
+                {
+                    let _ = target.set_pointer_capture(event.pointer_id());
+                }
+                return;
+            }
+            if fingers > 2 {
+                return;
+            }
+            if current <= 1.0 && event.pointer_type() != "mouse" {
+                touches.borrow_mut().swipe = Some(point);
+                if let Some(target) = event
+                    .target()
+                    .and_then(|target| target.dyn_into::<web_sys::Element>().ok())
+                {
+                    let _ = target.set_pointer_capture(event.pointer_id());
+                }
+            }
             if current > 1.0 {
                 *drag.borrow_mut() = Some((
                     f64::from(event.client_x()),
@@ -409,9 +524,27 @@ fn photo_view(props: &ItemProps) -> Html {
     };
     let on_move = {
         let drag = drag.clone();
+        let touches = touches.clone();
         let pan = pan.clone();
+        let set_scale = set_scale.clone();
         let current = *scale;
         Callback::from(move |event: PointerEvent| {
+            let pinched = {
+                let mut touches = touches.borrow_mut();
+                if let Some(point) = touches.at.get_mut(&event.pointer_id()) {
+                    *point = (f64::from(event.client_x()), f64::from(event.client_y()));
+                }
+                touches
+                    .pinch
+                    .filter(|_| touches.at.len() >= 2)
+                    .map(|(gap, from)| pinch_zoom(from, gap, touches.gap()))
+            };
+            if let Some(next) = pinched {
+                if (next - current).abs() > 1e-3 {
+                    set_scale.emit(next);
+                }
+                return;
+            }
             if let Some((x, y, from_x, from_y)) = *drag.borrow() {
                 let dx = (f64::from(event.client_x()) - x) / current;
                 let dy = (f64::from(event.client_y()) - y) / current;
@@ -421,8 +554,26 @@ fn photo_view(props: &ItemProps) -> Html {
     };
     let on_up = {
         let drag = drag.clone();
-        Callback::from(move |_: PointerEvent| {
+        let touches = touches.clone();
+        let on_swipe = props.on_swipe.clone();
+        Callback::from(move |event: PointerEvent| {
             *drag.borrow_mut() = None;
+            let mut touches = touches.borrow_mut();
+            touches.at.remove(&event.pointer_id());
+            if touches.at.len() < 2 {
+                touches.pinch = None;
+            }
+            // A lifted finger that went far enough sideways pages; a
+            // cancelled one (the browser took the gesture) does not.
+            if let Some((x, y)) = touches.swipe.take() {
+                if event.type_() == "pointerup" {
+                    let dx = f64::from(event.client_x()) - x;
+                    let dy = f64::from(event.client_y()) - y;
+                    if let Some(by) = swipe_step(dx, dy) {
+                        on_swipe.emit(by);
+                    }
+                }
+            }
         })
     };
     let zoom_in = {
@@ -788,6 +939,108 @@ mod tests {
         assert!(server
             .lines(&["/attachments/9713", "/attachments/9714"])
             .is_empty());
+    }
+
+    #[wasm_bindgen_test]
+    fn a_pinch_scales_from_where_it_started_within_one_to_six() {
+        assert_eq!(pinch_zoom(1.0, 100.0, 200.0), 2.0);
+        assert_eq!(pinch_zoom(2.0, 100.0, 50.0), 1.0);
+        assert_eq!(
+            pinch_zoom(1.0, 100.0, 50.0),
+            1.0,
+            "never smaller than the window"
+        );
+        assert_eq!(pinch_zoom(3.0, 100.0, 900.0), MAX_ZOOM);
+        assert_eq!(pinch_zoom(1.5, 0.0, 80.0), 1.5, "two fingers on one spot");
+    }
+
+    #[wasm_bindgen_test]
+    fn a_sideways_swipe_pages_and_a_short_or_steep_one_does_not() {
+        assert_eq!(swipe_step(-120.0, 10.0), Some(1), "to the left: the next");
+        assert_eq!(
+            swipe_step(120.0, -10.0),
+            Some(-1),
+            "to the right: the previous"
+        );
+        assert_eq!(swipe_step(-40.0, 0.0), None, "too short");
+        assert_eq!(swipe_step(-100.0, 90.0), None, "more down than across");
+    }
+
+    #[wasm_bindgen_test]
+    async fn tab_stays_in_the_viewer_and_closing_gives_the_focus_back() {
+        let _server = FakeServer::answering(|_| Answer::Hang);
+        let document = web_sys::window().unwrap().document().unwrap();
+        let tile: HtmlElement = document
+            .create_element("button")
+            .unwrap()
+            .dyn_into()
+            .unwrap();
+        document.body().unwrap().append_child(&tile).unwrap();
+        tile.focus().unwrap();
+        let loader = loader();
+        loader.seed(9801, Variant::Preview, png(2, 1));
+        let (root, viewer) = mount_viewer(&[(9801, true), (9802, false)], &loader);
+        TimeoutFuture::new(60).await;
+
+        let overlay: HtmlElement = root
+            .query_selector(".viewer")
+            .unwrap()
+            .unwrap()
+            .dyn_into()
+            .unwrap();
+        let active = || document.active_element().unwrap();
+        assert_eq!(
+            active(),
+            *overlay.unchecked_ref::<web_sys::Element>(),
+            "the viewer has it"
+        );
+
+        let focusable = overlay
+            .query_selector_all("button:not([disabled])")
+            .unwrap();
+        let last: HtmlElement = focusable
+            .item(focusable.length() - 1)
+            .unwrap()
+            .dyn_into()
+            .unwrap();
+        let first: HtmlElement = focusable.item(0).unwrap().dyn_into().unwrap();
+        last.focus().unwrap();
+        let tab = |shift: bool| {
+            let init = web_sys::KeyboardEventInit::new();
+            init.set_key("Tab");
+            init.set_shift_key(shift);
+            init.set_bubbles(true);
+            init.set_cancelable(true);
+            let event = web_sys::KeyboardEvent::new_with_keyboard_event_init_dict("keydown", &init)
+                .unwrap();
+            document
+                .active_element()
+                .unwrap()
+                .dispatch_event(&event)
+                .unwrap();
+        };
+        tab(false);
+        assert_eq!(
+            active(),
+            *first.unchecked_ref::<web_sys::Element>(),
+            "from the last, round to the first"
+        );
+        tab(true);
+        assert_eq!(
+            active(),
+            *last.unchecked_ref::<web_sys::Element>(),
+            "and back"
+        );
+
+        viewer.destroy();
+        TimeoutFuture::new(0).await;
+        assert_eq!(
+            active(),
+            *tile.unchecked_ref::<web_sys::Element>(),
+            "back on the tile"
+        );
+        tile.remove();
+        root.remove();
     }
 
     #[wasm_bindgen_test]

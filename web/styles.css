@@ -12,6 +12,10 @@
     --muted: #6a6a78;
     --line: #e3e3ea;
     --tint: #2f6fd0;
+    /* What white words sit on — a button, a badge, Send. The tint itself
+     * here; in dark mode a deeper blue than the tint, which is light enough
+     * for links on the dark panel but only 2.5:1 under white (#236). */
+    --tint-fill: var(--tint);
     --mine: #dceafd;
     --danger: #b3261e;
     --warn: #b45309;
@@ -51,6 +55,7 @@
         --muted: #9a9aa8;
         --line: #2c2c36;
         --tint: #6fa5f5;
+        --tint-fill: #2f6fd0;
         --mine: #24405f;
         --danger: #f2b8b5;
         --warn: #fbbf24;
@@ -106,7 +111,7 @@ input, textarea {
 
 button {
     font: inherit;
-    background: var(--tint);
+    background: var(--tint-fill);
     color: #fff;
     border: 0;
     border-radius: 8px;
@@ -153,6 +158,10 @@ button.link, .link {
     display: flex;
     flex-direction: column;
     overflow: hidden;
+    /* `viewport-fit=cover` (index.html) lays the page under an iPhone's
+     * notch, rounded corners and home indicator: the shell keeps clear of
+     * them (#236). Zero everywhere else. */
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
 }
 
 .app > .bar,
@@ -301,7 +310,7 @@ button.link, .link {
 
 .badge {
     flex: none;
-    background: var(--tint);
+    background: var(--tint-fill);
     color: #fff;
     border-radius: 999px;
     padding: 1px 8px;
@@ -329,6 +338,14 @@ button.link, .link {
 }
 
 .conversation-title, .thread-bar h2 { margin: 0; font-size: 15px; flex: 1; min-width: 0; }
+/* A long name is cut with an ellipsis, not run into the Call button (#236).
+ * A group's title button cuts its own (.title-button), and clipping round
+ * it would clip its focus ring. */
+h2.conversation-title:not(:has(> .title-button)) {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
 .open-polls { background: transparent; color: var(--tint); padding: 4px 8px; display: flex; gap: 6px; align-items: center; }
 
 .thread-panel { border-left: 1px solid var(--line); background: var(--bg); }
@@ -582,7 +599,7 @@ button.link, .link {
     padding: 0;
     display: grid;
     place-items: center;
-    background: var(--tint);
+    background: var(--tint-fill);
     color: #fff;
 }
 .audio-toggle .voice-glyph, .local-play .voice-glyph, .round-play svg { width: 18px; height: 18px; display: block; }
@@ -690,6 +707,8 @@ button.link, .link {
     position: fixed;
     inset: 0;
     z-index: 30;
+    /* Clear of the notch and the home indicator, as the shell is (#236). */
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
     display: grid;
     grid-template-rows: auto minmax(0, 1fr);
     background: rgb(10 10 14 / 94%);
@@ -808,6 +827,11 @@ button.link, .link {
     opacity: 0;
 }
 .bubble:hover .more, .bubble:focus-within .more, .more:focus { opacity: 1; }
+/* A touch screen has nothing to hover with: ⋯ stays in sight, dimmed, as
+ * the way into a message's actions (#236). */
+@media (hover: none) {
+    .more { opacity: .6; }
+}
 
 .menu, .popover {
     position: absolute;
@@ -824,6 +848,9 @@ button.link, .link {
     gap: 2px;
 }
 .bubble:not(.is-mine) .menu, .bubble:not(.is-mine) .popover { left: 0; right: auto; }
+/* No taller than the room the list has (an inline max-height, measured as
+ * it opens — views/popup.rs); what is more scrolls inside. */
+.bubble .menu, .bubble .popover { overflow-y: auto; overscroll-behavior: contain; }
 .menu > button { background: transparent; color: var(--ink); text-align: left; padding: 6px 8px; border-radius: 6px; }
 .menu > button:hover { background: var(--soft); }
 .menu > button.danger, .danger { color: var(--danger); }
@@ -1497,7 +1524,7 @@ button.pack-cell:disabled { cursor: default; }
     border-radius: 50%;
     display: grid;
     place-items: center;
-    background: var(--tint);
+    background: var(--tint-fill);
     color: #fff;
 }
 .local-play .voice-glyph { width: 14px; height: 14px; }
@@ -2222,7 +2249,7 @@ input.code { text-transform: uppercase; }
 }
 .row-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; }
 .button-like {
-    background: var(--tint);
+    background: var(--tint-fill);
     color: #fff;
     border-radius: 8px;
     padding: 6px 12px;
@@ -2322,8 +2349,15 @@ fieldset.segmented { padding: 0; margin: 0; min-width: 0; }
 .excerpt, .setting-row > .muted { overflow-wrap: anywhere; min-width: 0; }
 @media (max-width: 560px) {
     /* Four buttons and "Connecting…" do not fit a phone's width on one
-     * line: the bar takes two rather than pushing Sign out off the edge. */
+     * line: the bar takes two rather than pushing Sign out off the edge —
+     * and the buttons themselves wrap too, which in German or French at
+     * 360 px they need (#236). */
     .bar { flex-wrap: wrap; row-gap: 2px; }
+    .bar-actions { flex-wrap: wrap; justify-content: flex-end; min-width: 0; }
+    /* The chat's own bar: the buttons wrap under the name rather than run
+     * off the edge, and the name keeps room for a few letters. */
+    .conversation-bar { flex-wrap: wrap; row-gap: 4px; }
+    .conversation-title { flex: 1 1 0; min-width: 6em; }
 }
 
 /* --- phase 5: a call in a tab --------------------------------------------- */
@@ -2626,7 +2660,7 @@ fieldset.segmented { padding: 0; margin: 0; min-width: 0; }
 .recorder-slot.is-dimmed { opacity: .45; }
 .recorder-slot.is-record .recorder-slot-mark { display: none; }
 .recorder-slot.is-stop .recorder-slot-mark { width: 22px; height: 22px; border-radius: 5px; background: #fff; }
-.recorder-slot.is-send { background: var(--tint); }
+.recorder-slot.is-send { background: var(--tint-fill); }
 .recorder-slot:focus-visible, .recorder-control:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 
 /* A pane shorter than 480 — a phone on its side: the controls stand on a

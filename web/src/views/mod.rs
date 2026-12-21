@@ -22,6 +22,7 @@ pub mod login;
 pub mod open_polls;
 pub mod password;
 pub mod poll;
+pub mod popup;
 pub mod quiet;
 pub mod reactions;
 pub mod report;
