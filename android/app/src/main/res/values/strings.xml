@@ -951,4 +951,11 @@
     <string name="e_server_refused">The server refused it.</string>
     <string name="s_copy_image">Copy image</string>
     <string name="s_full_image_unavailable">Full image unavailable</string>
+    <!-- TalkBack on a message and its reactions (#241). Each is said after "Double-tap to" or "Double-tap and hold to", or listed in the actions menu. -->
+    <string name="s_message_actions">Message actions</string>
+    <string name="s_reveal">Reveal</string>
+    <string name="s_see_who_reacted">See who reacted</string>
+    <string name="s_react_with">React with %1$s</string>
+    <string name="s_remove_reaction">Remove reaction</string>
+    <string name="s_your_reaction">Your reaction</string>
 </resources>

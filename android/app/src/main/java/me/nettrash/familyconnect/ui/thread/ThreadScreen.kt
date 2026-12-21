@@ -580,6 +580,9 @@ fun ThreadScreen(
                                     },
                                     onTapQuote = jumpTo,
                                     onTapMention = { userId -> viewModel.openDirectChat(userId, onOpenChat) },
+                                    // As the menu's Reply here: the composer,
+                                    // which already answers the chain.
+                                    onReply = { composerFocus.requestFocus() },
                                     onOpenAttachment = { attachment ->
                                         // Photos and videos open in the viewer,
                                         // paged through the message's media as

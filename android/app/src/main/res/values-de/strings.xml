@@ -888,4 +888,10 @@
     <string name="e_server_refused">Der Server hat es abgelehnt.</string>
     <string name="s_copy_image">Bild kopieren</string>
     <string name="s_full_image_unavailable">Bild in voller Auflösung nicht verfügbar</string>
+    <string name="s_message_actions">Nachrichtenaktionen</string>
+    <string name="s_reveal">Einblenden</string>
+    <string name="s_see_who_reacted">Anzeigen, wer reagiert hat</string>
+    <string name="s_react_with">Mit %1$s reagieren</string>
+    <string name="s_remove_reaction">Reaktion entfernen</string>
+    <string name="s_your_reaction">Deine Reaktion</string>
 </resources>

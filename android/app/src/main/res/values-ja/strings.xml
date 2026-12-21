@@ -858,4 +858,10 @@
     <string name="e_server_refused">サーバーに拒否されました。</string>
     <string name="s_copy_image">画像をコピー</string>
     <string name="s_full_image_unavailable">フルサイズの画像を利用できません</string>
+    <string name="s_message_actions">メッセージの操作</string>
+    <string name="s_reveal">表示</string>
+    <string name="s_see_who_reacted">リアクションした人を見る</string>
+    <string name="s_react_with">%1$s でリアクション</string>
+    <string name="s_remove_reaction">リアクションを削除</string>
+    <string name="s_your_reaction">あなたのリアクション</string>
 </resources>

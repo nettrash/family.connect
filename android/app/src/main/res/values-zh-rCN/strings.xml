@@ -858,4 +858,10 @@
     <string name="e_server_refused">服务器拒绝了。</string>
     <string name="s_copy_image">复制图片</string>
     <string name="s_full_image_unavailable">完整图片不可用</string>
+    <string name="s_message_actions">消息操作</string>
+    <string name="s_reveal">显示</string>
+    <string name="s_see_who_reacted">查看谁回应了</string>
+    <string name="s_react_with">用 %1$s 回应</string>
+    <string name="s_remove_reaction">移除回应</string>
+    <string name="s_your_reaction">你的回应</string>
 </resources>

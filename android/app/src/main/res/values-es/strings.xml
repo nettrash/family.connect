@@ -918,4 +918,10 @@
     <string name="e_server_refused">El servidor lo rechazó.</string>
     <string name="s_copy_image">Copiar imagen</string>
     <string name="s_full_image_unavailable">Imagen a tamaño completo no disponible</string>
+    <string name="s_message_actions">Acciones del mensaje</string>
+    <string name="s_reveal">Mostrar</string>
+    <string name="s_see_who_reacted">Ver quién reaccionó</string>
+    <string name="s_react_with">Reaccionar con %1$s</string>
+    <string name="s_remove_reaction">Quitar reacción</string>
+    <string name="s_your_reaction">Tu reacción</string>
 </resources>

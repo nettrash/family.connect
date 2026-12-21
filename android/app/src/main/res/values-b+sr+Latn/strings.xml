@@ -911,4 +911,10 @@
     <string name="e_server_refused">Server je to odbio.</string>
     <string name="s_copy_image">Kopiraj sliku</string>
     <string name="s_full_image_unavailable">Slika u punoj veličini nije dostupna</string>
+    <string name="s_message_actions">Radnje za poruku</string>
+    <string name="s_reveal">Prikaži</string>
+    <string name="s_see_who_reacted">Vidi ko je reagovao</string>
+    <string name="s_react_with">Reaguj sa %1$s</string>
+    <string name="s_remove_reaction">Ukloni reakciju</string>
+    <string name="s_your_reaction">Tvoja reakcija</string>
 </resources>
