@@ -97,6 +97,8 @@ pub struct Families {
     /// The family on screen.
     pub current: Option<i64>,
     pub invitations: Vec<Invitation>,
+    /// The invitations being answered: their Join and Decline wait (#254).
+    pub answering: HashSet<i64>,
     /// Join requests still waiting on an owner.
     pub pending: Vec<PendingJoin>,
     /// "New Family…" is offered (fc_text::families::offers_new_family).
@@ -200,14 +202,17 @@ fn family_switcher(props: &SwitcherProps) -> Html {
                                 <span class="muted">{ t("Waiting for approval") }</span>
                             </li>
                         }) }
-                        { for families.invitations.iter().map(|invitation| html! {
-                            <li key={format!("invitation-{}", invitation.id)} class="family-invitation">
-                                <span>{ fc_text::families::invited(&invitation.invited_by.display_name, &invitation.family_name) }</span>
-                                <span class="row-actions">
-                                    <button type="button" class="link" onclick={{ let id = invitation.id; choose(Rc::new(move || Action::AcceptInvitation { invitation_id: id })) }}>{ t("Join") }</button>
-                                    <button type="button" class="link" onclick={{ let id = invitation.id; choose(Rc::new(move || Action::DeclineInvitation { invitation_id: id })) }}>{ t("Decline") }</button>
-                                </span>
-                            </li>
+                        { for families.invitations.iter().map(|invitation| {
+                            let busy = families.answering.contains(&invitation.id);
+                            html! {
+                                <li key={format!("invitation-{}", invitation.id)} class="family-invitation">
+                                    <span>{ fc_text::families::invited(&invitation.invited_by.display_name, &invitation.family_name) }</span>
+                                    <span class="row-actions">
+                                        <button type="button" class="link" disabled={busy} onclick={{ let id = invitation.id; choose(Rc::new(move || Action::AcceptInvitation { invitation_id: id })) }}>{ t("Join") }</button>
+                                        <button type="button" class="link" disabled={busy} onclick={{ let id = invitation.id; choose(Rc::new(move || Action::DeclineInvitation { invitation_id: id })) }}>{ t("Decline") }</button>
+                                    </span>
+                                </li>
+                            }
                         }) }
                     </ul>
                     if families.new_family || families.join_another {
@@ -227,18 +232,27 @@ fn family_switcher(props: &SwitcherProps) -> Html {
 }
 
 /// The invitations, at the top of the list until each is answered.
-fn invitation_banner(invitations: &[Invitation], on_action: &Callback<Action>) -> Html {
+fn invitation_banner(
+    invitations: &[Invitation],
+    answering: &HashSet<i64>,
+    on_action: &Callback<Action>,
+) -> Html {
     html! {
         { for invitations.iter().map(|invitation| {
             let id = invitation.id;
+            let busy = answering.contains(&id);
             let join = on_action.reform(move |_: MouseEvent| Action::AcceptInvitation { invitation_id: id });
             let decline = on_action.reform(move |_: MouseEvent| Action::DeclineInvitation { invitation_id: id });
             html! {
                 <div class="banner invitation-banner" role="status" key={format!("invitation-{id}")}>
                     <span>{ fc_text::families::invited(&invitation.invited_by.display_name, &invitation.family_name) }</span>
                     <span class="row-actions">
-                        <button type="button" onclick={join}>{ t("Join") }</button>
-                        <button type="button" class="link" onclick={decline}>{ t("Decline") }</button>
+                        // Busy while the answer is on its way: Join says so,
+                        // and a second click is not a second request (#254).
+                        <button type="button" disabled={busy} onclick={join}>{
+                            if busy { t("Joining…") } else { t("Join") }
+                        }</button>
+                        <button type="button" class="link" disabled={busy} onclick={decline}>{ t("Decline") }</button>
                     </span>
                 </div>
             }
@@ -333,7 +347,7 @@ pub fn chat_list(props: &ChatListProps) -> Html {
             if let Some(said) = props.unpaid.clone() {
                 <p class="banner unpaid-banner" role="status">{ said }</p>
             }
-            { invitation_banner(&props.families.invitations, &props.on_action) }
+            { invitation_banner(&props.families.invitations, &props.families.answering, &props.on_action) }
             { new_group.unwrap_or_default() }
             { for props.chats.iter().map(|item| {
                 let chat_id = item.chat.id;
@@ -726,6 +740,7 @@ mod tests {
             ],
             current: Some(3),
             invitations: vec![invitation],
+            answering: HashSet::new(),
             pending: vec![PendingJoin {
                 family_id: 5,
                 family_name: "Cousins".into(),

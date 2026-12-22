@@ -18,7 +18,9 @@ use wasm_bindgen_futures::{future_to_promise, spawn_local, JsFuture};
 use web_sys::{Blob, Clipboard, ClipboardItem, HtmlElement};
 use yew::prelude::*;
 
-use crate::media::{download, use_media, use_media_result, MediaLoader, Variant};
+use crate::media::{
+    download, use_media, use_media_result, use_media_state, Media, MediaLoader, Variant,
+};
 use crate::model::Attachment;
 use crate::saving;
 use crate::views::animation::AnimationView;
@@ -432,10 +434,27 @@ fn copy_image_button(props: &CopyImageProps) -> Html {
     }
 }
 
+/// What stands where the bytes will be: `waiting` while they are on their
+/// way, and once the tries ran out, the reason with the way to try again
+/// (#254). It said "Loading…" for ever.
+pub(crate) fn waiting_or_failed(bytes: &Media, waiting: &'static str) -> Html {
+    if bytes.failed {
+        html! {
+            <button type="button" class="secondary viewer-retry"
+                    onclick={bytes.retry.reform(|_: MouseEvent| ())}>
+                { Media::failure_words() }
+            </button>
+        }
+    } else {
+        html! { <p class="viewer-loading is-over">{ waiting }</p> }
+    }
+}
+
 #[function_component(PhotoView)]
 fn photo_view(props: &PhotoProps) -> Html {
     let attachment = &props.attachment;
-    let full = use_media(attachment.id, Variant::Original, true);
+    let whole = use_media_state(attachment.id, Variant::Original, true);
+    let full = whole.url.clone();
     let preview = use_media(attachment.id, Variant::Preview, attachment.has_preview);
     let scale = use_state(|| 1.0_f64);
     let pan = use_state(|| (0.0_f64, 0.0_f64));
@@ -601,11 +620,11 @@ fn photo_view(props: &PhotoProps) -> Html {
                     onpointerup={on_up.clone()}
                     onpointercancel={on_up}
                 />
-            } else {
+            } else if !whole.failed {
                 <p class="viewer-loading">{ t("Loading…") }</p>
             }
             if full.is_none() {
-                <p class="viewer-loading is-over">{ t("Loading…") }</p>
+                { waiting_or_failed(&whole, t("Loading…")) }
             }
             <div class="viewer-zoom">
                 <button class="secondary" onclick={zoom_out} disabled={*scale <= 1.0} aria-label={t("Zoom out")}>{ "−" }</button>
@@ -621,18 +640,18 @@ fn photo_view(props: &PhotoProps) -> Html {
 #[function_component(VideoView)]
 fn video_view(props: &ItemProps) -> Html {
     let attachment = &props.attachment;
-    let full = use_media(attachment.id, Variant::Original, true);
+    let whole = use_media_state(attachment.id, Variant::Original, true);
     let poster = use_media(attachment.id, Variant::Preview, attachment.has_preview);
     html! {
         <div class="viewer-video">
-            if let Some(url) = full {
+            if let Some(url) = whole.url.clone() {
                 <video src={url} poster={poster.unwrap_or_default()} controls=true autoplay=true playsinline=true
                        data-playback="true" />
             } else {
                 if let Some(poster) = poster {
                     <img src={poster} alt="" draggable="false" />
                 }
-                <p class="viewer-loading is-over">{ t("Loading video…") }</p>
+                { waiting_or_failed(&whole, t("Loading video…")) }
             }
         </div>
     }
@@ -1050,5 +1069,88 @@ mod tests {
         assert_eq!(zoom_step(5.5, 1.0), MAX_ZOOM);
         assert_eq!(zoom_step(MAX_ZOOM, 1.0), MAX_ZOOM);
         assert!((zoom_step(2.0, -1.0) - 1.6).abs() < 1e-9);
+    }
+
+    /// A photo the viewer cannot get says so where "Loading…" stood, with a
+    /// button that asks once more (#254). It said "Loading…" for ever.
+    #[wasm_bindgen_test]
+    async fn a_photo_that_will_not_load_says_so_and_offers_another_try() {
+        use crate::media::testing::QuickRetries;
+        use std::cell::Cell;
+
+        let _quick = QuickRetries::new(&[10, 10]);
+        let serving = Rc::new(Cell::new(false));
+        let server = {
+            let serving = serving.clone();
+            FakeServer::answering(move |_| {
+                if serving.get() {
+                    Answer::Bytes(200, vec![0x89, b'P', b'N', b'G'], "image/png")
+                } else {
+                    Answer::Nothing
+                }
+            })
+        };
+        let loader = loader();
+        let (root, viewer) = mount_viewer(&[(9802, false)], &loader);
+        let retry = || root.query_selector(".viewer-retry").unwrap();
+        for _ in 0..200 {
+            if retry().is_some() {
+                break;
+            }
+            TimeoutFuture::new(10).await;
+        }
+        let button: HtmlElement = retry().expect("it gave up").dyn_into().unwrap();
+        assert_eq!(
+            button.text_content().unwrap_or_default(),
+            Media::failure_words()
+        );
+        assert!(
+            !root.text_content().unwrap().contains(t("Loading…")),
+            "no longer says it is loading"
+        );
+        // The picture and Download each ran their own three tries.
+        let before = server.lines(&["/attachments/9802"]).len();
+        assert!(before >= 3, "{before}");
+        let download = || -> HtmlElement {
+            root.query_selector_all(".viewer-actions button")
+                .unwrap()
+                .values()
+                .into_iter()
+                .filter_map(|node| node.ok()?.dyn_into::<HtmlElement>().ok())
+                .find(|button| button.text_content().as_deref() == Some(t("Download")))
+                .expect("a Download button")
+        };
+        assert!(download().has_attribute("disabled"));
+
+        serving.set(true);
+        button.click();
+        for _ in 0..200 {
+            if root.query_selector(".viewer-photo img").unwrap().is_some() {
+                break;
+            }
+            TimeoutFuture::new(10).await;
+        }
+        assert!(
+            root.query_selector(".viewer-photo img").unwrap().is_some(),
+            "drawn"
+        );
+        assert!(retry().is_none());
+        assert_eq!(
+            server.lines(&["/attachments/9802"]).len(),
+            before + 1,
+            "one request for the picture and Download together"
+        );
+        for _ in 0..100 {
+            if !download().has_attribute("disabled") {
+                break;
+            }
+            TimeoutFuture::new(10).await;
+        }
+        assert!(
+            !download().has_attribute("disabled"),
+            "Download came back with the picture"
+        );
+        viewer.destroy();
+        root.remove();
     }
 }

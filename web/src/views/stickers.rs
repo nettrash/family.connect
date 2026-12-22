@@ -27,7 +27,7 @@ use web_sys::{HtmlInputElement, Url};
 use yew::prelude::*;
 
 use crate::actions::Action;
-use crate::media::{use_media, MediaLoader, Variant};
+use crate::media::{use_media, use_media_state, Media, MediaLoader, Variant};
 use crate::model::{Attachment, PackItem};
 use crate::pack::Limits;
 use crate::views::composer::Tool;
@@ -161,9 +161,14 @@ pub fn sticker_tile(props: &TileProps) -> Html {
     // inheritance, and a preview is a JPEG — fetched once the sticker comes
     // within a screen of being seen, or at once when this tab holds it.
     let wanted = use_fetch_ahead(frame.clone(), attachment.id, Variant::Sticker);
-    let url = use_media(attachment.id, Variant::Sticker, wanted);
-    let url = use_sticker_picture(attachment.id, url);
-    let open = {
+    let bytes = use_media_state(attachment.id, Variant::Sticker, wanted);
+    let url = use_sticker_picture(attachment.id, bytes.url.clone());
+    // Given up on: said, and a tap tries again (#254). It was a spinner for
+    // ever. Only a server id is fetched, so only one can give up.
+    let failed = bytes.failed && attachment.id > 0;
+    let open = if failed {
+        bytes.retry.reform(|_: MouseEvent| ())
+    } else {
         let on_open = props.on_open.clone();
         let attachment = attachment.clone();
         Callback::from(move |_: MouseEvent| on_open.emit(attachment.clone()))
@@ -174,20 +179,23 @@ pub fn sticker_tile(props: &TileProps) -> Html {
     // an empty box with nothing to say it is coming. A send that FAILED is
     // not waiting for anything, and the stylesheet stops the spinner there
     // (`.bubble.is-failed`).
-    let loading = url.is_none();
+    let loading = url.is_none() && !failed;
     let label = t("Sticker");
     html! {
         <button
             ref={frame}
-            class={classes!("chat-sticker", loading.then_some("is-loading"))}
+            class={classes!("chat-sticker", loading.then_some("is-loading"), failed.then_some("is-failed"))}
             style={format!("width:{0:.0}px;height:{0:.0}px", rules::BOX)}
             onclick={open}
             // Its own words, whole: "Open %@" with the noun lower-cased is
             // English grammar, and wrong wherever a noun keeps its capital.
-            aria-label={t("Open sticker")}
+            aria-label={if failed { Media::failure_words() } else { t("Open sticker") }}
         >
             if let Some(url) = url {
                 <img src={url} alt={label} draggable="false" />
+            }
+            if failed {
+                <span class="media-failed" aria-hidden="true">{ Media::failure_words() }</span>
             }
         </button>
     }

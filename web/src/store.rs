@@ -533,6 +533,9 @@ pub struct Store {
     /// The invitations this account has been sent and not answered, oldest
     /// first.
     pub invitations: Vec<Invitation>,
+    /// The invitations this tab is answering right now. Join and Decline wait
+    /// for the answer, so a second click is not a second request (#254).
+    pub answering: HashSet<i64>,
     /// The family on screen's pending invitations, for its owner.
     pub sent_invitations: Vec<Invitation>,
     /// The family this device showed last, as it keeps it for the account —
@@ -1115,6 +1118,7 @@ impl Store {
 
     /// `invitation_removed`, or this device's own answer: off every list.
     pub fn remove_invitation(&mut self, invitation_id: i64) {
+        self.answering.remove(&invitation_id);
         self.invitations.retain(|held| held.id != invitation_id);
         if let Some(account) = self.account.as_mut() {
             account.invitations.retain(|held| held.id != invitation_id);

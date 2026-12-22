@@ -490,6 +490,20 @@ h2.conversation-title:not(:has(> .title-button)) {
     animation: spin 0.9s linear infinite;
 }
 .tile:has(.play).is-loading::after { display: none; }
+/* A picture whose tries ran out (#254): said where it would be, and a tap
+ * tries again. It was a spinner for ever. */
+.media-failed {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    padding: 8px;
+    text-align: center;
+    font-size: 13px;
+    line-height: 1.3;
+    color: var(--danger);
+    pointer-events: none;
+}
 @keyframes spin { to { transform: rotate(360deg); } }
 .play {
     position: absolute;
@@ -770,6 +784,8 @@ h2.conversation-title:not(:has(> .title-button)) {
 .viewer-photo img.is-zoomed { cursor: grab; transition: none; }
 .viewer-loading { margin: 0; opacity: .8; }
 .viewer-loading.is-over { position: absolute; bottom: 16px; left: 0; right: 0; text-align: center; }
+/* Where "Loading…" stood once the tries ran out (#254). */
+.viewer-retry { position: absolute; bottom: 12px; left: 50%; transform: translateX(-50%); max-width: calc(100% - 32px); }
 .viewer-zoom { position: absolute; bottom: 12px; right: 16px; display: flex; gap: 8px; align-items: center; font-size: 12px; }
 .viewer-arrow {
     position: absolute;

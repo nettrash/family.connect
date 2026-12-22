@@ -17,6 +17,9 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
 
+use fc_text::i18n::t;
+use wasm_bindgen::closure::Closure;
+use wasm_bindgen::JsCast;
 use wasm_bindgen_futures::spawn_local;
 use web_sys::{Blob, Url};
 use yew::prelude::*;
@@ -444,9 +447,61 @@ impl MediaLoader {
 }
 
 /// How long after a failed fetch the next try waits, by try — then no more
-/// tries until the bubble is drawn again. A flaky network gets a few
-/// chances; a server that has lost the bytes does not get hammered.
+/// tries until the bubble is drawn again, or the reader asks for one
+/// (`Media::retry`). A flaky network gets a few chances; a server that has
+/// lost the bytes does not get hammered.
 pub const RETRY_MS: [u32; 3] = [2_000, 8_000, 30_000];
+
+#[cfg(test)]
+thread_local! {
+    /// A test's own waits between tries, short enough to wait out
+    /// (`testing::QuickRetries`).
+    static TEST_RETRY_MS: RefCell<Option<Vec<u32>>> = const { RefCell::new(None) };
+}
+
+/// The wait before try `attempt + 1`, or None when the tries are spent.
+fn retry_wait(attempt: usize) -> Option<u32> {
+    #[cfg(test)]
+    if let Some(waits) = TEST_RETRY_MS.with(|waits| waits.borrow().clone()) {
+        return waits.get(attempt).copied();
+    }
+    RETRY_MS.get(attempt).copied()
+}
+
+/// Some bytes as a bubble draws them: here, on their way, or given up on.
+#[derive(Clone, PartialEq)]
+pub struct Media {
+    /// The URL to draw them from, once they are here.
+    pub url: Option<String>,
+    /// The tries ran out with nothing (#254). A missing URL alone does not
+    /// say this: it is also the ordinary "on their way".
+    pub failed: bool,
+    /// One more try, at once: what "Tap to try again" does. Asked by a
+    /// person, so it does not wait out the backoff again; if it fails too,
+    /// `failed` comes straight back. Every other drawing of the same bytes
+    /// tries with it (`retry_event`).
+    pub retry: Callback<()>,
+}
+
+impl Media {
+    /// What a failed picture says, and what tapping it does.
+    pub fn failure_words() -> &'static str {
+        // What the hand does: a tap on a phone, a click on a computer (#221).
+        if crate::views::attach::phone_like() {
+            t("Couldn't load. Tap to try again.")
+        } else {
+            t("Couldn't load. Click to try again.")
+        }
+    }
+}
+
+/// The window event a retry is told by, one per attachment and variant.
+/// Every bubble and button drawing the same bytes tries again together:
+/// the viewer's picture and its Download and Copy Image all come back from
+/// the one tap, in one request, since the loader shares a fetch in flight.
+fn retry_event(id: i64, variant: Variant) -> String {
+    format!("fc-media-retry:{id}:{variant:?}")
+}
 
 /// The URL to draw these bytes from — at once when this tab has them,
 /// and once they have been fetched otherwise. `wanted` false asks for
@@ -454,17 +509,52 @@ pub const RETRY_MS: [u32; 3] = [2_000, 8_000, 30_000];
 /// is tried again, a few times, while the bubble is on screen.
 #[hook]
 pub fn use_media(id: i64, variant: Variant, wanted: bool) -> Option<String> {
-    use_media_result(id, variant, wanted).0
+    use_media_state(id, variant, wanted).url
 }
 
 /// The current URL and whether its bounded fetch/retry sequence ended without
 /// one. A missing URL alone is not enough: it is also the ordinary loading state.
 #[hook]
 pub fn use_media_result(id: i64, variant: Variant, wanted: bool) -> (Option<String>, bool) {
+    let media = use_media_state(id, variant, wanted);
+    (media.url, media.failed)
+}
+
+/// `use_media`, with what a picture needs to stop spinning when it will not
+/// come: whether the tries ran out, and the way to ask again (#254).
+#[hook]
+pub fn use_media_state(id: i64, variant: Variant, wanted: bool) -> Media {
     let loader = use_context::<MediaLoader>();
     let fetched = use_state(|| Option::<(i64, Variant, String)>::None);
     let failed = use_state(|| Option::<(i64, Variant)>::None);
     let tries = use_state(|| 0usize);
+    // Moved on by each try the reader asks for. The try count stays where
+    // it ran out, so that one fails straight back to `failed`.
+    let asked = use_state(|| 0u32);
+    let asks = use_mut_ref(|| 0u32);
+    {
+        let failed = failed.clone();
+        let asked = asked.clone();
+        use_effect_with((id, variant), move |(id, variant)| {
+            let heard = Closure::<dyn Fn()>::new(move || {
+                *asks.borrow_mut() += 1;
+                failed.set(None);
+                asked.set(*asks.borrow());
+            });
+            let name = retry_event(*id, *variant);
+            let window = web_sys::window();
+            if let Some(window) = &window {
+                let _ =
+                    window.add_event_listener_with_callback(&name, heard.as_ref().unchecked_ref());
+            }
+            move || {
+                if let Some(window) = &window {
+                    let _ = window
+                        .remove_event_listener_with_callback(&name, heard.as_ref().unchecked_ref());
+                }
+            }
+        });
+    }
     let current = (*fetched)
         .clone()
         .filter(|(held, kind, _)| *held == id && *kind == variant)
@@ -482,8 +572,8 @@ pub fn use_media_result(id: i64, variant: Variant, wanted: bool) -> (Option<Stri
         let have = current.is_some();
         let attempt = *tries;
         use_effect_with(
-            (id, variant, wanted, have, attempt),
-            move |(id, variant, wanted, have, attempt)| {
+            (id, variant, wanted, have, attempt, *asked),
+            move |(id, variant, wanted, have, attempt, _)| {
                 // The try waiting to happen, dropped (and so cancelled) with
                 // the bubble.
                 let pending: Rc<RefCell<Option<gloo_timers::callback::Timeout>>> =
@@ -501,10 +591,10 @@ pub fn use_media_result(id: i64, variant: Variant, wanted: bool) -> (Option<Stri
                                     fetched.set(Some((id, variant, url)));
                                 }
                                 None => {
-                                    if let Some(wait) = RETRY_MS.get(attempt) {
+                                    if let Some(wait) = retry_wait(attempt) {
                                         let tries = tries.clone();
                                         *later.borrow_mut() = Some(
-                                            gloo_timers::callback::Timeout::new(*wait, move || {
+                                            gloo_timers::callback::Timeout::new(wait, move || {
                                                 tries.set(attempt + 1)
                                             }),
                                         );
@@ -522,8 +612,20 @@ pub fn use_media_result(id: i64, variant: Variant, wanted: bool) -> (Option<Stri
             },
         );
     }
+    let retry = Callback::from(move |()| {
+        if let (Some(window), Ok(event)) = (
+            web_sys::window(),
+            web_sys::Event::new(&retry_event(id, variant)),
+        ) {
+            let _ = window.dispatch_event(&event);
+        }
+    });
     let failed = current.is_none() && *failed == Some((id, variant));
-    (current, failed)
+    Media {
+        url: current,
+        failed,
+        retry,
+    }
 }
 
 /// Hand the browser a download of `url` under `name` — Save, and a file
@@ -543,6 +645,29 @@ pub fn download(url: &str, name: &str) {
         if let Ok(anchor) = wasm_bindgen::JsCast::dyn_into::<web_sys::HtmlElement>(anchor) {
             anchor.click();
             anchor.remove();
+        }
+    }
+}
+
+/// For other modules' tests.
+#[cfg(test)]
+pub mod testing {
+    use super::TEST_RETRY_MS;
+
+    /// Waits between tries short enough for a test to see a picture give up,
+    /// for as long as this is held. The real ones are 40 s in all.
+    pub struct QuickRetries;
+
+    impl QuickRetries {
+        pub fn new(waits: &[u32]) -> Self {
+            TEST_RETRY_MS.with(|held| *held.borrow_mut() = Some(waits.to_vec()));
+            QuickRetries
+        }
+    }
+
+    impl Drop for QuickRetries {
+        fn drop(&mut self) {
+            TEST_RETRY_MS.with(|held| *held.borrow_mut() = None);
         }
     }
 }
