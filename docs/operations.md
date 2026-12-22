@@ -564,3 +564,30 @@ limits, no deadlines, and nobody is deleted. Families created while it was
 on keep their `paid` plan, and any deadline is dropped at that restart: a
 family that was unpaid gets a fresh 14 days, with fresh warnings, if the
 switch is turned on again. Move any you mean to keep free first.
+
+---
+
+## 10. Upgrading to 1.4
+
+One thing to check before installing it: **a config whose `[ai]
+timeout_secs` is above 600 refuses to start under 1.4** — even with the
+assistant switched off — until `[ai] max_call_secs` is set at least as high.
+1.4 added `max_call_secs` (600 by default) as the ceiling on one call, and
+`timeout_secs` now limits only how long the provider may send nothing. The
+log says which two values disagree.
+
+Nothing else needs doing:
+
+- Migration 0062 (`family_assistant`) runs at startup, in seconds.
+- The owner's instructions and the family's facts are stored sealed under the
+  family keys the backups already cover; the key file and the backup script
+  are unchanged.
+- The facts are new outbound data, so they stay off twice: the server needs
+  an `[ai.embeddings]` section (see `config.example.toml`), and then each
+  family's owner turns "Use the family's facts" on. Leave the section out and
+  families can still write instructions, but cannot keep facts. If the
+  embeddings deployment is not run by whoever `[ai] processor` names, say so
+  in `processor`: it is the name the consent screen shows.
+- `[limits] max_assistant_facts` (1000) and `[subscriptions] max_facts`
+  (200) cap the facts per family; embedding tokens count toward a paid
+  family's monthly allowance.
