@@ -728,6 +728,20 @@ fn the_later_track_carries_the_lead() {
     assert_eq!(round_video::alignment(1_000.0, 990.0, 44_100), (0, 441));
 }
 
+/// A frame the camera captured well before Record is not the take's first:
+/// the one a busy browser held back 1.1 s (#240) is skipped, the one already
+/// on its way as Record was pressed is kept — and after 15 skipped, the take
+/// begins with what comes, whatever clock its frames are on.
+#[wasm_bindgen_test]
+fn a_frame_from_before_record_does_not_begin_the_take() {
+    assert!(round_video::before_record(3_085.0, 4_190.0, 0));
+    assert!(round_video::before_record(4_089.0, 4_190.0, 14));
+    assert!(!round_video::before_record(4_090.0, 4_190.0, 0));
+    assert!(!round_video::before_record(4_150.0, 4_190.0, 0));
+    assert!(!round_video::before_record(4_200.0, 4_190.0, 0));
+    assert!(!round_video::before_record(3_085.0, 4_190.0, 15));
+}
+
 /// "We can't see anything" is a picture near black — a shutter, not a dim
 /// room (S3.6).
 #[wasm_bindgen_test]

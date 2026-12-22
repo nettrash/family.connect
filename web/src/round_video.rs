@@ -749,12 +749,37 @@ fn frame_time(now: f64, metadata: &JsValue, clock: &Cell<u8>) -> f64 {
 /// `requestVideoFrameCallback`'s callback: the frame's time and its metadata.
 type FrameCallback = Closure<dyn FnMut(f64, JsValue)>;
 
+/// How long before Record a frame may have been captured and still begin
+/// the take: the one already on its way as Record was pressed.
+const BEFORE_RECORD_MS: f64 = 100.0;
+
+/// How many frames captured before Record a take skips at most, looking for
+/// its first. Past that, the frames' clock is taken to read differently from
+/// the page's, and the take begins with what comes rather than not at all.
+const BEFORE_RECORD_FRAMES: u32 = 15;
+
+/// Whether a frame captured at `captured` was captured before a take that
+/// began at `began` (both on the frame clock, [`raw_now`]'s), and is skipped
+/// as its first — `skipped` such frames having been skipped already.
+///
+/// A browser that is busy, or still bringing an encoder up, can hand the
+/// take a frame the camera captured most of a second before Record. Kept, it
+/// would begin the clip: a still picture from before Record, shown until the
+/// next frame, and the clip as much longer than the take as it is old.
+pub fn before_record(captured: f64, began: f64, skipped: u32) -> bool {
+    captured + BEFORE_RECORD_MS < began && skipped < BEFORE_RECORD_FRAMES
+}
+
 struct Inner {
     video: HtmlVideoElement,
     picture: RefCell<Option<LivePicture>>,
     callback: RefCell<Option<FrameCallback>>,
     handle: Cell<Option<u32>>,
     clock: Cell<u8>,
+    /// When the take began, on the frame clock ([`raw_now`]'s).
+    began: f64,
+    /// Frames captured before the take began, skipped looking for its first.
+    skipped: Cell<u32>,
     /// When the first frame was captured, on [`now_ms`]'s clock.
     first: Cell<Option<f64>>,
     sound: RefCell<Option<RawSound>>,
@@ -783,6 +808,11 @@ impl Inner {
             return;
         }
         let at = frame_time(now, &metadata, &self.clock);
+        if self.first.get().is_none() && before_record(at, self.began, self.skipped.get()) {
+            self.skipped.set(self.skipped.get() + 1);
+            self.ask();
+            return;
+        }
         let offered = match self.picture.borrow_mut().as_mut() {
             Some(picture) => {
                 let offered = picture.frame(&self.video, at);
@@ -832,7 +862,8 @@ pub struct Clip {
 }
 
 impl Take {
-    /// Begin with the next frame `video` shows, encoded by `picture` — an
+    /// Begin with the next frame `video` shows that the camera captured at
+    /// Record or after ([`before_record`]), encoded by `picture` — an
     /// encoder made and configured BEFORE Record, in the preview: a browser
     /// stops showing the camera's frames for most of a second while it
     /// brings a hardware encoder up, and a take that waited for that would
@@ -844,6 +875,8 @@ impl Take {
             callback: RefCell::new(None),
             handle: Cell::new(None),
             clock: Cell::new(0),
+            began: raw_now(),
+            skipped: Cell::new(0),
             first: Cell::new(None),
             sound: RefCell::new(None),
             microphone: RefCell::new(None),
