@@ -32,7 +32,7 @@ pub trait ChatRoutes {
     /// `win.paste-attachment`: attach what the clipboard holds to the open conversation (§6.3).
     fn paste_attachment(&self) {}
 
-    /// P2's inbox (§8.6), once the person chose a chat in "Send to" — that chat already opened with
+    /// P2's inbox (§8.6), once the person chose a chat in "Send To" — that chat already opened with
     /// [`open_chat`](Self::open_chat): stage `files` in its composer exactly as a drop of them would
     /// (§6.4, `ComposerStaging::ingest`) — nothing is sent until Send. The files are the inbox's
     /// own copies; the future resolves once staging has READ them (it holds the bytes in memory),
@@ -91,7 +91,7 @@ pub trait CallRoutes {
 /// P2 — files handed to the app (§8.6): `family-connect FILE…`, "Open With" (the `.desktop`
 /// entry's `%F`, registered by P7 together with this), a second launch's files. S0's `open` handler
 /// presents the main window and hands the files here; P2 copies them into
-/// `Paths::inbox_dir` (the receiving process owns them, Windows' rule), asks "Send to" and stages
+/// `Paths::inbox_dir` (the receiving process owns them, Windows' rule), asks "Send To" and stages
 /// them — nothing is sent until Send.
 pub trait InboxRoutes {
     fn receive(&self, files: &[gio::File]) {

@@ -2,7 +2,7 @@
 //  ShareTargetPicker.swift
 //  FamilyConnect
 //
-//  "Send to": the chat a share INTO the app should land in.
+//  "Send To": the chat a share INTO the app should land in.
 //
 //  Shown by ChatListView (iOS) and MacChatView (macOS) when the share
 //  extension has staged files and parked them on the session
@@ -77,7 +77,7 @@ struct ShareTargetPicker: View {
                     }
                 }
             }
-            .navigationTitle("Send to")
+            .navigationTitle("Send To")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
@@ -87,7 +87,7 @@ struct ShareTargetPicker: View {
             // there is a NavigationStack, which there is. Measured: the stack
             // renders its own 47.5pt bar carrying `.navigationTitle`, and
             // removing the modifier removes the bar. The inset therefore drew
-            // "Send to" a second time, above the first, at a different indent.
+            // "Send To" a second time, above the first, at a different indent.
             // `ReportSheet` is the shape that has always been right; the
             // premise only holds for a sheet with no NavigationStack at all,
             // which is `StatisticsView`, and PollComposerView's macOS branch

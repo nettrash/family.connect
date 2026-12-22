@@ -4,7 +4,7 @@
 //! a sticker is drawn without a balloon; an animated sticker moves while it is on screen and stops
 //! when it is scrolled away; a link card appears only while "Link Previews" is on (and nothing is
 //! fetched while it is off); a location card draws its map only while "Map Previews" is on; an
-//! avatar gets its picture; the sticker panel picks; a file handed to the app reaches "Send to"
+//! avatar gets its picture; the sticker panel picks; a file handed to the app reaches "Send To"
 //! (never the assistant's chat) and is staged in the chosen chat, its copy gone afterwards.
 //!
 //! P1's conversation page is not in this package, so the slot widgets are hosted in a small test
@@ -660,7 +660,7 @@ pub async fn run(h: &Harness) {
         .set_value(scrolled.vadjustment().upper());
     h.screenshot("cards").await;
 
-    // ---- the inbox: "Send to", staged in the chosen chat ---------------------------------------
+    // ---- the inbox: "Send To", staged in the chosen chat ---------------------------------------
     let routes = Rc::new(StagingRoutes::default());
     let previous_routes = shell.chat_routes.get();
     shell.chat_routes.install(routes.clone());
@@ -691,8 +691,8 @@ pub async fn run(h: &Harness) {
     let titled = inbox
         .as_ref()
         .and_then(|i| i.choosing())
-        .is_some_and(|c| c.dialog.title() == "Send to");
-    h.check("send_to_is_titled", titled, "the dialog says \"Send to\"");
+        .is_some_and(|c| c.dialog.title() == "Send To");
+    h.check("send_to_is_titled", titled, "the dialog says \"Send To\"");
     // The dialog's entrance has settled before it is photographed.
     h.sleep(Duration::from_millis(600)).await;
     h.screenshot("send-to").await;

@@ -14,7 +14,7 @@
 //! | [`link_card`] | the card under a message's link (`LinkPreviews`, the `link-previews` setting) | 5.2 |
 //! | [`location`], [`map_tiles`] | a shared place: OpenStreetMap tiles behind `map-previews`, the pin, the link | 5.2, 8.5 |
 //! | [`location_portal`] | "where I am, once" through the XDG Location portal (P1's paperclip) | 8.5 |
-//! | [`inbox`] | files handed to the app → "Send to" → staged in that chat | 8.6 |
+//! | [`inbox`] | files handed to the app → "Send To" → staged in that chat | 8.6 |
 //!
 //! The viewer window is `crate::viewer` (+ `windows::viewer_window`), the rich renderer
 //! `crate::rich`. [`install`] puts all of it into the shell (one line in `app::install_packages`).
