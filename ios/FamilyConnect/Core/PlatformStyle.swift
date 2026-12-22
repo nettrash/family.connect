@@ -174,6 +174,19 @@ extension View {
         #endif
     }
 
+    /// Fields that SCROLL once they pass `maxHeight`, and below it are
+    /// exactly as tall as their content (#252, the board's note editor).
+    ///
+    /// A sheet takes the height its content asks for, and a `ScrollView`
+    /// asks for its content's whole height, so the frame's ceiling is what
+    /// makes it scroll at all. `.basedOnSize` keeps fields that fit from
+    /// bouncing as if they did not.
+    func scrollingFields(upTo maxHeight: CGFloat) -> some View {
+        ScrollView(.vertical) { self }
+            .scrollBounceBehavior(.basedOnSize)
+            .frame(maxHeight: maxHeight)
+    }
+
     /// The size a shared `NavigationStack { Form { … } }` needs to be a
     /// well-behaved macOS sheet. On iOS this is the identity.
     ///
@@ -325,5 +338,30 @@ enum MacSheetSize {
         CGSize(
             width: max(leastThread.width, min(container.width - threadMargin.width, widestThread)),
             height: max(leastThread.height, container.height - threadMargin.height - actionBar))
+    }
+
+    /// The board's note editor (#252): what stays OUTSIDE its scrolling
+    /// fields, at its tallest. That is the title, a failed save's line
+    /// (wrapped at 320pt) and Save/Cancel, with the spacing and the padding.
+    /// A probe of the same parts without the failure line measures 96pt.
+    static let noteEditorChrome: CGFloat = 160
+    /// What the note editor leaves of its board window.
+    static let noteEditorMargin: CGFloat = 40
+    /// The least the note editor's fields scroll in, however small the board
+    /// window: room for the text and a few lines of a list. The board window
+    /// at its smallest (480x360) would leave less than this, too little to
+    /// write in.
+    static let leastNoteFields: CGFloat = 240
+
+    /// How tall the note editor's fields may grow before they SCROLL, in a
+    /// board window of `container` size.
+    ///
+    /// Without a ceiling the editor was as tall as what it held, and a list
+    /// of twenty lines (the most a list takes) came to roughly 1,100pt by
+    /// the audit's count, past the bottom of a laptop's screen with Save
+    /// under it (#137 audit, m18).
+    /// Like the thread, it takes its size from the window it hangs from.
+    static func noteFields(in container: CGSize) -> CGFloat {
+        max(leastNoteFields, container.height - noteEditorMargin - noteEditorChrome)
     }
 }
