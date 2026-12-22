@@ -868,6 +868,9 @@ struct MacConversationView: View {
     private func consumeShareImport() {
         guard let urls = session.takeShareImport(for: chatID), !urls.isEmpty else { return }
         prepare {
+            // Said when the batch is over, where the next item's `stage`
+            // cannot clear it (#252).
+            var failures = BatchFailures()
             for (index, url) in urls.enumerated() {
                 // Cancelled: the imports not reached yet are nobody's now,
                 // and nothing else would ever sweep them.
@@ -889,15 +892,18 @@ struct MacConversationView: View {
                         try? FileManager.default.removeItem(at: url.deletingLastPathComponent())
                     }
                     // The cap (and its notice) lives in `stage`.
-                    stageIfWanted(prepared, moreToCome: index < urls.count - 1)
+                    if !stageIfWanted(prepared, moreToCome: index < urls.count - 1) {
+                        noteRefusal(in: &failures)
+                    }
                 } catch MediaPrep.PrepError.tooLargeAfterCompression {
-                    preparationFailed(String(localized: "That file is over the 100 MB limit."))
+                    failures.add(String(localized: "That file is over the 100 MB limit."))
                     try? FileManager.default.removeItem(at: url.deletingLastPathComponent())
                 } catch {
-                    preparationFailed(String(localized: "Couldn't read that file."))
+                    failures.add(String(localized: "Couldn't read that file."))
                     try? FileManager.default.removeItem(at: url.deletingLastPathComponent())
                 }
             }
+            if let failure = failures.message { preparationFailed(failure) }
         }
     }
 
@@ -2826,6 +2832,9 @@ struct MacConversationView: View {
         prepare {
             defer { pickedMedia = [] }
             let limit = MediaPrep.sizeLimit
+            // Said when the batch is over, where the next item's `stage`
+            // cannot clear it (#252).
+            var failures = BatchFailures()
             for (index, item) in items.enumerated() {
                 guard !Task.isCancelled else { break }
                 let prepared: MediaPrep.Prepared
@@ -2835,21 +2844,25 @@ struct MacConversationView: View {
                     prepared = try await PickedMediaPrep.prepare(
                         item, limit: limit, animates: !isAssistantChat)
                 } catch PickedMediaPrep.Failure.unreadableVideo {
-                    preparationFailed(String(localized: "Couldn't read that video."))
+                    failures.add(String(localized: "Couldn't read that video."))
                     continue
                 } catch PickedMediaPrep.Failure.unreadableItem {
-                    preparationFailed(String(localized: "Couldn't read that item."))
+                    failures.add(String(localized: "Couldn't read that item."))
                     continue
                 } catch MediaPrep.PrepError.tooLargeAfterCompression {
-                    preparationFailed(String(localized: "Still too large after compressing — try a shorter clip."))
+                    failures.add(String(localized: "Still too large after compressing — try a shorter clip."))
                     continue
                 } catch {
                     guard !Task.isCancelled else { break }
-                    preparationFailed(String(localized: "Couldn't prepare that item."))
+                    failures.add(String(localized: "Couldn't prepare that item."))
                     continue
                 }
-                guard stageIfWanted(prepared, moreToCome: index < items.count - 1) else { break }
+                guard stageIfWanted(prepared, moreToCome: index < items.count - 1) else {
+                    noteRefusal(in: &failures)
+                    break
+                }
             }
+            if let failure = failures.message { preparationFailed(failure) }
         }
     }
 
@@ -2868,6 +2881,9 @@ struct MacConversationView: View {
     private func ingest(_ urls: [URL]) {
         guard !urls.isEmpty else { return }
         prepare {
+            // Said when the batch is over, where the next item's `stage`
+            // cannot clear it (#252).
+            var failures = BatchFailures()
             for (index, url) in urls.enumerated() {
                 do {
                     // Stop at the cap instead of preparing the rest and
@@ -2881,14 +2897,18 @@ struct MacConversationView: View {
                         try await MediaPrep.prepare(
                             fileAt: url, limit: MediaPrep.sizeLimit, animates: !isAssistantChat),
                         moreToCome: index < urls.count - 1)
-                    else { break }
+                    else {
+                        noteRefusal(in: &failures)
+                        break
+                    }
                 } catch MediaPrep.PrepError.tooLargeAfterCompression {
-                    preparationFailed(String(localized: "That file is over the 100 MB limit."))
+                    failures.add(String(localized: "That file is over the 100 MB limit."))
                 } catch {
                     guard !Task.isCancelled else { break }
-                    preparationFailed(String(localized: "Couldn't read that file."))
+                    failures.add(String(localized: "Couldn't read that file."))
                 }
             }
+            if let failure = failures.message { preparationFailed(failure) }
         }
     }
 
@@ -2949,6 +2969,15 @@ struct MacConversationView: View {
     private func preparationFailed(_ message: String) {
         guard !Task.isCancelled else { return }
         mediaNotice = .failed(message)
+    }
+
+    /// An item `stageIfWanted` turned away, counted with the batch's other
+    /// failures (#252). At the cap `stage` has just said "You can attach up
+    /// to 10 items."; the batch's own report would otherwise replace that,
+    /// or an earlier failure would be lost under it. Counted together they
+    /// become the summary. A cancelled item says nothing, as ever.
+    private func noteRefusal(in failures: inout BatchFailures) {
+        if case .failed(let refusal) = mediaNotice { failures.addOnce(refusal) }
     }
 
     /// Something was dropped on the window. True when this view took it.

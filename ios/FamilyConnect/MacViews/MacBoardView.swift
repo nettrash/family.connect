@@ -87,6 +87,9 @@ struct MacBoardView: View {
     /// says "Drawing…" and is disabled until it is answered — the phone's
     /// `drawing`, for a board that shows every note's menu at once.
     @State private var backdropsDrawing = BackdropDraws()
+    /// The window's room, which the note editor's fields scroll inside
+    /// (#252, MacSheetSize.noteFields).
+    @State private var boardSize: CGSize = .zero
 
     var body: some View {
         GeometryReader { geometry in
@@ -119,6 +122,7 @@ struct MacBoardView: View {
             }
         }
         .frame(minWidth: 480, minHeight: 360)
+        .onGeometryChange(for: CGSize.self) { $0.size } action: { boardSize = $0 }
         .navigationTitle("Board")
         .toolbar {
             ToolbarItem {
@@ -211,7 +215,8 @@ struct MacBoardView: View {
                 kind: composingKind,
                 title: newTitle,
                 mentionCandidates: mentionCandidates(matching:),
-                lines: $draftLines
+                lines: $draftLines,
+                fieldsHeight: MacSheetSize.noteFields(in: boardSize)
             ) {
                 let isEvent = composingKind == .event
                 let isList = composingKind == .tasks
@@ -237,7 +242,8 @@ struct MacBoardView: View {
             }
         }
         .sheet(item: $editing) { note in
-            MacNoteEditorForExisting(note: note)
+            MacNoteEditorForExisting(
+                note: note, fieldsHeight: MacSheetSize.noteFields(in: boardSize))
         }
         // The composer's consent sheet, as the composer shows it: the
         // backdrop waits in `afterAssistantConsent` and is drawn on a yes;
@@ -899,6 +905,9 @@ private struct MacNoteEditor: View {
     /// passed as a flag, so a REDRAW — which replaces the picture with a new
     /// attachment — is visible here without anything being told to refresh.
     var backdropID: Int64?
+    /// How tall the fields may grow before they scroll: the board window's
+    /// room, from `MacSheetSize.noteFields(in:)` (#252).
+    let fieldsHeight: CGFloat
     /// Last, because SwiftUI's trailing closure is this one. Answers nil
     /// once the server has the note, and otherwise why not: the sheet
     /// stays open, with everything typed, until it does (#213).
@@ -960,9 +969,10 @@ private struct MacNoteEditor: View {
 
     @Environment(\.dismiss) private var dismiss
 
-    var body: some View {
+    /// Everything between the title and the buttons: what the note says and
+    /// how it looks.
+    private var fields: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(title).font(.headline)
             if kind == .event, let backdropID {
                 NoteBackdrop(attachmentID: backdropID)
                     .frame(width: 320, height: 120)
@@ -1055,12 +1065,31 @@ private struct MacNoteEditor: View {
             }
             .animation(.easeOut(duration: 0.15), value: size)
             .animation(.easeOut(duration: 0.15), value: font)
+        }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(title).font(.headline)
+                .padding(.horizontal, 16)
+            // THE FIELDS SCROLL (#252). A list of twenty lines, with the
+            // editor, the colours and the preview, is taller than a laptop's
+            // screen, and a sheet cannot be resized: Save went off the bottom
+            // with only Return left to reach it. The fields scroll in what the
+            // board window has room for (MacSheetSize.noteFields); the title,
+            // a failed save's line and the buttons stay outside, always in
+            // sight. The padding is inside the scroll, so its bar sits at the
+            // sheet's edge rather than over the fields.
+            fields
+                .padding(.horizontal, 16)
+                .scrollingFields(upTo: fieldsHeight)
             if let saveFailure {
                 Label(saveFailure, systemImage: "exclamationmark.circle")
                     .font(.callout)
                     .foregroundStyle(.red)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(width: 320, alignment: .leading)
+                    .padding(.horizontal, 16)
             }
             HStack {
                 Spacer()
@@ -1074,8 +1103,9 @@ private struct MacNoteEditor: View {
                     .keyboardShortcut(.defaultAction)
                     .disabled(!canSave || working)
             }
+            .padding(.horizontal, 16)
         }
-        .padding(16)
+        .padding(.vertical, 16)
         .interactiveDismissDisabled(working)
     }
 
@@ -1126,6 +1156,8 @@ extension MacBoardView {
 /// Rewrite one that already exists — author only, which the caller gates.
 private struct MacNoteEditorForExisting: View {
     let note: NoteEntity
+    /// The board window's room for the fields (#252).
+    let fieldsHeight: CGFloat
 
     @Environment(ChatSyncCoordinator.self) private var coordinator
     @Environment(\.dismiss) private var dismiss
@@ -1190,7 +1222,8 @@ private struct MacNoteEditorForExisting: View {
                 }
             },
             // Read live from the note, so a redraw is visible here.
-            backdropID: NoteKind(name: note.kind) == .event ? note.attachmentID : nil
+            backdropID: NoteKind(name: note.kind) == .event ? note.attachmentID : nil,
+            fieldsHeight: fieldsHeight
         ) {
             let isEvent = kind == .event
             let isList = kind == .tasks

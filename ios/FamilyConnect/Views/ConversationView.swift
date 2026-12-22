@@ -1225,6 +1225,9 @@ struct ConversationView: View {
     private func consumeShareImport() {
         guard let urls = session.takeShareImport(for: chatID), !urls.isEmpty else { return }
         prepare {
+            // Said when the batch is over, where the next item's `stage`
+            // cannot clear it (#252).
+            var failures = BatchFailures()
             for (index, url) in urls.enumerated() {
                 // Cancelled: the imports not reached yet are nobody's now,
                 // and nothing else would ever sweep them.
@@ -1248,13 +1251,14 @@ struct ConversationView: View {
                     // The cap (and its notice) lives in `stage`.
                     stageIfWanted(prepared, moreToCome: index < urls.count - 1)
                 } catch MediaPrep.PrepError.tooLargeAfterCompression {
-                    preparationFailed(String(localized: "That file is over the 100 MB limit."))
+                    failures.add(String(localized: "That file is over the 100 MB limit."))
                     try? FileManager.default.removeItem(at: url.deletingLastPathComponent())
                 } catch {
-                    preparationFailed(String(localized: "Couldn't read that file."))
+                    failures.add(String(localized: "Couldn't read that file."))
                     try? FileManager.default.removeItem(at: url.deletingLastPathComponent())
                 }
             }
+            if let failure = failures.message { preparationFailed(failure) }
         }
     }
 
@@ -3347,6 +3351,9 @@ struct ConversationView: View {
     /// (an iCloud download, possibly), and ten at once would stampede.
     private func stagePickedFiles(_ urls: [URL]) {
         prepare {
+            // Said when the batch is over, where the next item's `stage`
+            // cannot clear it (#252).
+            var failures = BatchFailures()
             for (index, url) in urls.enumerated() {
                 guard !Task.isCancelled else { break }
                 do {
@@ -3359,11 +3366,12 @@ struct ConversationView: View {
                 } catch MediaPrep.PrepError.tooLargeAfterCompression {
                     // A document cannot be compressed the way a video can,
                     // so the advice is different: there is nothing to try.
-                    preparationFailed(String(localized: "That file is over the 100 MB limit."))
+                    failures.add(String(localized: "That file is over the 100 MB limit."))
                 } catch {
-                    preparationFailed(String(localized: "Couldn't read that file."))
+                    failures.add(String(localized: "Couldn't read that file."))
                 }
             }
+            if let failure = failures.message { preparationFailed(failure) }
         }
     }
 
@@ -3375,7 +3383,9 @@ struct ConversationView: View {
             do {
                 stageIfWanted(try await MediaPrep.preparePhoto(from: data, limit: MediaPrep.sizeLimit))
             } catch MediaPrep.PrepError.tooLargeAfterCompression {
-                preparationFailed(String(localized: "Still too large after compressing — try a shorter clip."))
+                // A photo is not a clip, so the video's advice does not fit
+                // it (#252); the ceiling's own sentence, as other doors say.
+                preparationFailed(String(localized: "That file is over the 100 MB limit."))
             } catch {
                 preparationFailed(String(localized: "Couldn't prepare that item."))
             }
@@ -3560,6 +3570,9 @@ struct ConversationView: View {
         prepare {
             defer { pickedMedia = [] }
             let limit = MediaPrep.sizeLimit
+            // Said when the batch is over, where the next item's `stage`
+            // cannot clear it (#252).
+            var failures = BatchFailures()
             for (index, item) in items.enumerated() {
                 guard !Task.isCancelled else { break }
                 // What the item is, which transfer to ask for and who
@@ -3574,23 +3587,24 @@ struct ConversationView: View {
                         item, limit: limit, keepsAnimated: !isAssistantChat,
                         animates: !isAssistantChat)
                 } catch PickedMediaPrep.Failure.unreadableVideo {
-                    preparationFailed(String(localized: "Couldn't read that video."))
+                    failures.add(String(localized: "Couldn't read that video."))
                     continue
                 } catch PickedMediaPrep.Failure.unreadableItem {
-                    preparationFailed(String(localized: "Couldn't read that item."))
+                    failures.add(String(localized: "Couldn't read that item."))
                     continue
                 } catch MediaPrep.PrepError.tooLargeAfterCompression {
                     // The one case the user has to act on: compression was not
                     // enough, so say what would help rather than just refusing.
-                    preparationFailed(String(localized: "Still too large after compressing — try a shorter clip."))
+                    failures.add(String(localized: "Still too large after compressing — try a shorter clip."))
                     continue
                 } catch {
-                    preparationFailed(String(localized: "Couldn't prepare that item."))
+                    failures.add(String(localized: "Couldn't prepare that item."))
                     continue
                 }
 
                 stageIfWanted(prepared, moreToCome: index < items.count - 1)
             }
+            if let failure = failures.message { preparationFailed(failure) }
         }
     }
 
