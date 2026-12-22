@@ -68,11 +68,46 @@ struct MacFileMenuTests {
         #expect(newChat.title == String(localized: "New Chat"))
     }
 
+    /// Every item whose key is `key` in either case, and the menu each sits
+    /// in — what a failure needs to say.
+    private func describeItems(_ key: String, in menu: NSMenu) -> String {
+        var lines: [String] = []
+        func walk(_ menu: NSMenu) {
+            for item in menu.items {
+                if item.keyEquivalent.lowercased() == key {
+                    lines.append(
+                        "\(menu.title) ▸ \(item.title) key=\(item.keyEquivalent) "
+                            + "mask=\(item.keyEquivalentModifierMask.rawValue) action=\(item.action.map(NSStringFromSelector) ?? "nil")")
+                }
+                if let submenu = item.submenu { walk(submenu) }
+            }
+        }
+        walk(menu)
+        let window = NSApp.windowsMenu?.items.map { "\($0.title)[\($0.keyEquivalent)]" } ?? []
+        return "items: \(lines); Window menu: \(window)"
+    }
+
+    /// Each menu as it is just before it shows: a menu with a delegate is
+    /// filled in by `menuNeedsUpdate`, which AppKit calls when the menu opens
+    /// and before it looks up a key equivalent in it.
+    private func fillMenus(_ menu: NSMenu) {
+        for item in menu.items {
+            guard let submenu = item.submenu else { continue }
+            submenu.delegate?.menuNeedsUpdate?(submenu)
+            submenu.update()
+            fillMenus(submenu)
+        }
+    }
+
     @Test("⇧⌘N is New Group and ⇧⌘B opens the Board")
     func shiftedShortcuts() async throws {
         let menu = try await mainMenu()
         #expect(shiftCommandItem("n", in: menu)?.title == String(localized: "New Group"))
-        #expect(shiftCommandItem("b", in: menu)?.title == String(localized: "Board"))
+        let before = describeItems("b", in: menu)
+        fillMenus(menu)
+        #expect(
+            shiftCommandItem("b", in: menu)?.title == String(localized: "Board"),
+            Comment(rawValue: "before filling: \(before) — after: \(describeItems("b", in: menu))"))
     }
 
     @Test("pressing New Window from AppKit opens a main window, as the safety net does")
