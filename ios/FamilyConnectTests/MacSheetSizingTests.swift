@@ -121,8 +121,8 @@ struct MacSheetSizingTests {
         ("changePassword", MacSheetSize.changePassword, MacSheetSize.settingsWindow),
         ("myBirthday", MacSheetSize.myBirthday, MacSheetSize.settingsWindow),
         ("deleteAccount", MacSheetSize.deleteAccount, MacSheetSize.settingsWindow),
-        ("resetPassword", MacSheetSize.resetPassword, MacSheetSize.rosterSheet),
-        ("memberBirthday", MacSheetSize.memberBirthday, MacSheetSize.rosterSheet),
+        ("resetPassword", MacSheetSize.resetPassword, MacSheetSize.familyWindow),
+        ("memberBirthday", MacSheetSize.memberBirthday, MacSheetSize.familyWindow),
         ("subscription", MacSheetSize.subscription, MacSheetSize.settingsWindow),
     ]
 
@@ -164,6 +164,33 @@ struct MacSheetSizingTests {
                 form alone measures 249pt of content (265 in French) before its error row.
                 """)
         }
+    }
+
+    // MARK: - The thread sheet (#137 m14)
+
+    @Test("the thread sheet is never smaller than the fixed 520x600 it was")
+    func threadSheetFloor() {
+        // Before the conversation has been measured, and in a window that is
+        // as small as a conversation gets (MacConversationView's 420x320).
+        #expect(MacSheetSize.thread(in: .zero) == MacSheetSize.leastThread)
+        #expect(MacSheetSize.thread(in: CGSize(width: 420, height: 320)) == MacSheetSize.leastThread)
+        #expect(MacSheetSize.leastThread == CGSize(width: 520, height: 600))
+    }
+
+    @Test("a thread in a big window is a big sheet, with the window still in sight around it")
+    func threadSheetFollowsItsWindow() {
+        let sheet = MacSheetSize.thread(in: CGSize(width: 800, height: 900))
+        #expect(sheet.width == 800 - MacSheetSize.threadMargin.width)
+        // The frame; the Done bar is drawn below it, inside the margin's room.
+        #expect(sheet.height == 900 - MacSheetSize.threadMargin.height - MacSheetSize.actionBar)
+        #expect(sheet.height + MacSheetSize.actionBar < 900)
+    }
+
+    @Test("a very wide window does not make the thread's lines unreadably long")
+    func threadSheetWidthCeiling() {
+        let sheet = MacSheetSize.thread(in: CGSize(width: 2560, height: 1400))
+        #expect(sheet.width == MacSheetSize.widestThread)
+        #expect(sheet.height == 1400 - MacSheetSize.threadMargin.height - MacSheetSize.actionBar)
     }
 }
 

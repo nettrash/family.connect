@@ -53,8 +53,8 @@ final class MacMenuBar: NSObject {
     private var recomputeQueued = false
 
     /// The main WindowGroup's windows: SwiftUI names them after the group's
-    /// id ("main-AppWindow-1"). The conversation, board, attachment, call and
-    /// Settings windows close as they always did.
+    /// id ("main-AppWindow-1"). The conversation, board, family, attachment,
+    /// call and Settings windows close as they always did.
     static func isMain(_ window: NSWindow) -> Bool {
         guard let id = window.identifier?.rawValue else { return false }
         return id == MacWindow.main || id.hasPrefix(MacWindow.main + "-")
@@ -324,9 +324,9 @@ final class MacMenuBar: NSObject {
         NSApp.windows.first { Self.isMain($0) && ($0.isVisible || $0.isMiniaturized) }
     }
 
-    /// No main window to bring back: SwiftUI's own File ▸ New Window, as the
-    /// launch backstop opens one, and a reopen through LaunchServices if the
-    /// menu ever lacks it.
+    /// No main window to bring back: File ▸ New Window (⌥⌘N,
+    /// MacFileCommands), as the launch backstop opens one, and a reopen
+    /// through LaunchServices if the menu ever lacks it.
     private func openNewMain() {
         if let item = LaunchWindowBackstop.newWindowMenuItem(in: NSApp.mainMenu), let action = item.action,
             NSApp.sendAction(action, to: item.target, from: item)

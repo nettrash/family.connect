@@ -653,6 +653,9 @@ struct FamilyConnectApp: App {
             // The menu bar is not decoration on a Mac: it is where the
             // keyboard shortcuts live and where people look for what an
             // app can do.
+            // File ▸ New Chat ⌘N, New Group ⇧⌘N, New Window ⌥⌘N (#137 m8) —
+            // in place of SwiftUI's New Window on ⌘N.
+            MacFileCommands(session: session)
             // View ▸ Refresh ⌘R — disabled while the key window's video
             // recorder is open (#79, S8.3).
             MacRefreshCommands()
@@ -705,6 +708,22 @@ struct FamilyConnectApp: App {
             windowContents { MacBoardView() }
         }
         .defaultSize(width: 900, height: 620)
+        .windowResizability(.contentMinSize)
+        // Window ▸ Board — the iPad's ⇧⌘B, which its code says it took from
+        // the Mac, and which the Mac never had (#137 m8). The board marks
+        // itself seen when it is key, so this door needs nothing more.
+        .keyboardShortcut("b", modifiers: [.command, .shift])
+
+        // The family — its members, invites, requests and the owner's
+        // settings — for the same reason as the board (#137 m13): as a
+        // 520x520 sheet it held ten sections in a box nobody could enlarge.
+        // A Window, not a WindowGroup: there is one family on screen, and
+        // asking twice raises the window already open. Never smaller than
+        // the sheets it opens are sized to fit (MacSheetSize.familyWindow).
+        Window("Family", id: MacWindow.family) {
+            windowContents { MacFamilyWindow() }
+        }
+        .defaultSize(width: 600, height: 680)
         .windowResizability(.contentMinSize)
 
         // One call at a time, so one window: opened when the manager
@@ -769,13 +788,15 @@ struct FamilyConnectApp: App {
 /// Window identifiers, in one place so the opener and the scene cannot
 /// drift apart on a string.
 enum MacWindow {
-    /// The main window. Unlike the others this id is never passed to
-    /// `openWindow` — it exists so the window has a STABLE macOS restoration
-    /// identifier (#52). Changing this string retires every saved window
-    /// people already have, exactly once; there is no reason to.
+    /// The main window. The id exists so the window has a STABLE macOS
+    /// restoration identifier (#52); File ▸ New Window (⌥⌘N,
+    /// `MacFileCommands`) is the one caller that passes it to `openWindow`.
+    /// Changing this string retires every saved window people already have,
+    /// exactly once; there is no reason to.
     static let main = "main"
     static let conversation = "conversation"
     static let board = "board"
+    static let family = "family"
     static let attachment = "attachment"
     static let call = "call"
 }

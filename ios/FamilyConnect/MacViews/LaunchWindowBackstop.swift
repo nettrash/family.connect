@@ -62,9 +62,10 @@ enum LaunchWindowBackstop {
     enum Outcome: Equatable {
         /// The normal path: a window was already there, nothing was done.
         case windowAlreadyOpen
-        /// Recovered through the File ▸ New Window menu item SwiftUI
-        /// installs for the main WindowGroup. In-process, so it works under
-        /// the App Sandbox and does not go near LaunchServices.
+        /// Recovered through the File ▸ New Window menu item
+        /// (`MacFileCommands`), which opens the main WindowGroup. In-process,
+        /// so it works under the App Sandbox and does not go near
+        /// LaunchServices.
         case openedViaMenu
         /// Recovered by asking LaunchServices to reopen us, which is
         /// literally what clicking the Dock icon does. The fallback for a
@@ -90,30 +91,37 @@ enum LaunchWindowBackstop {
         windows.contains { $0.isMiniaturized || ($0.isVisible && $0.canBecomeMain) }
     }
 
+    /// File ▸ New Window's shortcut. ⌘N is File ▸ New Chat (#137 m8, as
+    /// ⌘N is New Message in Mail and Messages), so New Window is ⌥⌘N —
+    /// Mail's New Viewer Window — and `MacFileCommands` puts it there.
+    static let newWindowModifiers: NSEvent.ModifierFlags = [.command, .option]
+
     /// The File ▸ New Window item, found by its SHORTCUT rather than its
     /// title: the title is localized into nine languages here and the
-    /// action selector is SwiftUI's private `menuAction:`, so ⌘N is the only
-    /// part of it this app is entitled to recognise. Returns nil rather
-    /// than guessing if the app ever grows a second ⌘N.
+    /// action selector is SwiftUI's private `menuAction:`, so ⌥⌘N is the
+    /// only part of it this app is entitled to recognise. Returns nil rather
+    /// than guessing if the app ever grows a second ⌥⌘N.
     static func newWindowMenuItem(in menu: NSMenu?) -> NSMenuItem? {
-        commandItem(key: "n", in: menu)
+        commandItem(key: "n", modifiers: newWindowModifiers, in: menu)
     }
 
-    /// The one ⌘-`key` item in `menu` with an action, or nil when there is
-    /// none or more than one — the same rule for File ▸ New Window (⌘N)
-    /// and for the app menu's Settings… (⌘,), which the menu bar icon opens
-    /// (#80): SwiftUI's Settings scene has no public opener from AppKit.
-    static func commandItem(key: String, in menu: NSMenu?) -> NSMenuItem? {
+    /// The one `modifiers`-`key` item in `menu` with an action, or nil when
+    /// there is none or more than one — the same rule for File ▸ New Window
+    /// (⌥⌘N) and for the app menu's Settings… (⌘,), which the menu bar icon
+    /// opens (#80): SwiftUI's Settings scene has no public opener from AppKit.
+    static func commandItem(
+        key: String, modifiers: NSEvent.ModifierFlags = [.command], in menu: NSMenu?
+    ) -> NSMenuItem? {
         guard let menu else { return nil }
         var found: NSMenuItem?
         func walk(_ menu: NSMenu) {
             for item in menu.items {
                 if item.keyEquivalent == key,
-                    item.keyEquivalentModifierMask == [.command],
+                    item.keyEquivalentModifierMask == modifiers,
                     item.action != nil
                 {
                     // A second match means the shortcut is no longer a
-                    // reliable name for "open a new main window".
+                    // reliable name for one command.
                     if found != nil {
                         found = nil
                         return
