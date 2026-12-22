@@ -9,7 +9,7 @@
 //! at most ten files (one message's composer), each under its own name made safe and unique, and
 //! a `.ready` marker written LAST — only a folder whose copy finished is ever offered.
 //!
-//! **NOTHING IS SENT.** The window asks "Send to" — every chat a file may land in, in the chat
+//! **NOTHING IS SENT.** The window asks "Send To" — every chat a file may land in, in the chat
 //! list's own order (the family first) and never the assistant's chat, which takes no attachments
 //! — and the files land STAGED in the chosen chat's composer (`ChatRoutes::open_chat`, then
 //! `ChatRoutes::stage_files`, P1's): the person still presses Send, because handing a file to a
@@ -40,7 +40,7 @@ pub const READY: &str = ".ready";
 pub struct Inbox {
     me: Weak<Inbox>,
     root: PathBuf,
-    /// "Send to" is up.
+    /// "Send To" is up.
     choosing: Cell<bool>,
     /// Waiting for the main window to show the chats.
     watching: Cell<bool>,
@@ -48,7 +48,7 @@ pub struct Inbox {
     shown: RefCell<Option<Choosing>>,
 }
 
-/// "Send to" as it is up.
+/// "Send To" as it is up.
 #[derive(Clone)]
 #[cfg_attr(
     not(feature = "selftest"),
@@ -97,7 +97,7 @@ impl Inbox {
         &self.root
     }
 
-    /// The "Send to" dialog while it is up (the self-test chooses a chat through it).
+    /// The "Send To" dialog while it is up (the self-test chooses a chat through it).
     #[cfg_attr(
         not(feature = "selftest"),
         allow(
@@ -149,7 +149,7 @@ impl Inbox {
         me.ask();
     }
 
-    /// "Send to" over the main window.
+    /// "Send To" over the main window.
     fn ask(self: &Rc<Self>) {
         let Some((folder, files)) = self.peek() else {
             return;
@@ -231,7 +231,7 @@ impl Inbox {
         view.set_content(Some(&clamp));
         // The Mac's sheet: wide enough for a name, tall enough for a family.
         let dialog = adw::Dialog::builder()
-            .title(say.get("Send to"))
+            .title(say.get("Send To"))
             .content_width(360)
             .content_height(460)
             .child(&view)

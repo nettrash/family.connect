@@ -752,7 +752,7 @@ public sealed partial class MainWindow : Window
     }
 
     /// <summary>
-    /// "Send to": every chat a file may land in, in the list's own order — the family first, and never the assistant's chat,
+    /// "Send To": every chat a file may land in, in the list's own order — the family first, and never the assistant's chat,
     /// which takes no attachments (ios ShareTargetPicker). Choosing one opens it with the files staged; nothing is sent.
     /// </summary>
     private async Task ReceiveSharedAsync()
@@ -794,7 +794,7 @@ public sealed partial class MainWindow : Window
                     dialog?.Hide();
                 }
             };
-            dialog = Dialogs.Create(Content.XamlRoot, say.Get("Send to"), list);
+            dialog = Dialogs.Create(Content.XamlRoot, say.Get("Send To"), list);
             dialog.CloseButtonText = say.Get("Cancel");
             dialog.DefaultButton = ContentDialogButton.Close;
             await dialog.ShowAsync();
