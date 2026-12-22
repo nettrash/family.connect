@@ -1170,6 +1170,7 @@ impl ConversationPage {
             in_thread,
             text_item: crate::composer::integration::text_item(message),
             may_add_fact,
+            mine: message.sender_id == me,
             my_reaction: my_reaction(&reactions, me).map(str::to_string),
             hidden: blocked && !revealed,
             safety,

@@ -779,6 +779,71 @@ async fn one_familys_facts_never_reach_another_familys_question() {
     .await;
 }
 
+/// A fact is its author's words going to the model, so it leaves the server
+/// only while its author agrees to the assistant (#262). One who stops has
+/// their facts neither embedded nor sent — not even one saved while facts
+/// were off — and they come back when the author agrees again. The family's
+/// list shows them throughout.
+#[tokio::test]
+#[ignore = "requires PostgreSQL"]
+async fn a_fact_leaves_the_server_only_while_its_author_agrees_to_the_assistant() {
+    let (mock, addr) = spawn_mock().await;
+    let ts = server(addr).await;
+    let (owner, member, family_id) = family(&ts).await;
+    patch(&ts, &owner, json!({"ai_facts_editors": "members"})).await;
+    let owners = "The wifi password at the summer house is summer2026.";
+    let members = "Junior's dog is called Rex.";
+    // Saved while facts are off: nothing embedded yet.
+    added(&ts, &owner, family_id, owners).await;
+    added(&ts, &member, family_id, members).await;
+    let stopped = ts
+        .post(&member, "/me/assistant-consent", json!({"granted": false}))
+        .await;
+    assert_eq!(stopped.status(), 200);
+
+    // On: the catch-up embeds the owner's fact alone.
+    patch(&ts, &owner, json!({"ai_facts": true})).await;
+    let embedded = async || -> i64 {
+        sqlx::query_scalar(
+            "SELECT count(*) FROM assistant_facts WHERE family_id = $1 AND embedding IS NOT NULL",
+        )
+        .bind(family_id)
+        .fetch_one(&ts.state.pool)
+        .await
+        .expect("count")
+    };
+    eventually("the owner's fact was never embedded", async || {
+        (embedded().await > 0).then_some(())
+    })
+    .await;
+    assert_eq!(mock.embeddings(), vec![vec![owners.to_string()]]);
+    assert_eq!(embedded().await, 1, "the member's fact is left alone");
+
+    // A question carries the owner's fact, and neither sends nor catches up
+    // the member's.
+    let question = "What is the wifi password?";
+    let prompt = ask(&ts, &mock, &owner, question).await;
+    assert!(prompt.contains(owners), "{prompt}");
+    assert!(!prompt.contains(members), "{prompt}");
+    assert_eq!(
+        mock.embeddings().last().expect("a request"),
+        &vec![question.to_string()]
+    );
+    assert_eq!(facts(&ts, &owner, family_id).await.len(), 2, "still listed");
+
+    // Agreeing again brings it back: caught up with the next question, and sent.
+    let agreed = ts
+        .post(&member, "/me/assistant-consent", json!({"granted": true}))
+        .await;
+    assert_eq!(agreed.status(), 200);
+    let prompt = ask(&ts, &mock, &owner, question).await;
+    assert!(prompt.contains(members), "{prompt}");
+    assert_eq!(
+        mock.embeddings().last().expect("a request"),
+        &vec![question.to_string(), members.to_string()]
+    );
+}
+
 #[tokio::test]
 #[ignore = "requires PostgreSQL"]
 async fn deleting_an_account_takes_its_facts_and_leaving_a_family_does_not() {

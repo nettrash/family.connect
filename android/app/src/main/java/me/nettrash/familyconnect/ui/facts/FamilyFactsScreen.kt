@@ -452,6 +452,7 @@ fun AddFactDialog(
             familyHistory = ask.familyHistory,
             familyVision = ask.familyVision,
             transcripts = ask.transcripts,
+            facts = ask.facts,
             onAgree = viewModel::agreeToTheAssistant,
             onDismiss = viewModel::dismissConsent,
         )

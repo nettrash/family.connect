@@ -108,6 +108,30 @@ public sealed class AssistantConsentTests
     }
 
     /// <summary>
+    /// Where the family can keep facts for its assistant, the person is told the saved facts go too while the owner has
+    /// them on, and to whom (#262) — after the recordings' lines, before the lookups, the answer and how to stop; where it
+    /// cannot, nothing is said about facts.
+    /// </summary>
+    [Fact]
+    public void TheFamilysFactsAreSaidWhereTheServerKeepsThem()
+    {
+        var say = EnglishCatalog.Instance;
+        var line =
+            $"While the family owner has Use the family's facts turned on, the facts your family saved are also sent to {Processor}, and the ones closest to your question go with it.";
+        string[] lookups = ["Wikipedia"];
+        var with = AssistantConsent.Disclosure(
+            Processor, familyHistory: true, familyVision: false, say, transcribe: true, facts: true, lookups: lookups).ToList();
+        var without = AssistantConsent.Disclosure(
+            Processor, familyHistory: true, familyVision: false, say, transcribe: true, lookups: lookups).ToList();
+        Assert.Equal(without.Count + 1, with.Count);
+        var at = with.IndexOf(line);
+        Assert.True(at > 0, string.Join("\n", with));
+        Assert.Contains("their sound is then sent to", with[at - 1], StringComparison.Ordinal);
+        Assert.Contains("Wikipedia", with[at + 1], StringComparison.Ordinal);
+        Assert.DoesNotContain(without, said => said.Contains("facts", StringComparison.Ordinal));
+    }
+
+    /// <summary>
     /// A RECORDING'S SOUND is a new kind of thing leaving the server, so it is a line of its own — said only where this
     /// server can turn recordings into text, naming who receives it (docs/protocol.md, "What a client must say before it
     /// asks", amended 2026-10-02).

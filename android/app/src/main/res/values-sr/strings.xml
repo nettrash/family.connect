@@ -706,6 +706,7 @@
     <string name="s_assistant_transcripts_no_server">Овде није доступно: овај сервер не може да претвори снимке у текст.</string>
     <string name="s_consent_transcript_sound_sent">Ако затражиш текст гласовне поруке, аудио датотеке или видеа, звук се шаље ка %1$s.</string>
     <string name="s_consent_transcript_direct_chat">У личном разговору или групи остали у њему могу да затраже текст твојих гласовних порука, аудио датотека и видеа, и тада се њихов звук шаље ка %1$s.</string>
+    <string name="s_consent_family_facts_sent">Док власник породице има укључено „Користи чињенице о породици“, чињенице које је твоја породица сачувала такође иду ка %1$s, а оне најближе твом питању иду уз њега.</string>
     <string name="e_change_assistant_transcripts_failed">Није успела промена подешавања</string>
     <!-- Looking things up (#72): docs/protocol.md, "Looking things up" -->
     <string name="s_looking_things_up">Тражење података</string>

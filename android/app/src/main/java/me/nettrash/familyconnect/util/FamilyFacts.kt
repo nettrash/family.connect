@@ -168,12 +168,20 @@ object FamilyFacts {
 
     /**
      * Does a message's menu offer "Add to family facts"? For somebody who
-     * may add, and for a message with words in it — never a recording, whose
-     * words are not its body, and never a call's record, whose body is a
-     * placeholder.
+     * may add, on their OWN message (#262) — somebody else's words, maybe
+     * from a chat the rest of the family cannot see, are not theirs to hand
+     * to the family and its assistant, and a fact about anyone can still be
+     * typed on Family Facts — and for a message with words in it: never a
+     * recording, whose words are not its body, and never a call's record,
+     * whose body is a placeholder.
      */
-    fun offersFromMessage(body: String, isRecording: Boolean, isCall: Boolean, mayAdd: Boolean): Boolean =
-        mayAdd && !isRecording && !isCall && normalize(body).isNotEmpty()
+    fun offersFromMessage(
+        body: String,
+        isMine: Boolean,
+        isRecording: Boolean,
+        isCall: Boolean,
+        mayAdd: Boolean,
+    ): Boolean = mayAdd && isMine && !isRecording && !isCall && normalize(body).isNotEmpty()
 
     /** A message's text, ready for the Add field. */
     data class Prefill(

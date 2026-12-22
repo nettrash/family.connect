@@ -89,6 +89,10 @@ pub struct BoardProps {
     /// the same screen says (`assistant.transcribe`).
     #[prop_or_default]
     pub transcribe: bool,
+    /// Whether this server keeps facts for the family's assistant — one
+    /// more line the same screen says (`assistant.facts`, #262).
+    #[prop_or_default]
+    pub facts: bool,
     /// The providers the assistant may look things up in
     /// (`assistant.lookups`) — and so whether the same screen offers
     /// lookups beside the assistant.
@@ -471,6 +475,7 @@ pub fn board_pane(props: &BoardProps) -> Html {
                     family_history={props.family_history}
                     family_vision={props.family_vision}
                     transcribe={props.transcribe}
+                    facts={props.facts}
                     lookups={props.lookups.clone()}
                     {on_agree}
                     {on_cancel}
@@ -3083,6 +3088,7 @@ mod tests {
             family_history: false,
             family_vision: false,
             transcribe: false,
+            facts: false,
             lookups: Vec::new(),
             revealed: HashSet::new(),
             pinning: false,

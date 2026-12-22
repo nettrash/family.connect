@@ -134,6 +134,8 @@ class SettingsViewModel @Inject constructor(
         val familyAiVision: Boolean = false,
         /** `assistant.transcribe`: the consent screen also names a recording's sound. */
         val assistantTranscribe: Boolean = false,
+        /** `assistant.facts`: the consent screen also says the family's saved facts go (#262). */
+        val assistantFacts: Boolean = false,
         /** The consent screen is up. */
         val reviewingAssistant: Boolean = false,
         /**
@@ -190,6 +192,7 @@ class SettingsViewModel @Inject constructor(
                         familyAiHistory = stored.familyAiHistory,
                         familyAiVision = stored.familyAiVision,
                         assistantTranscribe = stored.assistantTranscribe,
+                        assistantFacts = stored.assistantFacts,
                         // The lookup question, followed for the same
                         // reason: a withdrawal elsewhere — of either
                         // consent — lands on `/me`.

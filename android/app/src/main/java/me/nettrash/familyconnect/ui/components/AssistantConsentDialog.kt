@@ -54,6 +54,12 @@ fun AssistantConsentDialog(
      * "Transcripts on request").
      */
     transcripts: Boolean = false,
+    /**
+     * Whether this server keeps facts for the family's assistant
+     * (`assistant.facts`): the disclosure then says the family's saved facts
+     * go to [processor] too while the owner has them on (#262).
+     */
+    facts: Boolean = false,
     onAgree: () -> Unit,
     onDismiss: () -> Unit,
     /**
@@ -104,6 +110,9 @@ fun AssistantConsentDialog(
                 if (transcripts) {
                     Text(stringResource(R.string.s_consent_transcript_sound_sent, processor))
                     Text(stringResource(R.string.s_consent_transcript_direct_chat, processor))
+                }
+                if (facts) {
+                    Text(stringResource(R.string.s_consent_family_facts_sent, processor))
                 }
                 // The lookup line, picked by `ai_history` like the
                 // family-chat line above: with it off a mention takes only

@@ -756,6 +756,7 @@ fun SettingsScreen(
                 familyHistory = state.familyAiHistory,
                 familyVision = state.familyAiVision,
                 transcripts = state.assistantTranscribe,
+                facts = state.assistantFacts,
                 onAgree = { viewModel.setAssistantConsent(true) },
                 onDismiss = viewModel::dismissAssistantReview,
                 // Asked here too, from either row: "Review and agree" asks

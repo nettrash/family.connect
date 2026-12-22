@@ -694,6 +694,7 @@
   "When you close the window, Family Connect stays in the top bar, so messages and calls still reach you. Quit it from its icon there.": "关闭窗口后，Family Connect 会留在顶栏中，消息和通话仍能送达。要退出，请使用那里的图标。",
   "While Sees recent history is off this does nothing: no names are sent, so no faces are either.": "在“查看最近的历史记录”关闭时，此项不起作用：不发送姓名，也就不发送面孔。",
   "While Sees recent history is off this does nothing: the chat's history isn't sent, so no photo from it is either.": "“查看最近的历史记录”关闭时，这项设置不起作用：聊天历史不会发送，其中的照片自然也不会。",
+  "While the family owner has Use the family's facts turned on, the facts your family saved are also sent to %@, and the ones closest to your question go with it.": "在家庭所有者打开“使用家庭信息”期间，你的家庭保存的信息也会发送给 %@，与你的问题最接近的几条会随问题一起发送。",
   "Who can add facts": "谁可以添加信息",
   "Who sends what": "谁发了什么",
   "Why are you reporting %@?": "你为什么要举报 %@？",

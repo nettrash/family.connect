@@ -3754,6 +3754,7 @@ struct ConversationView: View {
                         // for somebody who may add a fact in this family.
                         let canAddFact = FamilyFacts.offers(
                             snapshot,
+                            myID: currentUserID,
                             serverFacts: AppSettings.assistantFacts,
                             isOwner: session.isOwner,
                             editors: session.family?.aiFactsEditors ?? "owner")

@@ -564,10 +564,12 @@ struct MacConversationView: View {
 
     /// "Add to Family Facts" on this message (#167): the phone's rule
     /// (`FamilyFacts.offers`), for somebody who may add a fact in this
-    /// family — words, never a recording or a call record's placeholder.
+    /// family, on their own message (#262) — words, never a recording or a
+    /// call record's placeholder.
     private func offersAddFact(_ message: MessageSnapshot) -> Bool {
         FamilyFacts.offers(
             message,
+            myID: coordinator.currentUserID,
             serverFacts: AppSettings.assistantFacts,
             isOwner: session.isOwner,
             editors: session.family?.aiFactsEditors ?? "owner")

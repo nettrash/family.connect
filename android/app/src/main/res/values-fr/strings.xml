@@ -713,6 +713,7 @@
     <string name="s_assistant_transcripts_no_server">Indisponible ici : ce serveur ne peut pas transcrire les enregistrements.</string>
     <string name="s_consent_transcript_sound_sent">Si vous demandez le texte d’un message vocal, d’un fichier audio ou d’une vidéo, le son est envoyé à %1$s.</string>
     <string name="s_consent_transcript_direct_chat">Dans une conversation directe ou un groupe, les autres participants peuvent demander le texte de vos messages vocaux, fichiers audio et vidéos, et leur son est alors envoyé à %1$s.</string>
+    <string name="s_consent_family_facts_sent">Tant que le propriétaire de la famille garde « Utiliser les infos de la famille » activé, les infos enregistrées par votre famille sont aussi envoyées à %1$s, et les plus proches de votre question partent avec elle.</string>
     <string name="e_change_assistant_transcripts_failed">Impossible de modifier ce réglage</string>
     <!-- Looking things up (#72): docs/protocol.md, "Looking things up" -->
     <string name="s_looking_things_up">Recherches</string>

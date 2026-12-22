@@ -154,21 +154,25 @@ nonisolated enum FamilyFacts {
     // MARK: - A message, as a fact
 
     /// Does a message's menu offer "Add to family facts"? For somebody who
-    /// may add, and for a message with words in it — never a recording,
-    /// whose words are not its body, and never a call's record, whose body
-    /// is a placeholder.
-    static func offersFromMessage(body: String, isRecording: Bool, isCall: Bool, mayAdd: Bool) -> Bool {
-        mayAdd && !isRecording && !isCall && !normalize(body).isEmpty
+    /// may add, on their OWN message (#262) — somebody else's words, maybe
+    /// from a chat the rest of the family cannot see, are not theirs to hand
+    /// to the family and its assistant; a fact about anyone can still be
+    /// typed on Family Facts — and for a message with words in it: never a
+    /// recording, whose words are not its body, and never a call's record,
+    /// whose body is a placeholder.
+    static func offersFromMessage(body: String, isMine: Bool, isRecording: Bool, isCall: Bool, mayAdd: Bool) -> Bool {
+        mayAdd && isMine && !isRecording && !isCall && !normalize(body).isEmpty
     }
 
     /// The same, read from a message as both platforms hold it — ONE call
     /// for the phone's menu and the Mac's, so the two cannot disagree on
     /// which messages offer it.
     static func offers(
-        _ message: MessageSnapshot, serverFacts: Bool, isOwner: Bool, editors: String
+        _ message: MessageSnapshot, myID: Int64, serverFacts: Bool, isOwner: Bool, editors: String
     ) -> Bool {
         offersFromMessage(
             body: message.body,
+            isMine: message.senderID == myID,
             isRecording: MessagePresentation.isRecordingMessage(message),
             isCall: message.call != nil,
             mayAdd: mayAdd(serverFacts: serverFacts, isOwner: isOwner, editors: editors))

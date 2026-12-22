@@ -76,6 +76,11 @@ public static class AssistantConsent
     /// its own (docs/protocol.md, "What a client must say before it asks", amended 2026-10-02).
     /// </para>
     /// <para>
+    /// <paramref name="facts"/> is the server's <c>assistant.facts</c>: where a family can keep facts for its assistant, the
+    /// person is told that, while the owner has them on, the saved facts go to the same provider too and the closest go
+    /// with a question (docs/protocol.md, "Consenting to the assistant", amended 2026-12-11 for #154; said since #262).
+    /// </para>
+    /// <para>
     /// <paramref name="lookups"/> is the server's <c>assistant.lookups</c> as <see cref="Lookups.Providers"/> reads it:
     /// where the assistant may look things up, the providers that would receive a query it writes are named in one more
     /// line (docs/protocol.md, "What a client must say before it asks", amended 2026-10-03) — said whether or not the owner
@@ -84,7 +89,7 @@ public static class AssistantConsent
     /// </remarks>
     public static IReadOnlyList<string> Disclosure(
         string processor, bool familyHistory, bool familyVision, IStringCatalog say, bool transcribe = false,
-        IReadOnlyList<string>? lookups = null)
+        bool facts = false, IReadOnlyList<string>? lookups = null)
     {
         ArgumentNullException.ThrowIfNull(say);
         var lines = new List<string>
@@ -108,6 +113,12 @@ public static class AssistantConsent
                 "If you ask for the text of a voice note, audio file or video, its sound is sent to %@.", processor));
             lines.Add(say.Format(
                 "In a direct chat or a group, the others in it can ask for the text of your voice notes, audio files and videos, and their sound is then sent to %@.",
+                processor));
+        }
+        if (facts)
+        {
+            lines.Add(say.Format(
+                "While the family owner has Use the family's facts turned on, the facts your family saved are also sent to %@, and the ones closest to your question go with it.",
                 processor));
         }
         if (lookups is { Count: > 0 })

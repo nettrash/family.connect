@@ -227,11 +227,13 @@ public static class FamilyFacts
     }
 
     /// <summary>
-    /// Whether a message's menu offers "Add to Family Facts": for somebody who may add, on words — never a recording, whose
-    /// words are not its body, and never a call's record, whose body is a placeholder.
+    /// Whether a message's menu offers "Add to Family Facts": for somebody who may add, on their OWN message (#262) —
+    /// somebody else's words, maybe from a chat the rest of the family cannot see, are not theirs to hand to the family
+    /// and its assistant, and a fact about anyone can still be typed on Family Facts — and on words: never a recording,
+    /// whose words are not its body, and never a call's record, whose body is a placeholder.
     /// </summary>
-    public static bool OffersFromMessage(string? body, bool isRecording, bool isCall, bool mayAdd) =>
-        mayAdd && !isRecording && !isCall && Normalize(body).Length > 0;
+    public static bool OffersFromMessage(string? body, bool isMine, bool isRecording, bool isCall, bool mayAdd) =>
+        mayAdd && isMine && !isRecording && !isCall && Normalize(body).Length > 0;
 
     /// <summary>
     /// A message's words as a fact to edit before it is saved: normalised, and cut to <see cref="MaxFactChars"/> characters

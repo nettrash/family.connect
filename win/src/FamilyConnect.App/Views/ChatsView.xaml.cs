@@ -2862,7 +2862,8 @@ public sealed partial class ChatsView : UserControl
         var state = connection.Session.State;
         var mayAddFact = FamilyFacts.MayAdd(state.Assistant?.Facts == true, state.IsOwner, FamilyFacts.Editors(state.Family));
         var actions = MessageMenu.Actions(
-            message, ConversationModel.MayEdit(bubble), inThread is not null, offersText: textHost is not null, mayAddFact);
+            message, ConversationModel.MayEdit(bubble), inThread is not null, offersText: textHost is not null, mayAddFact,
+            bubble.Mine);
         foreach (var action in actions)
         {
             switch (action)
@@ -7243,7 +7244,7 @@ public sealed partial class ChatsView : UserControl
             agreed = await Dialogs.AssistantConsentAsync(
                 XamlRoot, services.Say, processor,
                 state.Family?.AiHistory == true, state.Family?.AiVision == true, state.Assistant?.Transcribe == true,
-                Lookups.Offered(state.Assistant) ? Lookups.Providers(state.Assistant) : null);
+                state.Assistant?.Facts == true, Lookups.Offered(state.Assistant) ? Lookups.Providers(state.Assistant) : null);
         }
         catch (Exception e)
         {
@@ -11488,7 +11489,7 @@ public sealed partial class ChatsView : UserControl
         var agreed = await Dialogs.AssistantConsentAsync(
             XamlRoot, services.Say, processor,
             state.Family?.AiHistory == true, state.Family?.AiVision == true, state.Assistant?.Transcribe == true,
-            Lookups.Offered(state.Assistant) ? Lookups.Providers(state.Assistant) : null);
+            state.Assistant?.Facts == true, Lookups.Offered(state.Assistant) ? Lookups.Providers(state.Assistant) : null);
         if (agreed == ConsentAnswer.NotNow)
         {
             return;

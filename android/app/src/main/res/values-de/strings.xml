@@ -684,6 +684,7 @@
     <string name="s_assistant_transcripts_no_server">Hier nicht verfügbar: Dieser Server kann Aufnahmen nicht in Text umwandeln.</string>
     <string name="s_consent_transcript_sound_sent">Wenn du den Text einer Sprachnachricht, einer Audiodatei oder eines Videos abrufst, wird der Ton an %1$s gesendet.</string>
     <string name="s_consent_transcript_direct_chat">In einem Direktchat oder einer Gruppe können die anderen darin den Text deiner Sprachnachrichten, Audiodateien und Videos abrufen; ihr Ton wird dann an %1$s gesendet.</string>
+    <string name="s_consent_family_facts_sent">Solange die Person, die die Familie verwaltet, „Fakten der Familie verwenden“ eingeschaltet hat, werden auch die Fakten, die deine Familie gespeichert hat, an %1$s gesendet, und die zu deiner Frage passendsten gehen mit ihr mit.</string>
     <string name="e_change_assistant_transcripts_failed">Einstellung konnte nicht geändert werden</string>
     <!-- Looking things up (#72): docs/protocol.md, "Looking things up" -->
     <string name="s_looking_things_up">Nachschlagen</string>

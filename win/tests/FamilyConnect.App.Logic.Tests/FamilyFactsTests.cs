@@ -345,10 +345,15 @@ public sealed class FamilyFactsTests : IDisposable
         var words = Message("Mia is allergic to peanuts.");
         Assert.Equal(
             [MessageAction.Reply, MessageAction.React, MessageAction.Copy, MessageAction.AddToFacts, MessageAction.Edit],
-            MessageMenu.Actions(words, mayEdit: true, inThread: false, offersText: false, mayAddFact: true));
+            MessageMenu.Actions(words, mayEdit: true, inThread: false, offersText: false, mayAddFact: true, mine: true));
         Assert.DoesNotContain(MessageAction.AddToFacts, MessageMenu.Actions(words, mayEdit: true, inThread: false, offersText: false));
+        // Never on somebody else's message (#262): their words are not the reader's to hand to the family and its
+        // assistant.
+        Assert.Equal(
+            [MessageAction.Reply, MessageAction.React, MessageAction.Copy],
+            MessageMenu.Actions(words, mayEdit: false, inThread: false, offersText: false, mayAddFact: true, mine: false));
         // In a thread's panel too: what may be added does not depend on where the message is read.
-        Assert.Contains(MessageAction.AddToFacts, MessageMenu.Actions(words, mayEdit: false, inThread: true, offersText: false, mayAddFact: true));
+        Assert.Contains(MessageAction.AddToFacts, MessageMenu.Actions(words, mayEdit: false, inThread: true, offersText: false, mayAddFact: true, mine: true));
     }
 
     [Fact]
@@ -356,11 +361,11 @@ public sealed class FamilyFactsTests : IDisposable
     {
         var voice = new AttachmentDto(40, "audio", "audio/mp4", 9000, DurationMs: 4200);
         Assert.DoesNotContain(MessageAction.AddToFacts,
-            MessageMenu.Actions(Message("", media: voice), mayEdit: false, inThread: false, offersText: true, mayAddFact: true));
+            MessageMenu.Actions(Message("", media: voice), mayEdit: false, inThread: false, offersText: true, mayAddFact: true, mine: true));
         Assert.DoesNotContain(MessageAction.AddToFacts,
             MessageMenu.Actions(Message("", media: new AttachmentDto(50, "photo", "image/jpeg", 1000, 600, 800)),
-                mayEdit: false, inThread: false, offersText: false, mayAddFact: true));
+                mayEdit: false, inThread: false, offersText: false, mayAddFact: true, mine: true));
         Assert.DoesNotContain(MessageAction.AddToFacts,
-            MessageMenu.Actions(Message("Missed call", new CallRecordDto("missed")), mayEdit: false, inThread: false, offersText: false, mayAddFact: true));
+            MessageMenu.Actions(Message("Missed call", new CallRecordDto("missed")), mayEdit: false, inThread: false, offersText: false, mayAddFact: true, mine: true));
     }
 }

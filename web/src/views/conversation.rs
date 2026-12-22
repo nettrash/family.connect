@@ -1610,6 +1610,7 @@ pub fn conversation(props: &ConversationProps) -> Html {
                     family_history={family.is_some_and(|family| family.ai_history)}
                     family_vision={family.is_some_and(|family| family.ai_vision)}
                     transcribe={props.assistant.as_ref().is_some_and(|assistant| assistant.transcribe)}
+                    facts={props.assistant.as_ref().is_some_and(|assistant| assistant.facts)}
                     lookups={props.assistant.as_ref().map(|assistant| assistant.lookups.clone()).unwrap_or_default()}
                     {on_agree}
                     {on_cancel}

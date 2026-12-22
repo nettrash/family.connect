@@ -122,6 +122,8 @@ pub struct MenuFacts {
     pub text_item: message_menu::TextItem,
     /// The reader may add one of the family's facts (`fc_text::facts::may_add`).
     pub may_add_fact: bool,
+    /// The message is the reader's own: "Add to Family Facts" is offered on no other (#262).
+    pub mine: bool,
     pub my_reaction: Option<String>,
     /// Drawn as "Hidden — blocked member" (from a blocked sender, not revealed here): Safety only.
     pub hidden: bool,
@@ -191,6 +193,7 @@ pub fn popup(facts: &MenuFacts, prefix: &str, anchor: &gtk::Widget, x: f64, y: f
             facts.in_thread,
             facts.text_item != message_menu::TextItem::None,
             facts.may_add_fact,
+            facts.mine,
         )
     };
     let reacts = numbered && items.contains(&MessageAction::React);

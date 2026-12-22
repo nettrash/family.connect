@@ -161,7 +161,7 @@ internal static class FactDialogs
             agreed = await AssistantConsentAsync(
                 root, say, processor,
                 state.Family?.AiHistory == true, state.Family?.AiVision == true, state.Assistant?.Transcribe == true,
-                Lookups.Offered(state.Assistant) ? Lookups.Providers(state.Assistant) : null);
+                state.Assistant?.Facts == true, Lookups.Offered(state.Assistant) ? Lookups.Providers(state.Assistant) : null);
         }
         catch (Exception e)
         {

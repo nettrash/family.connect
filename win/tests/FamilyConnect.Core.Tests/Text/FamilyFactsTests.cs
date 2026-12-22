@@ -134,11 +134,13 @@ public class FamilyFactsTests
     [Fact]
     public void AMessageOffersItsWordsAndNothingElse()
     {
-        Assert.True(FamilyFacts.OffersFromMessage("Dinner at 7", isRecording: false, isCall: false, mayAdd: true));
-        Assert.False(FamilyFacts.OffersFromMessage("Dinner at 7", isRecording: false, isCall: false, mayAdd: false));
-        Assert.False(FamilyFacts.OffersFromMessage("", isRecording: true, isCall: false, mayAdd: true));
-        Assert.False(FamilyFacts.OffersFromMessage("Missed call", isRecording: false, isCall: true, mayAdd: true));
-        Assert.False(FamilyFacts.OffersFromMessage(" \n ", isRecording: false, isCall: false, mayAdd: true));
+        Assert.True(FamilyFacts.OffersFromMessage("Dinner at 7", isMine: true, isRecording: false, isCall: false, mayAdd: true));
+        Assert.False(FamilyFacts.OffersFromMessage("Dinner at 7", isMine: true, isRecording: false, isCall: false, mayAdd: false));
+        // Only on the reader's own message (#262): somebody else's words are not theirs to hand on.
+        Assert.False(FamilyFacts.OffersFromMessage("Dinner at 7", isMine: false, isRecording: false, isCall: false, mayAdd: true));
+        Assert.False(FamilyFacts.OffersFromMessage("", isMine: true, isRecording: true, isCall: false, mayAdd: true));
+        Assert.False(FamilyFacts.OffersFromMessage("Missed call", isMine: true, isRecording: false, isCall: true, mayAdd: true));
+        Assert.False(FamilyFacts.OffersFromMessage(" \n ", isMine: true, isRecording: false, isCall: false, mayAdd: true));
     }
 
     [Fact]

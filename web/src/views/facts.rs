@@ -40,6 +40,7 @@ pub struct ConsentAsk {
     pub family_history: bool,
     pub family_vision: bool,
     pub transcribe: bool,
+    pub facts: bool,
     pub lookups: Vec<String>,
 }
 
@@ -52,6 +53,7 @@ impl ConsentAsk {
             family_history: family.is_some_and(|family| family.ai_history),
             family_vision: family.is_some_and(|family| family.ai_vision),
             transcribe: assistant.transcribe,
+            facts: assistant.facts,
             lookups: assistant.lookups.clone(),
         })
     }
@@ -298,6 +300,7 @@ fn consent_dialog(
             family_history={ask.family_history}
             family_vision={ask.family_vision}
             transcribe={ask.transcribe}
+            facts={ask.facts}
             lookups={ask.lookups.clone()}
             {on_agree}
             {on_cancel}
@@ -809,6 +812,7 @@ mod tests {
             family_history: true,
             family_vision: false,
             transcribe: false,
+            facts: true,
             lookups: Vec::new(),
         }
     }

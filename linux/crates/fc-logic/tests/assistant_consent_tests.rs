@@ -21,6 +21,7 @@ fn lines(family_history: bool, family_vision: bool, transcribe: bool) -> Vec<Str
         family_vision,
         &EnglishCatalog::new(),
         transcribe,
+        false,
         &[],
     )
 }
@@ -227,4 +228,28 @@ fn a_group_reaches_the_model_only_by_a_mention() {
             "In the family chat or a group, only a message that says @ai is sent, and nothing else",
         )
     }));
+}
+
+/// Where the family can keep facts for its assistant, the person is told the saved facts go too
+/// while the owner has them on, and to whom (#262) — after the recordings' lines, before the answer
+/// and the "stop" line; where it cannot, nothing is said about facts.
+#[test]
+fn the_consent_screen_names_the_family_facts_only_where_the_server_keeps_them() {
+    let say = EnglishCatalog::new();
+    let line = format!(
+        "While the family owner has Use the family's facts turned on, the facts your family saved are also sent to {PROCESSOR}, and the ones closest to your question go with it."
+    );
+    let with = disclosure(PROCESSOR, true, false, &say, true, true, &[]);
+    let without = disclosure(PROCESSOR, true, false, &say, true, false, &[]);
+    assert_eq!(without.len() + 1, with.len());
+    let at = with
+        .iter()
+        .position(|said| *said == line)
+        .expect("the facts line");
+    assert!(
+        with[at - 1].contains("their sound is then sent to"),
+        "{with:?}"
+    );
+    assert_eq!(with[at + 1..], without[without.len() - 2..]);
+    assert!(!without.iter().any(|said| said.contains("facts")));
 }

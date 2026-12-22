@@ -301,20 +301,30 @@ pub async fn embed_pending(state: AppState, family_id: i64, user_id: i64) {
     }
 }
 
+/// The join that keeps a fact in only while its author agrees to the
+/// assistant (#262). A fact is its author's words going to the model, so
+/// adding one needs their consent; one who later says Stop Sending My
+/// Messages takes their facts out of every question with them, and the
+/// facts are neither embedded nor sent until they agree again. The facts
+/// stay listed for the family meanwhile, and their author can remove them.
+const CONSENTING: &str =
+    "JOIN users author ON author.id = a.added_by AND author.assistant_consent_at IS NOT NULL";
+
 /// Up to `limit` facts without a vector from the deployment tagged `tag`,
-/// oldest first, opened.
+/// oldest first, opened — only those whose author agrees to the assistant
+/// today ([`CONSENTING`]).
 async fn pending_batch(
     state: &AppState,
     family_id: i64,
     tag: &str,
     limit: usize,
 ) -> anyhow::Result<Vec<(i64, String)>> {
-    let rows = sqlx::query(
-        "SELECT id, text FROM assistant_facts
-         WHERE family_id = $1 AND embedding_model IS DISTINCT FROM $2
-         ORDER BY id
-         LIMIT $3",
-    )
+    let rows = sqlx::query(&format!(
+        "SELECT a.id, a.text FROM assistant_facts a {CONSENTING}
+         WHERE a.family_id = $1 AND a.embedding_model IS DISTINCT FROM $2
+         ORDER BY a.id
+         LIMIT $3"
+    ))
     .bind(family_id)
     .bind(tag)
     .bind(i64::try_from(limit).unwrap_or(i64::MAX))
@@ -395,7 +405,8 @@ pub async fn tuning(state: &AppState, family_id: i64, question: &str) -> Tuning 
 }
 
 /// The facts closest to `question`, closest first, and what the one
-/// embeddings request cost.
+/// embeddings request cost. Only the facts whose author agrees to the
+/// assistant today are compared, caught up or sent ([`CONSENTING`]).
 ///
 /// The question travels with up to fifteen facts that still need a vector
 /// from today's deployment, so a list saved while `ai_facts` was off — or
@@ -410,10 +421,10 @@ async fn closest_facts(
     route: &ModelRoute,
     question: &str,
 ) -> anyhow::Result<(Vec<String>, Usage)> {
-    let rows = sqlx::query(
-        "SELECT id, text, embedding, embedding_model FROM assistant_facts
-         WHERE family_id = $1 ORDER BY id",
-    )
+    let rows = sqlx::query(&format!(
+        "SELECT a.id, a.text, a.embedding, a.embedding_model FROM assistant_facts a {CONSENTING}
+         WHERE a.family_id = $1 ORDER BY a.id"
+    ))
     .bind(family_id)
     .fetch_all(&state.pool)
     .await?;

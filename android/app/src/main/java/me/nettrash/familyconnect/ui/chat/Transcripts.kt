@@ -151,6 +151,7 @@ class Transcripts(
                     familyHistory = settingsState.familyAiHistory,
                     familyVision = settingsState.familyAiVision,
                     transcripts = settingsState.assistantTranscribe,
+                    facts = settingsState.assistantFacts,
                 )
             }
         }.stateIn(scope, SharingStarted.Eagerly, null)

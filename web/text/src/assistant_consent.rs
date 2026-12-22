@@ -81,7 +81,12 @@ pub fn is_withheld_from_an_unnamed_assistant(
 /// would be worse than saying neither. `transcribe` is the server's
 /// `assistant.transcribe`: where a recording's text can be asked for, the
 /// person is told its sound goes too (docs/protocol.md, "Transcripts on
-/// request"). `lookups` is the server's `assistant.lookups`: where the
+/// request"). `facts` is the server's `assistant.facts`: where a family can
+/// keep facts for its assistant, the person is told that, while the owner
+/// has them on, the saved facts go to the processor too and the closest go
+/// with a question (docs/protocol.md, "Consenting to the assistant", amended
+/// 2026-12-11 for #154; said since #262). `lookups` is the server's
+/// `assistant.lookups`: where the
 /// assistant may look things up, the person is told which providers a query
 /// it writes may go to — with the same `ai_history` split as the family
 /// lines — before either agree button (docs/protocol.md, "Consenting to
@@ -92,6 +97,7 @@ pub fn disclosure(
     family_history: bool,
     family_vision: bool,
     transcribe: bool,
+    facts: bool,
     lookups: &[String],
 ) -> Vec<String> {
     let mut lines = vec![t1(
@@ -122,6 +128,12 @@ pub fn disclosure(
         ));
         lines.push(t1(
             "In a direct chat or a group, the others in it can ask for the text of your voice notes, audio files and videos, and their sound is then sent to %@.",
+            processor,
+        ));
+    }
+    if facts {
+        lines.push(t1(
+            "While the family owner has Use the family's facts turned on, the facts your family saved are also sent to %@, and the ones closest to your question go with it.",
             processor,
         ));
     }
@@ -291,7 +303,7 @@ mod tests {
 
     #[test]
     fn the_disclosure_names_the_processor_and_follows_the_switches() {
-        let with_history = disclosure("Azure OpenAI", true, true, false, &[]);
+        let with_history = disclosure("Azure OpenAI", true, true, false, false, &[]);
         assert!(with_history
             .iter()
             .any(|line| line.contains("Azure OpenAI")));
@@ -299,7 +311,7 @@ mod tests {
             .iter()
             .any(|line| line.contains("30") && line.contains("200")));
 
-        let without = disclosure("Azure OpenAI", false, false, false, &[]);
+        let without = disclosure("Azure OpenAI", false, false, false, false, &[]);
         assert!(
             !without
                 .iter()
@@ -307,7 +319,7 @@ mod tests {
             "with history off a mention takes nothing but itself: {without:?}"
         );
         assert_eq!(
-            disclosure("Azure OpenAI", false, true, false, &[]).len(),
+            disclosure("Azure OpenAI", false, true, false, false, &[]).len(),
             without.len() + 1,
             "photos are mentioned only where a photo could go"
         );
@@ -322,12 +334,35 @@ mod tests {
     fn the_disclosure_names_recordings_only_where_they_can_go() {
         let line = "If you ask for the text of a voice note, audio file or video, its sound is sent to Azure OpenAI.";
         let partner = "In a direct chat or a group, the others in it can ask for the text of your voice notes, audio files and videos, and their sound is then sent to Azure OpenAI.";
-        let with = disclosure("Azure OpenAI", true, false, true, &[]);
+        let with = disclosure("Azure OpenAI", true, false, true, false, &[]);
         assert!(with.iter().any(|said| said == line), "{with:?}");
         assert!(with.iter().any(|said| said == partner), "{with:?}");
-        let without = disclosure("Azure OpenAI", true, false, false, &[]);
+        let without = disclosure("Azure OpenAI", true, false, false, false, &[]);
         assert!(!without.iter().any(|said| said.contains("voice note")));
         assert_eq!(with.len(), without.len() + 2);
+    }
+
+    /// Where the family can keep facts for its assistant, the person is told
+    /// the saved facts go too while the owner has them on, and to whom
+    /// (#262) — after the processor's lines, before the lookups, the answer
+    /// and the "stop" line; where it cannot, nothing is said about facts.
+    #[test]
+    fn the_disclosure_names_the_family_facts_only_where_the_server_keeps_them() {
+        let line = "While the family owner has Use the family's facts turned on, the facts your family saved are also sent to Azure OpenAI, and the ones closest to your question go with it.";
+        let sources: Vec<String> = vec!["Wikipedia".into()];
+        let with = disclosure("Azure OpenAI", true, false, true, true, &sources);
+        let without = disclosure("Azure OpenAI", true, false, true, false, &sources);
+        assert_eq!(with.len(), without.len() + 1);
+        let at = with
+            .iter()
+            .position(|said| said == line)
+            .expect("the facts line");
+        assert!(
+            with[at - 1].contains("their sound is then sent to"),
+            "{with:?}"
+        );
+        assert!(with[at + 1].contains("Wikipedia"), "{with:?}");
+        assert!(!without.iter().any(|said| said.contains("facts")));
     }
 
     /// Where the server can look things up, the person is told which
@@ -340,8 +375,8 @@ mod tests {
             .iter()
             .map(|name| name.to_string())
             .collect();
-        let with = disclosure("Azure OpenAI", true, false, false, &sources);
-        let without = disclosure("Azure OpenAI", true, false, false, &[]);
+        let with = disclosure("Azure OpenAI", true, false, false, false, &sources);
+        let without = disclosure("Azure OpenAI", true, false, false, false, &[]);
         assert_eq!(with.len(), without.len() + 1);
         let line = with
             .iter()
@@ -354,7 +389,7 @@ mod tests {
             "before the answer line and the stop line: {with:?}"
         );
         assert!(!without.iter().any(|said| said.contains("lookups")));
-        let quiet = disclosure("Azure OpenAI", false, false, false, &sources);
+        let quiet = disclosure("Azure OpenAI", false, false, false, false, &sources);
         assert!(quiet
             .iter()
             .any(|said| said
@@ -365,7 +400,7 @@ mod tests {
         // Blank names are nobody.
         let blank = vec!["  ".to_string()];
         assert_eq!(
-            disclosure("Azure OpenAI", true, false, false, &blank),
+            disclosure("Azure OpenAI", true, false, false, false, &blank),
             without
         );
     }

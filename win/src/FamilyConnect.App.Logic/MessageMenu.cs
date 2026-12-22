@@ -97,8 +97,9 @@ public static class MessageMenu
     /// The reader may add one of the family's facts (<see cref="FamilyFacts.MayAdd"/>): "Add to Family Facts" follows Copy
     /// on a message with words, where iOS, the Mac, Android and the web put it.
     /// </param>
+    /// <param name="mine">The message is the reader's own: "Add to Family Facts" is offered on no other (#262).</param>
     public static IReadOnlyList<MessageAction> Actions(
-        MessageDto message, bool mayEdit, bool inThread, bool offersText, bool mayAddFact = false)
+        MessageDto message, bool mayEdit, bool inThread, bool offersText, bool mayAddFact = false, bool mine = false)
     {
         var chained = !inThread && (message.ThreadRootId is not null || message.ReplyCount is not null);
         if (Recording(message) is { } kind)
@@ -131,7 +132,7 @@ public static class MessageMenu
             ordinary.Add(MessageAction.Copy);
         }
         // Never on a recording — that menu returned above — nor on a call's record, whose body is a placeholder.
-        if (FamilyFacts.OffersFromMessage(message.Body, isRecording: false, message.Call is not null, mayAddFact))
+        if (FamilyFacts.OffersFromMessage(message.Body, mine, isRecording: false, message.Call is not null, mayAddFact))
         {
             ordinary.Add(MessageAction.AddToFacts);
         }

@@ -463,6 +463,7 @@ class BoardViewModel @Inject constructor(
                     familyHistory = settingsState.familyAiHistory,
                     familyVision = settingsState.familyAiVision,
                     transcripts = settingsState.assistantTranscribe,
+                    facts = settingsState.assistantFacts,
                 )
             }
         }.stateIn(viewModelScope, SharingStarted.Eagerly, null)

@@ -68,6 +68,11 @@ pub fn is_withheld_from_an_unnamed_assistant(
 /// gets a line of its own (docs/protocol.md, "What a client must say before it asks", amended
 /// 2026-10-02).
 ///
+/// `facts` is the server's `assistant.facts`: where a family can keep facts for its assistant, the
+/// person is told that, while the owner has them on, the saved facts go to the same provider too
+/// and the closest go with a question (docs/protocol.md, "Consenting to the assistant", amended
+/// 2026-12-11 for #154; said since #262).
+///
 /// `lookups` is the server's `assistant.lookups` as [`crate::lookups::providers`] reads it: where
 /// the assistant may look things up, the providers that would receive a query it writes are named
 /// in one more line (docs/protocol.md, "What a client must say before it asks", amended 2026-10-03)
@@ -79,6 +84,7 @@ pub fn disclosure(
     family_vision: bool,
     say: &dyn StringCatalog,
     transcribe: bool,
+    facts: bool,
     lookups: &[String],
 ) -> Vec<String> {
     let token = fc_text::assistant::TOKEN;
@@ -112,6 +118,12 @@ pub fn disclosure(
         ));
         lines.push(say.format(
             "In a direct chat or a group, the others in it can ask for the text of your voice notes, audio files and videos, and their sound is then sent to %@.",
+            &[&processor],
+        ));
+    }
+    if facts {
+        lines.push(say.format(
+            "While the family owner has Use the family's facts turned on, the facts your family saved are also sent to %@, and the ones closest to your question go with it.",
             &[&processor],
         ));
     }
