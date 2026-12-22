@@ -252,6 +252,7 @@ struct Inner {
     on_track: Option<Closure<dyn FnMut(RtcTrackEvent)>>,
     on_state: Option<Closure<dyn FnMut()>>,
     ring: Option<Ring>,
+    interruption: Option<Interruption>,
     guard: Option<gloo_timers::callback::Timeout>,
     /// The panel's own timer: how long an ended call stays on screen
     /// saying why.
@@ -401,6 +402,90 @@ fn beep(context: &web_sys::AudioContext, hertz: f32, volume: f32, at: f64, lengt
     let _ = oscillator.stop_with_when(now + length + 0.05);
 }
 
+/// A call's local output. Opened inside Call or Accept so it can sound
+/// after a failure event, when there is no user gesture.
+struct Interruption {
+    context: web_sys::AudioContext,
+    close_after: Option<gloo_timers::callback::Timeout>,
+}
+
+impl Interruption {
+    fn in_the_click() -> Option<Self> {
+        let context = web_sys::AudioContext::new().ok()?;
+        if let Ok(resuming) = context.resume() {
+            spawn_local(async move {
+                let _ = JsFuture::from(resuming).await;
+            });
+        }
+        Some(Self {
+            context,
+            close_after: None,
+        })
+    }
+
+    fn play(&mut self) -> bool {
+        use web_sys::{AudioContextState, OscillatorType};
+
+        // A suspended output cannot sound now. Don't queue a cue that could
+        // play when someone returns to the tab much later.
+        if self.context.state() != AudioContextState::Running {
+            return false;
+        }
+
+        // The approved three notes (G5, E5, B4), including the two gaps.
+        // The final note ends 530 ms after the first begins.
+        let start = self.context.current_time() + 0.01;
+        for (offset, length, hertz, peak) in [
+            (0.000, 0.125, 783.99, 0.280),
+            (0.145, 0.140, 659.25, 0.245),
+            (0.305, 0.225, 493.88, 0.216),
+        ] {
+            let (Ok(oscillator), Ok(gain)) =
+                (self.context.create_oscillator(), self.context.create_gain())
+            else {
+                return false;
+            };
+            oscillator.set_type(OscillatorType::Sine);
+            oscillator.frequency().set_value(hertz);
+            let at = start + offset;
+            let level = gain.gain();
+            let scheduled = level
+                .set_value_at_time(0.0, at)
+                .and_then(|_| level.linear_ramp_to_value_at_time(peak, at + length * 0.13))
+                .and_then(|_| {
+                    level.exponential_ramp_to_value_at_time(peak * 0.68, at + length * 0.65)
+                })
+                .and_then(|_| level.linear_ramp_to_value_at_time(peak * 0.62, at + length * 0.73))
+                .and_then(|_| level.linear_ramp_to_value_at_time(peak * 0.31, at + length * 0.86))
+                .and_then(|_| level.linear_ramp_to_value_at_time(peak * 0.07, at + length * 0.95))
+                .and_then(|_| level.linear_ramp_to_value_at_time(0.0, at + length))
+                .and_then(|_| oscillator.connect_with_audio_node(&gain))
+                .and_then(|_| gain.connect_with_audio_node(&self.context.destination()))
+                .and_then(|_| oscillator.start_with_when(at))
+                .and_then(|_| oscillator.stop_with_when(at + length));
+            if scheduled.is_err() {
+                return false;
+            }
+        }
+
+        // Keep the default output open past the phrase and its output
+        // buffer, independently of the peer connection and microphone.
+        let context = self.context.clone();
+        self.close_after = Some(gloo_timers::callback::Timeout::new(760, move || {
+            let _ = context.close();
+        }));
+        true
+    }
+}
+
+impl Drop for Interruption {
+    fn drop(&mut self) {
+        if self.context.state() != web_sys::AudioContextState::Closed {
+            let _ = self.context.close();
+        }
+    }
+}
+
 /// `{urls, username, credential}` objects for the peer connection, from
 /// what `GET /calls/ice` answered.
 fn configuration(servers: &[IceServer]) -> RtcConfiguration {
@@ -522,6 +607,13 @@ impl Calls {
         if self.call().is_some() {
             return;
         }
+        {
+            let mut inner = self.inner.borrow_mut();
+            inner.interruption = None;
+            if !video {
+                inner.interruption = Interruption::in_the_click();
+            }
+        }
         let call_id = uuid();
         self.live.now(|state| {
             state.call = Some(CallState::new(
@@ -535,14 +627,22 @@ impl Calls {
         });
         let this = self.clone();
         spawn_local(async move {
+            if !this.still(&call_id) {
+                return;
+            }
             let Some(media) = media_for(video).await else {
                 this.finish(&call_id, "microphone_denied", None);
                 return;
             };
             let local = media.stream;
+            if !this.still(&call_id) {
+                stop(&local);
+                return;
+            }
             let servers = match crate::api::ice_servers(&token).await {
                 Ok(servers) => servers,
                 Err(error) => {
+                    stop(&local);
                     let code = error.code().unwrap_or("").to_string();
                     this.finish(&call_id, refusal_reason(&code), None);
                     return;
@@ -585,7 +685,6 @@ impl Calls {
                 return;
             }
             if !this.still(&call_id) {
-                this.teardown();
                 return;
             }
             let sent = this.wire.say(&ClientFrame::CallOffer {
@@ -612,9 +711,15 @@ impl Calls {
         let Some(sdp) = self.inner.borrow().offer_sdp.clone() else {
             return;
         };
+        if !call.video && self.inner.borrow().interruption.is_none() {
+            self.inner.borrow_mut().interruption = Interruption::in_the_click();
+        }
         let call_id = call.call_id.clone();
         let this = self.clone();
         spawn_local(async move {
+            if !this.still(&call_id) {
+                return;
+            }
             let Some(media) = media_for(call.video).await else {
                 // A refusal on the wire — the protocol has no reason for
                 // "my browser would not let me" — and the reason on screen
@@ -625,6 +730,10 @@ impl Calls {
                 return;
             };
             let local = media.stream;
+            if !this.still(&call_id) {
+                stop(&local);
+                return;
+            }
             let token = this
                 .live
                 .read(|state| state.token.clone())
@@ -650,7 +759,7 @@ impl Calls {
             }
             let Some(pc) = this.connect(&call_id, &local, &servers) else {
                 stop(&local);
-                this.hang_up("failed");
+                this.finish(&call_id, "failed", Some("failed"));
                 return;
             };
             if call.video && !media.camera {
@@ -661,14 +770,20 @@ impl Calls {
                 .await
                 .is_err()
             {
-                this.hang_up("failed");
+                this.finish(&call_id, "failed", Some("failed"));
+                return;
+            }
+            if !this.still(&call_id) {
                 return;
             }
             this.remote_is_set(&call_id).await;
+            if !this.still(&call_id) {
+                return;
+            }
             let answer = match JsFuture::from(pc.create_answer()).await {
                 Ok(answer) => answer.unchecked_into::<RtcSessionDescriptionInit>(),
                 Err(_) => {
-                    this.hang_up("failed");
+                    this.finish(&call_id, "failed", Some("failed"));
                     return;
                 }
             };
@@ -680,7 +795,10 @@ impl Calls {
                 .await
                 .is_err()
             {
-                this.hang_up("failed");
+                this.finish(&call_id, "failed", Some("failed"));
+                return;
+            }
+            if !this.still(&call_id) {
                 return;
             }
             // The answer is what takes the call, so it is worth a few
@@ -753,9 +871,24 @@ impl Calls {
     /// the one who said so, or when it never heard of the call: a ring
     /// guard fires long after the server's own 45 s.
     fn finish(&self, call_id: &str, shown: &str, say: Option<&str>) {
-        if self.call().map(|call| call.call_id).as_deref() != Some(call_id) {
+        self.finish_call(call_id, shown, say, false);
+    }
+
+    fn finish_call(&self, call_id: &str, shown: &str, say: Option<&str>, terminal_failure: bool) {
+        let Some(call) = self.call().filter(|call| call.call_id == call_id) else {
+            return;
+        };
+        // The first terminal event wins. A late failure or a replay cannot
+        // change an ordinary ending or start (or cut short) another cue.
+        if call.stage == Stage::Ended {
             return;
         }
+        let interruption = if terminal_failure && call.stage == Stage::Talking && !call.video {
+            let mut output = self.inner.borrow_mut().interruption.take();
+            output.take_if(Interruption::play)
+        } else {
+            None
+        };
         if let Some(reason) = say {
             debug_assert!(
                 matches!(reason, "hangup" | "decline" | "cancel" | "failed"),
@@ -769,6 +902,7 @@ impl Calls {
         self.teardown();
         {
             let mut inner = self.inner.borrow_mut();
+            inner.interruption = interruption;
             inner.recently_ended.push_back(call_id.to_string());
             while inner.recently_ended.len() > REMEMBERED {
                 inner.recently_ended.pop_front();
@@ -912,19 +1046,8 @@ impl Calls {
             let this = self.clone();
             let call_id = call_id.to_string();
             let watched = pc.clone();
-            Closure::<dyn FnMut()>::new(move || match watched.connection_state() {
-                // Up. A call answered is a call talking.
-                RtcPeerConnectionState::Connected => this.up(&call_id),
-                // The media never came up, or it died: the client reports
-                // it, because the server deliberately does not end a call
-                // over a dropped socket (docs/protocol.md, "The sequence").
-                RtcPeerConnectionState::Failed
-                    if this.call().map(|call| call.call_id).as_deref()
-                        == Some(call_id.as_str()) =>
-                {
-                    this.finish(&call_id, "failed", Some("failed"));
-                }
-                _ => {}
+            Closure::<dyn FnMut()>::new(move || {
+                this.connection_changed(&call_id, watched.connection_state());
             })
         };
         pc.set_onconnectionstatechange(Some(on_state.as_ref().unchecked_ref()));
@@ -1019,6 +1142,18 @@ impl Calls {
         });
     }
 
+    fn connection_changed(&self, call_id: &str, state: RtcPeerConnectionState) {
+        match state {
+            RtcPeerConnectionState::Connected => self.up(call_id),
+            // The media never came up, or it died. The server deliberately
+            // keeps calls alive across a dropped WebSocket.
+            RtcPeerConnectionState::Failed => {
+                self.finish_call(call_id, "failed", Some("failed"), true);
+            }
+            _ => {}
+        }
+    }
+
     /// The state change that says the media is up may land while the
     /// candidates held back are still going in — before there is a
     /// `Connecting` stage for it to promote. So it is read once more, from
@@ -1048,6 +1183,7 @@ impl Calls {
     pub fn teardown(&self) {
         let mut inner = self.inner.borrow_mut();
         inner.ring = None;
+        inner.interruption = None;
         inner.guard = None;
         if let Some(local) = inner.local.take() {
             stop(&local);
@@ -1146,9 +1282,12 @@ impl Calls {
 
     /// They took it — on one of their devices, and this is the answer.
     pub fn answered(&self, call_id: String, sdp: String) {
-        let ours = self
-            .call()
-            .is_some_and(|call| call.call_id == call_id && call.outgoing && !call.answered());
+        let ours = self.call().is_some_and(|call| {
+            call.call_id == call_id
+                && call.outgoing
+                && !call.answered()
+                && call.stage != Stage::Ended
+        });
         if !ours {
             return;
         }
@@ -1164,7 +1303,13 @@ impl Calls {
                 this.finish(&call_id, "failed", Some("failed"));
                 return;
             }
+            if !this.still(&call_id) {
+                return;
+            }
             this.remote_is_set(&call_id).await;
+            if !this.still(&call_id) {
+                return;
+            }
             this.stop_ringing();
             this.with(&call_id, |call| {
                 call.stage = Stage::Connecting;
@@ -1182,7 +1327,7 @@ impl Calls {
     /// HELD: the replay after a woken device's offer arrives in that order,
     /// but a live relay promises nothing.
     pub fn candidate(&self, call_id: &str, candidate: IceCandidate) {
-        if self.call().map(|call| call.call_id).as_deref() != Some(call_id) {
+        if !self.still(call_id) {
             return;
         }
         let (pc, ready) = {
@@ -1207,16 +1352,22 @@ impl Calls {
 
     /// It is over, and the reason is the server's: the panel says it.
     pub fn ended(&self, call_id: &str, reason: &str) {
-        self.finish(call_id, reason, None);
+        self.finish_call(call_id, reason, None, reason == "failed");
     }
 
     /// A refused call frame — the door said no. It may arrive AFTER the
     /// `call_end` the server sent first (it ends a call it cannot deliver
     /// before it answers the error), and then it REFINES what the panel
-    /// says: `finish` on the call already ended leaves the better reason,
-    /// which is the whole reason this is not dropped.
+    /// says, for a call that never came up.
     pub fn refused(&self, call_id: &str, code: &str) {
-        self.finish(call_id, refusal_reason(code), None);
+        let reason = refusal_reason(code);
+        if self.call().is_some_and(|call| {
+            call.call_id == call_id && call.stage == Stage::Ended && call.answered_at.is_none()
+        }) {
+            self.with(call_id, |call| call.ended_reason = Some(reason.to_string()));
+        } else {
+            self.finish(call_id, reason, None);
+        }
     }
 }
 
@@ -1581,6 +1732,146 @@ mod tests {
         let held = calls.call().expect("ringing again");
         assert_eq!(held.call_id, "two");
         assert_eq!(held.stage, Stage::Incoming);
+    }
+
+    /// The Chrome test runner enables autoplay. A running context lets
+    /// these tests check scheduling and cancellation through the call
+    /// engine. They do not listen to a browser's physical output.
+    async fn with_interruption(stage: Stage, video: bool) -> Calls {
+        let calls = engine();
+        calls.live.now(|state| {
+            let mut call = CallState::new("current".into(), 42, 9, true, video);
+            call.stage = stage;
+            if stage == Stage::Talking {
+                call.taken = true;
+                call.answered_at = Some(1.0);
+            }
+            state.call = Some(call);
+        });
+        let output = Interruption::in_the_click().expect("audio context");
+        JsFuture::from(output.context.resume().expect("resume promise"))
+            .await
+            .expect("running context");
+        calls.inner.borrow_mut().interruption = Some(output);
+        calls
+    }
+
+    fn cue_scheduled(calls: &Calls) -> bool {
+        calls
+            .inner
+            .borrow()
+            .interruption
+            .as_ref()
+            .is_some_and(|output| output.close_after.is_some())
+    }
+
+    #[wasm_bindgen_test]
+    async fn a_terminal_audio_failure_schedules_one_cue() {
+        for remote_first in [false, true] {
+            let calls = with_interruption(Stage::Talking, false).await;
+            if remote_first {
+                calls.ended("current", "failed");
+            } else {
+                calls.connection_changed("current", RtcPeerConnectionState::Failed);
+            }
+            assert!(cue_scheduled(&calls));
+            calls.connection_changed("current", RtcPeerConnectionState::Failed);
+            calls.ended("current", "failed");
+            calls.ended("current", "hangup");
+            calls.end();
+            assert!(cue_scheduled(&calls), "late events keep the original cue");
+            assert_eq!(calls.inner.borrow().recently_ended.len(), 1);
+            assert_eq!(
+                calls.call().unwrap().ended_reason.as_deref(),
+                Some("failed")
+            );
+            calls.teardown();
+        }
+    }
+
+    #[wasm_bindgen_test]
+    async fn ordinary_end_wins_over_late_failure() {
+        for remote_first in [false, true] {
+            let calls = with_interruption(Stage::Talking, false).await;
+            if remote_first {
+                calls.ended("current", "hangup");
+            } else {
+                calls.end();
+            }
+            calls.connection_changed("current", RtcPeerConnectionState::Failed);
+            calls.ended("current", "failed");
+            calls.refused("current", "invalid_call");
+            assert!(!cue_scheduled(&calls));
+            assert_eq!(calls.inner.borrow().recently_ended.len(), 1);
+            assert_eq!(
+                calls.call().unwrap().ended_reason.as_deref(),
+                Some("hangup")
+            );
+        }
+    }
+
+    #[wasm_bindgen_test]
+    async fn pre_answer_setup_and_video_failures_are_silent() {
+        for (stage, video) in [
+            (Stage::Ringing, false),
+            (Stage::Connecting, false),
+            (Stage::Talking, true),
+        ] {
+            let calls = with_interruption(stage, video).await;
+            calls.ended("current", "failed");
+            assert!(!cue_scheduled(&calls));
+            assert_eq!(calls.call().unwrap().stage, Stage::Ended);
+        }
+        // The UI string "failed" by itself never qualifies.
+        let calls = with_interruption(Stage::Talking, false).await;
+        calls.refused("current", "invalid_call");
+        assert!(!cue_scheduled(&calls));
+    }
+
+    #[wasm_bindgen_test]
+    async fn stale_events_and_transient_disconnect_do_not_end_the_call() {
+        let calls = with_interruption(Stage::Talking, false).await;
+        calls.ended("previous", "failed");
+        calls.connection_changed("previous", RtcPeerConnectionState::Failed);
+        calls.connection_changed("current", RtcPeerConnectionState::Disconnected);
+        calls.connection_changed("current", RtcPeerConnectionState::Connected);
+        assert!(!cue_scheduled(&calls));
+        let call = calls.call().unwrap();
+        assert_eq!(call.stage, Stage::Talking);
+        assert_eq!(call.answered_at, Some(1.0));
+        calls.ended("current", "failed");
+        assert!(cue_scheduled(&calls), "still eligible after recovery");
+        calls.teardown();
+    }
+
+    #[wasm_bindgen_test]
+    async fn a_new_call_closes_the_previous_cue_output() {
+        for outgoing in [false, true] {
+            let calls = with_interruption(Stage::Talking, false).await;
+            let old = calls
+                .inner
+                .borrow()
+                .interruption
+                .as_ref()
+                .unwrap()
+                .context
+                .clone();
+            calls.ended("current", "failed");
+            assert!(cue_scheduled(&calls));
+            // A replayed offer can't take the slot or cut the cue short.
+            offer(&calls, "current");
+            assert!(cue_scheduled(&calls));
+            if outgoing {
+                calls.place("t".into(), 42, 9, true);
+            } else {
+                offer(&calls, "new");
+            }
+            assert!(!cue_scheduled(&calls));
+            assert_eq!(old.state(), web_sys::AudioContextState::Closed);
+            calls.ended("current", "failed");
+            assert_ne!(calls.call().unwrap().call_id, "current");
+            calls.end();
+        }
     }
 
     /// What a closing tab owes the other side, by who it was to the call.

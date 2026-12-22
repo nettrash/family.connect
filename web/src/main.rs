@@ -138,6 +138,7 @@ fn app() -> Html {
             // A call does not outlive the session it was placed in, and the
             // other side is owed the reason rather than a silence.
             calls.end();
+            calls.teardown();
             if revoke {
                 if let Some(held) = live.read(|state| state.token.clone()) {
                     spawn_local(async move { api::logout(&held).await });
