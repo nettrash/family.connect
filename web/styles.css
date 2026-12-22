@@ -2386,6 +2386,8 @@ fieldset.segmented { padding: 0; margin: 0; min-width: 0; }
     color: var(--tint);
     border: 1px solid var(--line);
 }
+/* Accept, pressed: dimmed while the browser asks for the microphone. */
+.call-actions .primary.is-dimmed { opacity: .5; cursor: default; }
 .call-actions .secondary.is-chosen { background: color-mix(in srgb, var(--tint) 16%, transparent); }
 /* The picture takes the whole width of the band, under its head. */
 .call-picture {

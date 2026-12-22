@@ -97,6 +97,11 @@ pub struct CallState {
     /// Answered — by this tab or, for the caller, by the far side. What
     /// decides whether ending it is a `hangup`.
     pub taken: bool,
+    /// Accept was pressed and the answer is under way — the browser asking
+    /// for the microphone, which can take as long as the person takes to
+    /// allow it. A second press is not a second answer: that would ask for
+    /// a second microphone and leave the first one on.
+    pub accepting: bool,
     /// When the media came up, by this tab's clock: what the duration on
     /// screen counts from, so setting up is not billed to the conversation
     /// (the record's own duration is the server's). The apps count from
@@ -127,6 +132,7 @@ impl CallState {
             muted: false,
             camera: video,
             taken: false,
+            accepting: false,
             answered_at: None,
             media: 0,
             ended_reason: None,
@@ -705,12 +711,16 @@ impl Calls {
     /// for here, from the click that answered — which is also the gesture
     /// that lets the remote audio play.
     pub fn answer(&self) {
-        let Some(call) = self.call().filter(|call| call.stage == Stage::Incoming) else {
+        let Some(call) = self
+            .call()
+            .filter(|call| call.stage == Stage::Incoming && !call.accepting)
+        else {
             return;
         };
         let Some(sdp) = self.inner.borrow().offer_sdp.clone() else {
             return;
         };
+        self.with(&call.call_id, |call| call.accepting = true);
         if !call.video && self.inner.borrow().interruption.is_none() {
             self.inner.borrow_mut().interruption = Interruption::in_the_click();
         }
@@ -1401,6 +1411,43 @@ mod tests {
 
     fn offer(calls: &Calls, call_id: &str) {
         calls.offered(call_id.to_string(), 42, 9, "v=0".into(), false);
+    }
+
+    /// Run `source` in the page, as a function body.
+    fn js(source: &str) -> JsValue {
+        js_sys::Function::new_no_args(source)
+            .call0(&JsValue::NULL)
+            .expect("the script runs")
+    }
+
+    /// Accept pressed again while the browser is still asking for the
+    /// microphone — a prompt nobody has answered yet — asks for nothing
+    /// more: one request, so one microphone, and the one there is goes off
+    /// with the call (#249).
+    #[wasm_bindgen_test]
+    async fn a_second_accept_while_the_microphone_is_asked_is_not_a_second_answer() {
+        js("window.__asks = 0; \
+            window.__gum = navigator.mediaDevices.getUserMedia; \
+            navigator.mediaDevices.getUserMedia = function(c) { \
+              window.__asks += 1; \
+              return new Promise((r) => setTimeout(r, 300)) \
+                .then(() => window.__gum.call(navigator.mediaDevices, c)); };");
+        let calls = engine();
+        offer(&calls, "one");
+        calls.answer();
+        let call = calls.call().expect("ringing");
+        assert!(call.accepting, "Accept is under way at once");
+        assert_eq!(call.stage, Stage::Incoming, "still ringing until answered");
+        calls.answer();
+        gloo_timers::future::TimeoutFuture::new(100).await;
+        calls.answer();
+        gloo_timers::future::TimeoutFuture::new(700).await;
+        let asks = js("return window.__asks").as_f64();
+        calls.end();
+        gloo_timers::future::TimeoutFuture::new(200).await;
+        js("navigator.mediaDevices.getUserMedia = window.__gum;");
+        assert_eq!(asks, Some(1.0), "one press, one microphone");
+        assert!(calls.local_stream().is_none(), "and it goes with the call");
     }
 
     /// Every connection the callee has gets the offer, and a woken one gets

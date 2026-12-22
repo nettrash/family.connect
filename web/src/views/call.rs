@@ -129,7 +129,15 @@ pub fn call_panel(props: &CallProps) -> Html {
                     // goes on its own.
                 } else if incoming {
                     <button class="danger-button" onclick={act(Action::DeclineCall)}>{ t("Decline") }</button>
-                    <button class="primary" ref={accept} onclick={act(Action::AnswerCall)}>{ t("Accept") }</button>
+                    // Once pressed it reads as unavailable but keeps the
+                    // focus while the browser asks for the microphone; a
+                    // second press does nothing (`Calls::answer`).
+                    <button
+                        class={classes!("primary", call.accepting.then_some("is-dimmed"))}
+                        ref={accept}
+                        aria-disabled={call.accepting.then_some("true")}
+                        onclick={act(Action::AnswerCall)}
+                    >{ t("Accept") }</button>
                 } else {
                     // Each button is named for what it DOES, so it needs no
                     // pressed state to be read correctly.
@@ -212,6 +220,7 @@ mod tests {
             muted: false,
             camera: video,
             taken: stage == Stage::Talking,
+            accepting: false,
             answered_at: (stage == Stage::Talking).then_some(1_000.0),
             media: 0,
             ended_reason: None,
