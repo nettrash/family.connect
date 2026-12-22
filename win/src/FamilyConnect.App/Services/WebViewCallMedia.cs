@@ -33,6 +33,7 @@ internal sealed class WebViewCallMedia : ICallMedia
     private readonly Dictionary<int, TaskCompletionSource<JsonElement?>> waiting = [];
     private readonly TaskCompletionSource<bool> ready = new();
     private int asked;
+    private int mediaGeneration;
     private bool started;
 
     public WebViewCallMedia(WebView2 view)
@@ -51,7 +52,7 @@ internal sealed class WebViewCallMedia : ICallMedia
     public event Action? MediaChanged;
 
     public async Task<MediaGrant> OpenAsync(bool video) =>
-        Text(await AskAsync("open", new { video })) switch
+        Text(await AskAsync("open", new { video, generation = ++mediaGeneration })) switch
         {
             "both" => MediaGrant.MicrophoneAndCamera,
             "microphone" => MediaGrant.Microphone,
@@ -79,7 +80,7 @@ internal sealed class WebViewCallMedia : ICallMedia
 
     public void SetCamera(bool on) => _ = AskAsync("camera", new { on });
 
-    public void Ring(RingTone tone) => _ = AskAsync("ring", new { tone = tone.ToString() });
+    public void Ring(RingTone tone) => _ = AskAsync("ring", new { tone = tone.ToString(), generation = mediaGeneration });
 
     public void StopRinging()
     {
@@ -89,36 +90,46 @@ internal sealed class WebViewCallMedia : ICallMedia
         }
     }
 
-    public void Close()
+    public async Task CloseAsync(bool playInterruptionCue = false)
     {
         IsConnected = false;
-        if (started)
+        var generation = ++mediaGeneration;
+        if (!started)
         {
-            _ = AskAsync("close");
+            return;
+        }
+        var acknowledgment = await AskAsync("close", new { generation, playInterruptionCue }, TimeSpan.FromSeconds(5));
+        if (acknowledgment is not { ValueKind: JsonValueKind.True })
+        {
+            Diagnostics.Write("the call page did not acknowledge media teardown");
         }
     }
 
     /// <summary>One request to the page, answered by its id — or null when the page could not be asked or said no.</summary>
-    private async Task<JsonElement?> AskAsync(string op, object? args = null)
+    private async Task<JsonElement?> AskAsync(string op, object? args = null, TimeSpan? timeout = null)
     {
-        if (!await StartAsync())
+        var generation = mediaGeneration;
+        if (!await StartAsync() || (op != "close" && mediaGeneration != generation))
         {
             return null;
         }
         var id = ++asked;
-        var answer = new TaskCompletionSource<JsonElement?>();
+        var answer = new TaskCompletionSource<JsonElement?>(TaskCreationOptions.RunContinuationsAsynchronously);
         waiting[id] = answer;
         try
         {
             view.CoreWebView2.PostWebMessageAsJson(JsonSerializer.Serialize(new { id, op, args }, Json));
+            return timeout is { } limit ? await answer.Task.WaitAsync(limit) : await answer.Task;
         }
         catch (Exception e)
         {
-            waiting.Remove(id);
             Diagnostics.Write($"asking the call page: {e.GetType().Name}");
             return null;
         }
-        return await answer.Task;
+        finally
+        {
+            waiting.Remove(id);
+        }
     }
 
     private async Task<bool> StartAsync()
@@ -191,10 +202,21 @@ internal sealed class WebViewCallMedia : ICallMedia
         }
         if (message.TryGetProperty("event", out var happened))
         {
+            if (happened.GetString() == "ready")
+            {
+                ready.TrySetResult(true);
+                return;
+            }
+            if (!message.TryGetProperty("generation", out var generation) ||
+                generation.ValueKind != JsonValueKind.Number ||
+                !generation.TryGetInt32(out var source) || source != mediaGeneration)
+            {
+                return;
+            }
             switch (happened.GetString())
             {
-                case "ready":
-                    ready.TrySetResult(true);
+                case "cue-unavailable":
+                    Diagnostics.Write("the call page could not play the interruption cue");
                     break;
                 case "candidate" when message.TryGetProperty("candidate", out var found) && found.ValueKind == JsonValueKind.Object:
                     CandidateGathered?.Invoke(new IceCandidate(

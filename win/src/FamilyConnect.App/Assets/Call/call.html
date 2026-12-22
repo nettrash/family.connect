@@ -30,6 +30,7 @@ let pc = null;
 let local = null;
 let remote = null;
 let ring = null;
+let mediaGeneration = 0;
 
 function post(message) { host.postMessage(message); }
 
@@ -78,6 +79,21 @@ function beep(context, hertz, volume, at, length) {
   oscillator.stop(now + length + 0.05);
 }
 
+function stopInterruptionCue() {
+  if (!remoteView.hasAttribute("src")) return;
+  remoteView.pause();
+  remoteView.removeAttribute("src");
+  remoteView.load();
+}
+
+function playInterruptionCue(generation) {
+  // Keep the cue on the call's existing output element and sink selection. No capture track is needed for playback.
+  remoteView.src = "interruption.wav";
+  remoteView.play().catch(() => {
+    if (mediaGeneration === generation) post({ event: "cue-unavailable", generation });
+  });
+}
+
 function stopRing() {
   if (ring) {
     clearInterval(ring.timer);
@@ -101,15 +117,23 @@ function startRing(tone) {
 const ops = {
   // The microphone, and the camera on a video call — asked again for the microphone alone when the camera is refused or
   // missing: a camera is never a reason to miss a call (docs/protocol.md, "Video").
-  async open({ video }) {
+  async open({ video, generation }) {
+    if (generation < mediaGeneration) return "none";
+    mediaGeneration = generation;
+    stopInterruptionCue();
     teardown();
     let camera = video;
     let stream = await ask(true, video);
-    if (!stream && video) {
+    if (!stream && video && mediaGeneration === generation) {
       stream = await ask(true, false);
       camera = false;
     }
     if (!stream) return "none";
+    // Ending the call while getUserMedia was still pending invalidates this grant.
+    if (mediaGeneration !== generation) {
+      for (const track of stream.getTracks()) track.stop();
+      return "none";
+    }
     local = stream;
     localView.srcObject = stream;
     localView.classList.toggle("on", camera);
@@ -117,6 +141,7 @@ const ops = {
   },
 
   async connect({ servers, receiveVideoOnly }) {
+    const generation = mediaGeneration;
     const held = new RTCPeerConnection({ iceServers: servers || [] });
     pc = held;
     remote = new MediaStream();
@@ -131,6 +156,7 @@ const ops = {
       if (pc !== held || !event.candidate) return;
       post({
         event: "candidate",
+        generation,
         candidate: {
           candidate: event.candidate.candidate,
           sdpMid: event.candidate.sdpMid,
@@ -142,19 +168,20 @@ const ops = {
       if (pc !== held) return;
       remote.addTrack(event.track);
       remoteView.play().catch(() => {});
-      post({ event: "media" });
+      post({ event: "media", generation });
     };
     held.onconnectionstatechange = () => {
       if (pc !== held) return;
-      if (held.connectionState === "connected") post({ event: "connected" });
-      else if (held.connectionState === "failed") post({ event: "failed" });
+      if (held.connectionState === "connected") post({ event: "connected", generation });
+      else if (held.connectionState === "failed") post({ event: "failed", generation });
     };
     return true;
   },
 
   async offer() {
-    const offer = await pc.createOffer();
-    await pc.setLocalDescription(offer);
+    const held = pc;
+    const offer = await held.createOffer();
+    await held.setLocalDescription(offer);
     return offer.sdp;
   },
 
@@ -164,8 +191,9 @@ const ops = {
   },
 
   async answer() {
-    const answer = await pc.createAnswer();
-    await pc.setLocalDescription(answer);
+    const held = pc;
+    const answer = await held.createAnswer();
+    await held.setLocalDescription(answer);
     return answer.sdp;
   },
 
@@ -190,11 +218,29 @@ const ops = {
     return true;
   },
 
-  async ring({ tone }) { startRing(tone); return true; },
+  async ring({ tone, generation }) {
+    if (generation < mediaGeneration) return true;
+    if (generation > mediaGeneration) {
+      mediaGeneration = generation;
+      stopInterruptionCue();
+      teardown();
+    }
+    startRing(tone);
+    return true;
+  },
 
   async quiet() { stopRing(); return true; },
 
-  async close() { stopRing(); teardown(); return true; },
+  async close({ generation, playInterruptionCue: interrupted }) {
+    if (generation <= mediaGeneration) return true;
+    mediaGeneration = generation;
+    stopRing();
+    stopInterruptionCue();
+    teardown();
+    // Acknowledge the capture/peer teardown without waiting for playback to start or finish.
+    if (interrupted) playInterruptionCue(generation);
+    return true;
+  },
 };
 
 host.addEventListener("message", async event => {

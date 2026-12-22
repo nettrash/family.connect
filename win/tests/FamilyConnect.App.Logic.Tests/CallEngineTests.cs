@@ -111,7 +111,12 @@ public sealed class CallEngineTests
 
         public void StopRinging() => Log.Add("quiet");
 
-        public void Close() => Log.Add("close");
+        public Task CloseAsync(bool playInterruptionCue = false)
+        {
+            Log.Add(playInterruptionCue ? "close with cue" : "close");
+            IsConnected = false;
+            return Task.CompletedTask;
+        }
 
         public event Action<IceCandidate>? CandidateGathered;
 
@@ -336,11 +341,108 @@ public sealed class CallEngineTests
 
         rig.Media.Die();
         rig.Media.Die();
+        rig.Engine.Hear(new ServerFrame.CallEnd("call-1", "failed"));
+        rig.Engine.End();
         // A candidate the dying connection still reports belongs to no call.
         rig.Media.Gather("candidate:late");
 
         Assert.Equal((CallStage.Ended, "failed"), (rig.Engine.Call!.Stage, rig.Engine.Call!.EndedReason));
         Assert.Equal(["call_offer", "call_end"], Types(rig));
+        Assert.Single(rig.Media.Log, entry => entry.StartsWith("close", StringComparison.Ordinal));
+        Assert.Contains("close with cue", rig.Media.Log);
+    });
+
+    [Fact]
+    public Task RemoteFailurePlaysOneCueAndSendsNothingBack() => Task.Run(async () =>
+    {
+        var rig = Build();
+        rig.Engine.Hear(Offer());
+        await rig.Engine.AnswerAsync();
+        rig.Media.Up();
+        rig.Media.Log.Clear();
+        rig.Socket.Sent.Clear();
+
+        rig.Engine.Hear(new ServerFrame.CallEnd("in", "failed"));
+        rig.Engine.Hear(new ServerFrame.CallEnd("in", "failed"));
+        rig.Media.Die();
+
+        Assert.Equal(["close with cue"], rig.Media.Log);
+        Assert.Empty(rig.Socket.Sent);
+    });
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task OrdinaryEndWinsALateFailure(bool remoteEnd) => Task.Run(async () =>
+    {
+        var rig = Build();
+        await rig.Engine.PlaceAsync(42, 9, video: false);
+        rig.Engine.Hear(new ServerFrame.CallAnswer("call-1", "v=answer"));
+        rig.Media.Up();
+        rig.Media.Log.Clear();
+
+        if (remoteEnd)
+        {
+            rig.Engine.Hear(new ServerFrame.CallEnd("call-1", "hangup"));
+        }
+        else
+        {
+            rig.Engine.End();
+        }
+        rig.Media.Die();
+        rig.Engine.Hear(new ServerFrame.CallEnd("call-1", "failed"));
+
+        Assert.Equal("hangup", rig.Engine.Call!.EndedReason);
+        Assert.Equal(["close"], rig.Media.Log);
+        string[] expected = remoteEnd ? ["call_offer"] : ["call_offer", "call_end"];
+        Assert.Equal(expected, Types(rig));
+    });
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public Task FailureDuringAudioSetupOrEstablishedVideoIsSilent(bool video, bool remoteFailure) => Task.Run(async () =>
+    {
+        var rig = Build();
+        await rig.Engine.PlaceAsync(42, 9, video);
+        rig.Engine.Hear(new ServerFrame.CallAnswer("call-1", "v=answer"));
+        if (video)
+        {
+            rig.Media.Up();
+        }
+        rig.Media.Log.Clear();
+
+        if (remoteFailure)
+        {
+            rig.Engine.Hear(new ServerFrame.CallEnd("call-1", "failed"));
+        }
+        else
+        {
+            rig.Media.Die();
+        }
+
+        Assert.Equal("failed", rig.Engine.Call!.EndedReason);
+        Assert.Equal(["close"], rig.Media.Log);
+    });
+
+    [Fact]
+    public Task APreviousCallsFailureCannotInterruptTheNextCall() => Task.Run(async () =>
+    {
+        var rig = Build();
+        await rig.Engine.PlaceAsync(42, 9, video: false);
+        rig.Engine.Hear(new ServerFrame.CallAnswer("call-1", "v=answer"));
+        rig.Media.Up();
+        rig.Media.Die();
+
+        await rig.Engine.PlaceAsync(42, 9, video: false);
+        rig.Engine.Hear(new ServerFrame.CallAnswer("call-2", "v=answer"));
+        rig.Media.Up();
+        rig.Engine.Hear(new ServerFrame.CallEnd("call-1", "failed"));
+
+        Assert.Equal(("call-2", CallStage.Talking), (rig.Engine.Call!.CallId, rig.Engine.Call.Stage));
+        Assert.Single(rig.Media.Log, entry => entry == "close with cue");
     });
 
     /// <summary>The reason follows the stage — and a call already over is not ended twice.</summary>
@@ -548,8 +650,8 @@ public sealed class CallEngineTests
         rig.Media.Asking = new TaskCompletionSource<MediaGrant>();
         var placing = rig.Engine.PlaceAsync(42, 9, video: false);
 
-        rig.Engine.End();
         rig.Media.Log.Clear();
+        rig.Engine.End();
         rig.Media.Asking.SetResult(MediaGrant.Microphone);
         await placing;
 
@@ -557,6 +659,43 @@ public sealed class CallEngineTests
         Assert.DoesNotContain("call_offer", Types(rig));
         Assert.Empty(rig.Asked);
         Assert.Equal("cancel", rig.Engine.Call!.EndedReason);
+    });
+
+    [Fact]
+    public Task AStaleMicrophoneGrantCannotCloseTheNextCall() => Task.Run(async () =>
+    {
+        var rig = Build();
+        var pending = new TaskCompletionSource<MediaGrant>();
+        rig.Media.Asking = pending;
+        var placing = rig.Engine.PlaceAsync(42, 9, video: false);
+        rig.Engine.End();
+
+        rig.Media.Asking = null;
+        await rig.Engine.PlaceAsync(42, 9, video: false);
+        rig.Media.Log.Clear();
+        pending.SetResult(MediaGrant.None);
+        await placing;
+
+        Assert.Empty(rig.Media.Log);
+        Assert.Equal(("call-2", CallStage.Dialling), (rig.Engine.Call!.CallId, rig.Engine.Call.Stage));
+    });
+
+    [Fact]
+    public Task ASecondAcceptDoesNotReplaceThePendingMicrophoneRequest() => Task.Run(async () =>
+    {
+        var rig = Build();
+        rig.Engine.Hear(Offer());
+        var pending = new TaskCompletionSource<MediaGrant>();
+        rig.Media.Asking = pending;
+
+        var answering = rig.Engine.AnswerAsync();
+        await rig.Engine.AnswerAsync();
+        Assert.Single(rig.Media.Log, entry => entry == "open");
+
+        pending.SetResult(MediaGrant.Microphone);
+        await answering;
+        Assert.Equal(CallStage.Connecting, rig.Engine.Call!.Stage);
+        Assert.Equal(["call_answer"], Types(rig));
     });
 
     /// <summary>Every connection the callee has gets the offer: a second copy of the call held is the duplicate it is.</summary>
