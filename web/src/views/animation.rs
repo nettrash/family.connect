@@ -28,7 +28,7 @@ use wasm_bindgen::JsCast;
 use web_sys::HtmlVideoElement;
 use yew::prelude::*;
 
-use crate::media::{use_media, Variant};
+use crate::media::{use_media, use_media_state, Media, Variant};
 use crate::model::Attachment;
 
 /// The system's "less motion" setting, as a query this page can ask and
@@ -201,9 +201,10 @@ pub fn animation_tile(props: &TileProps) -> Html {
     // paused off it (`play_muted`).
     let kept = use_near_screen(frame.clone(), KEEP_PLAYER_PX) || on_screen;
     let plays = plays_in_tile(attachment.size, use_reduced_motion());
-    let poster = use_media(attachment.id, Variant::Preview, attachment.has_preview);
-    let moving = use_media(attachment.id, Variant::Animation, plays && kept);
-    let moving = moving.filter(|_| plays && kept);
+    let still = use_media_state(attachment.id, Variant::Preview, attachment.has_preview);
+    let motion = use_media_state(attachment.id, Variant::Animation, plays && kept);
+    let poster = still.url.clone();
+    let moving = motion.url.clone().filter(|_| plays && kept);
     {
         let player = player.clone();
         use_effect_with((moving.clone(), on_screen), move |(moving, on_screen)| {
@@ -213,19 +214,43 @@ pub fn animation_tile(props: &TileProps) -> Html {
         });
     }
     let (width, height) = media::tile_size(attachment.width, attachment.height);
-    let open = props.on_open.reform(|_: MouseEvent| ());
     let word = t("GIF");
-    let loading = moving.is_none()
+    let waiting = moving.is_none()
         && poster.is_none()
         && attachment.id > 0
         && (attachment.has_preview || (plays && kept));
+    // Given up on: every picture this tile asked for ran out of tries. Said,
+    // and a tap tries both again rather than opening (#254).
+    let failed =
+        waiting && (!attachment.has_preview || still.failed) && (!(plays && kept) || motion.failed);
+    let loading = waiting && !failed;
+    let open = if failed {
+        let (still, motion) = (still.retry.clone(), motion.retry.clone());
+        Callback::from(move |_: MouseEvent| {
+            still.emit(());
+            motion.emit(());
+        })
+    } else {
+        props.on_open.reform(|_: MouseEvent| ())
+    };
+    let words = if failed {
+        Media::failure_words().to_string()
+    } else {
+        t1("Open %@", word)
+    };
     html! {
         <button
             ref={frame}
-            class={classes!("tile", "is-animation", props.mine.then_some("on-tint"), loading.then_some("is-loading"))}
+            class={classes!(
+                "tile",
+                "is-animation",
+                props.mine.then_some("on-tint"),
+                loading.then_some("is-loading"),
+                failed.then_some("is-failed"),
+            )}
             style={format!("width:{width:.0}px;aspect-ratio:{width:.0}/{height:.0}")}
             onclick={open}
-            aria-label={t1("Open %@", word)}
+            aria-label={words}
         >
             if let Some(url) = moving {
                 <video
@@ -244,6 +269,9 @@ pub fn animation_tile(props: &TileProps) -> Html {
             } else if let Some(url) = poster {
                 <img src={url} alt={word} draggable="false" />
             }
+            if failed {
+                <span class="media-failed" aria-hidden="true">{ Media::failure_words() }</span>
+            }
             <span class="gif-label" aria-hidden="true">{ word }</span>
         </button>
     }
@@ -261,7 +289,8 @@ pub struct ViewProps {
 pub fn animation_view(props: &ViewProps) -> Html {
     let attachment = &props.attachment;
     let player = use_node_ref();
-    let full = use_media(attachment.id, Variant::Original, true);
+    let whole = use_media_state(attachment.id, Variant::Original, true);
+    let full = whole.url.clone();
     let poster = use_media(attachment.id, Variant::Preview, attachment.has_preview);
     {
         let player = player.clone();
@@ -289,7 +318,7 @@ pub fn animation_view(props: &ViewProps) -> Html {
                 if let Some(poster) = poster {
                     <img src={poster} alt="" draggable="false" />
                 }
-                <p class="viewer-loading is-over">{ t("Loading video…") }</p>
+                { crate::views::viewer::waiting_or_failed(&whole, t("Loading video…")) }
             }
         </div>
     }

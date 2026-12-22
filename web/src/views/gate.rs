@@ -16,6 +16,8 @@
 //! gate says so, with the number of days, before the deadline rather than
 //! after it.
 
+use std::collections::HashSet;
+
 use fc_text::account;
 use gloo_timers::callback::Interval;
 use web_sys::HtmlInputElement;
@@ -47,6 +49,9 @@ pub struct GateProps {
     /// the gate would sit on a screen that is out of date and not say why.
     #[prop_or_default]
     pub failure: Option<String>,
+    /// The invitations being answered: their Join and Decline wait (#254).
+    #[prop_or_default]
+    pub answering: HashSet<i64>,
     pub on_action: Callback<Action>,
     pub on_sign_out: Callback<()>,
 }
@@ -143,14 +148,18 @@ pub fn family_gate(props: &GateProps) -> Html {
                 // (docs/protocol.md, "Several families").
                 { for account.invitations.iter().map(|invitation| {
                     let id = invitation.id;
+                    let busy = props.answering.contains(&id);
                     let join = props.on_action.reform(move |_: MouseEvent| Action::AcceptInvitation { invitation_id: id });
                     let decline = props.on_action.reform(move |_: MouseEvent| Action::DeclineInvitation { invitation_id: id });
                     html! {
                         <div class="banner invitation-banner" role="status" key={id.to_string()}>
                             <span>{ fc_text::families::invited(&invitation.invited_by.display_name, &invitation.family_name) }</span>
                             <span class="row-actions">
-                                <button type="button" onclick={join}>{ t("Join") }</button>
-                                <button type="button" class="link" onclick={decline}>{ t("Decline") }</button>
+                                // Busy while the answer is on its way (#254).
+                                <button type="button" disabled={busy} onclick={join}>{
+                                    if busy { t("Joining…") } else { t("Join") }
+                                }</button>
+                                <button type="button" class="link" disabled={busy} onclick={decline}>{ t("Decline") }</button>
                             </span>
                         </div>
                     }
@@ -695,6 +704,7 @@ mod tests {
             declined: false,
             notice: None,
             failure: None,
+            answering: HashSet::new(),
             on_action: Callback::noop(),
             on_sign_out: Callback::noop(),
         };

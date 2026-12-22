@@ -570,6 +570,26 @@
       "sr-Latn": "Kopiranje teksta nije uspelo.",
       "zh-Hans": "无法复制文本"
     },
+    "Couldn't load. Click to try again.": {
+      "de": "Konnte nicht geladen werden. Zum Wiederholen klicken.",
+      "es": "No se pudo cargar. Haz clic para reintentar.",
+      "fr": "Impossible de charger. Clique pour réessayer.",
+      "ja": "読み込めませんでした。クリックして再試行。",
+      "ru": "Не удалось загрузить. Нажми, чтобы повторить.",
+      "sr": "Није учитано. Кликни да покушаш поново.",
+      "sr-Latn": "Nije učitano. Klikni da pokušaš ponovo.",
+      "zh-Hans": "无法加载。点击以重试。"
+    },
+    "Couldn't load. Tap to try again.": {
+      "de": "Konnte nicht geladen werden. Zum Wiederholen tippen.",
+      "es": "No se pudo cargar. Toca para reintentar.",
+      "fr": "Impossible de charger. Touche pour réessayer.",
+      "ja": "読み込めませんでした。タップして再試行。",
+      "ru": "Не удалось загрузить. Нажми, чтобы повторить.",
+      "sr": "Није учитано. Додирни да покушаш поново.",
+      "sr-Latn": "Nije učitano. Dodirni da pokušaš ponovo.",
+      "zh-Hans": "无法加载。轻点以重试。"
+    },
     "Couldn't move the note.": {
       "de": "Die Notiz konnte nicht verschoben werden.",
       "es": "No se pudo mover la nota.",

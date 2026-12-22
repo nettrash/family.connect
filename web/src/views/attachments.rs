@@ -18,7 +18,7 @@ use web_sys::HtmlAudioElement;
 use yew::prelude::*;
 
 use crate::awake::ScreenAwake;
-use crate::media::{download, use_media, MediaLoader, Variant};
+use crate::media::{download, use_media, use_media_state, Media, MediaLoader, Variant};
 use crate::model::Attachment;
 use crate::views::animation::AnimationTile;
 use crate::views::attach::{phone_like, PLAY_AFTER};
@@ -174,33 +174,54 @@ fn tile(props: &TileProps) -> Html {
         attachment.id,
         source.unwrap_or(Variant::Preview),
     );
-    let url = use_media(
+    let bytes = use_media_state(
         attachment.id,
         source.unwrap_or(Variant::Preview),
         source.is_some() && near,
     );
+    let url = bytes.url.clone();
     let (width, height) = media::tile_size(attachment.width, attachment.height);
     let video = attachment.kind == "video";
-    let open = props.on_open.reform(|_: MouseEvent| ());
     let label = if video { t("Video") } else { t("Photo") };
-    // A spinner only for bytes that are on their way: a video with no poster
+    // Bytes that are on their way, or given up on: a video with no poster
     // has none to wait for, and an outbox id whose bytes a reload took will
     // never have any.
-    let loading = url.is_none() && source.is_some() && attachment.id > 0;
+    let fetched = source.is_some() && attachment.id > 0;
+    // Given up on: said, and a tap tries again rather than opening a viewer
+    // that would wait on the same server (#254). It was a spinner for ever.
+    let failed = fetched && bytes.failed;
+    let loading = fetched && url.is_none() && !failed;
+    let open = if failed {
+        bytes.retry.reform(|_: MouseEvent| ())
+    } else {
+        props.on_open.reform(|_: MouseEvent| ())
+    };
+    let words = if failed {
+        Media::failure_words().to_string()
+    } else {
+        t1("Open %@", &label.to_lowercase())
+    };
     html! {
         <button
             ref={frame}
-            class={classes!("tile", props.mine.then_some("on-tint"), loading.then_some("is-loading"))}
+            class={classes!(
+                "tile",
+                props.mine.then_some("on-tint"),
+                loading.then_some("is-loading"),
+                failed.then_some("is-failed"),
+            )}
             // Its own shape at up to 320 wide, and narrower where the pane
             // is — a thread panel, a phone — without losing the shape.
             style={format!("width:{width:.0}px;aspect-ratio:{width:.0}/{height:.0}")}
             onclick={open}
-            aria-label={t1("Open %@", &label.to_lowercase())}
+            aria-label={words}
         >
             if let Some(url) = url {
                 <img src={url} alt={label} draggable="false" />
             }
-            if video {
+            if failed {
+                <span class="media-failed" aria-hidden="true">{ Media::failure_words() }</span>
+            } else if video {
                 <span class="play" aria-hidden="true">{ "▶" }</span>
             }
         </button>
@@ -1513,5 +1534,136 @@ mod tests {
         assert_eq!(tile_source(&photo(false)), Some(Variant::Original));
         assert_eq!(tile_source(&video(true)), Some(Variant::Preview));
         assert_eq!(tile_source(&video(false)), None);
+    }
+
+    #[derive(Properties, PartialEq)]
+    struct TileHostProps {
+        loader: MediaLoader,
+        attachment: Attachment,
+        on_open: Callback<()>,
+    }
+
+    #[function_component(TileHost)]
+    fn tile_host(props: &TileHostProps) -> Html {
+        html! {
+            <ContextProvider<MediaLoader> context={props.loader.clone()}>
+                <Tile attachment={props.attachment.clone()} mine=false on_open={props.on_open.clone()} />
+            </ContextProvider<MediaLoader>>
+        }
+    }
+
+    /// A photo whose bytes will not come stops spinning and says so, and a
+    /// tap asks once more instead of opening a viewer that would wait on the
+    /// same server (#254). It was a spinner for ever.
+    #[wasm_bindgen_test]
+    async fn a_photo_that_will_not_load_says_so_and_a_tap_tries_again() {
+        use crate::fake_server::{Answer, FakeServer};
+        use crate::media::testing::QuickRetries;
+        use gloo_timers::future::TimeoutFuture;
+        use std::cell::{Cell, RefCell};
+        use std::rc::Rc;
+
+        let _quick = QuickRetries::new(&[10, 10]);
+        let serving = Rc::new(Cell::new(false));
+        let server = {
+            let serving = serving.clone();
+            FakeServer::answering(move |_| {
+                if serving.get() {
+                    Answer::Bytes(200, vec![0x89, b'P', b'N', b'G'], "image/png")
+                } else {
+                    Answer::Nothing
+                }
+            })
+        };
+        let loader = MediaLoader::new(crate::live::Live::new(
+            crate::live::AppState {
+                token: Some("t".into()),
+                ..Default::default()
+            },
+            Rc::new(|| {}),
+        ));
+        let opened = Rc::new(RefCell::new(0));
+        let on_open = {
+            let opened = opened.clone();
+            Callback::from(move |()| *opened.borrow_mut() += 1)
+        };
+        let document = web_sys::window().unwrap().document().unwrap();
+        let root = document.create_element("div").unwrap();
+        document.body().unwrap().append_child(&root).unwrap();
+        let handle = yew::Renderer::<TileHost>::with_root_and_props(
+            root.clone(),
+            TileHostProps {
+                loader,
+                attachment: Attachment {
+                    id: 9801,
+                    kind: "photo".into(),
+                    width: Some(400),
+                    height: Some(300),
+                    ..Attachment::default()
+                },
+                on_open,
+            },
+        )
+        .render();
+        TimeoutFuture::new(30).await;
+        let tile = || -> web_sys::HtmlElement {
+            root.query_selector(".tile")
+                .unwrap()
+                .unwrap()
+                .dyn_into()
+                .unwrap()
+        };
+        let settled = |class: &'static str, wanted: bool| async move {
+            for _ in 0..200 {
+                if tile().class_list().contains(class) == wanted {
+                    return true;
+                }
+                TimeoutFuture::new(10).await;
+            }
+            false
+        };
+
+        assert!(settled("is-failed", true).await, "it gave up");
+        assert!(
+            !tile().class_list().contains("is-loading"),
+            "and stopped spinning"
+        );
+        assert_eq!(
+            tile().get_attribute("aria-label").as_deref(),
+            Some(Media::failure_words())
+        );
+        assert_eq!(
+            tile().text_content().unwrap_or_default(),
+            Media::failure_words()
+        );
+        assert_eq!(
+            server.lines(&["/attachments/9801"]).len(),
+            3,
+            "the first try and the two waits"
+        );
+
+        // The server has it again: one tap fetches it, and opens nothing.
+        serving.set(true);
+        tile().click();
+        assert!(settled("is-failed", false).await, "asked again");
+        for _ in 0..200 {
+            if root.query_selector(".tile img").unwrap().is_some() {
+                break;
+            }
+            TimeoutFuture::new(10).await;
+        }
+        assert!(root.query_selector(".tile img").unwrap().is_some(), "drawn");
+        assert_eq!(
+            server.lines(&["/attachments/9801"]).len(),
+            4,
+            "one more try"
+        );
+        assert_eq!(*opened.borrow(), 0, "the tap that retried opened nothing");
+
+        // Drawn now, so a tap opens it as any photo's does.
+        tile().click();
+        assert_eq!(*opened.borrow(), 1);
+        handle.destroy();
+        root.remove();
     }
 }

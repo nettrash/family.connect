@@ -421,6 +421,7 @@ fn app() -> Html {
                 <FamilyGate
                     {account}
                     declined={store.join_declined}
+                    answering={store.answering.clone()}
                     notice={state.notice.clone()}
                     failure={state.failure.clone()}
                     on_action={on_action.clone()}
@@ -825,6 +826,7 @@ fn families_of(store: &store::Store) -> Families {
             .collect(),
         current: store.current_family_id(),
         invitations: store.invitations.clone(),
+        answering: store.answering.clone(),
         pending: account
             .map(|account| account.pending_join_requests.clone())
             .unwrap_or_default(),

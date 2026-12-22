@@ -2697,6 +2697,9 @@ impl Actions {
                 sync::show_family(&live, session, family_id);
             }
             Action::AcceptInvitation { invitation_id } => {
+                if !this.start_answering(session, invitation_id) {
+                    return;
+                }
                 spawn_local(async move {
                     match api::accept_invitation(&token, invitation_id).await {
                         // In, and shown: its chats, board and roster come
@@ -2714,6 +2717,9 @@ impl Actions {
                 });
             }
             Action::DeclineInvitation { invitation_id } => {
+                if !this.start_answering(session, invitation_id) {
+                    return;
+                }
                 spawn_local(async move {
                     match api::decline_invitation(&token, invitation_id).await {
                         Ok(()) => {
@@ -2765,12 +2771,30 @@ impl Actions {
         }
     }
 
+    /// Mark an invitation as being answered, unless it already is: false
+    /// then, and the click does nothing (#254). A second Join while the first
+    /// was on its way was a second accept. The server refused it as
+    /// `invitation_not_pending`, which put "This invitation is no longer
+    /// available." on the bar right after the first had joined. Join then
+    /// Decline sent both. Cleared when the invitation goes
+    /// (`Store::remove_invitation`) or the answer is refused.
+    fn start_answering(&self, session: u64, invitation_id: i64) -> bool {
+        self.live
+            .update(session, |state| state.store.answering.insert(invitation_id))
+            == Some(true)
+    }
+
     /// An invitation that could not be answered. `invitation_not_pending`
     /// is one gone already — withdrawn, lapsed, or answered on another
     /// device — and goes from here too, with a word; the rest are said on
     /// the bar, and leave it waiting (docs/protocol.md, "Several
     /// families": `family_full` and `too_many_families` leave it PENDING).
     fn invitation_refused(&self, session: u64, invitation_id: i64, error: &ApiError) {
+        // Answerable again: `family_full` and `too_many_families` leave it
+        // waiting, and Join may work later.
+        self.live.update(session, |state| {
+            state.store.answering.remove(&invitation_id);
+        });
         if *error == ApiError::Unauthorized {
             expiry(&self.live, session, &self.sign_out)();
             return;
@@ -5554,5 +5578,54 @@ mod tests {
             "this tab no longer believes it agreed"
         );
         assert!(actions.live.read(|state| state.failure.is_some()));
+    }
+
+    /// Join, clicked twice, is one request (#254). The second accept was
+    /// refused as `invitation_not_pending`, which put "This invitation is no
+    /// longer available." on the bar right after the first had joined; and
+    /// Decline clicked while Join was on its way sent both. A refusal that
+    /// leaves the invitation waiting makes it answerable again.
+    #[wasm_bindgen_test]
+    async fn an_invitation_is_answered_once_however_often_it_is_clicked() {
+        use crate::fake_server::{Answer, FakeServer};
+
+        let server = FakeServer::answering(|asked| match asked.path.as_str() {
+            "/invitations/5/accept" => Answer::refusal(409, "family_full"),
+            _ => Answer::refusal(404, "not_found"),
+        });
+        let actions = actions();
+        let answering = |actions: &Actions| {
+            actions
+                .live
+                .read(|state| state.store.answering.contains(&5))
+        };
+        let answered = |actions: &Actions| {
+            let actions = actions.clone();
+            async move {
+                for _ in 0..200 {
+                    if !answering(&actions) {
+                        return;
+                    }
+                    gloo_timers::future::TimeoutFuture::new(10).await;
+                }
+            }
+        };
+
+        actions.handle(Action::AcceptInvitation { invitation_id: 5 });
+        assert!(answering(&actions), "busy while the answer is on its way");
+        actions.handle(Action::AcceptInvitation { invitation_id: 5 });
+        actions.handle(Action::DeclineInvitation { invitation_id: 5 });
+        answered(&actions).await;
+        assert!(!answering(&actions), "the refusal ends it");
+        assert_eq!(
+            server.lines(&["/invitations/"]),
+            vec!["POST /invitations/5/accept".to_string()],
+            "one request for three clicks"
+        );
+
+        // `family_full` leaves the invitation waiting: Join may be tried again.
+        actions.handle(Action::AcceptInvitation { invitation_id: 5 });
+        answered(&actions).await;
+        assert_eq!(server.lines(&["/invitations/"]).len(), 2);
     }
 }
