@@ -712,6 +712,13 @@ impl MainWindow {
         section.add(adw::ShortcutsItem::new(say.get("Main Menu"), "F10"));
         let dialog = adw::ShortcutsDialog::new();
         dialog.add(section);
+        for (title, items) in key_sections(say.as_ref()) {
+            let section = adw::ShortcutsSection::new(Some(title));
+            for (name, accelerators) in items {
+                section.add(adw::ShortcutsItem::new(name, &accelerators));
+            }
+            dialog.add(section);
+        }
         dialog.present(Some(&self.window));
     }
 
@@ -854,6 +861,63 @@ fn no_conversation(shell: &Shell) -> gtk::Widget {
         .description(say.get("Pick a chat from the sidebar."))
         .build()
         .upcast()
+}
+
+/// The Keyboard Shortcuts dialog's other sections (#137 l11): the keys the app handles outside
+/// its actions, by where they work. Each item is a name and its accelerators in
+/// `gtk_accelerator_parse`'s spelling, alternatives separated by a space. The self-test parses
+/// every one.
+pub fn key_sections(say: &dyn StringCatalog) -> Vec<(&str, Vec<(&str, String)>)> {
+    fn owned<'a>(items: &[(&'a str, &str)]) -> Vec<(&'a str, String)> {
+        items
+            .iter()
+            .map(|(name, accelerators)| (*name, (*accelerators).to_string()))
+            .collect()
+    }
+    let mut messages = owned(&[
+        // Enter on its own sends; with Shift, Ctrl or Alt it is a new line (`new_line_keys`).
+        (say.get("Send"), "Return"),
+        (
+            say.get("New Line"),
+            "<Shift>Return <Control>Return <Alt>Return",
+        ),
+    ]);
+    messages.push((
+        say.get("Paste Attachment"),
+        actions::PASTE_ATTACHMENT.accels.join(" "),
+    ));
+    messages.extend(owned(&[
+        // The composer's Escape: the suggestions, a recording, an edit, a reply (`composer::keys`).
+        (say.get("Cancel Reply or Edit"), "Escape"),
+        // Once a message has focus (`timeline`).
+        (say.get("Move Between Messages"), "Up Down"),
+        // On a chat, a message, the microphone, a note or a member.
+        (say.get("Context Menu"), "<Shift>F10 Menu"),
+    ]));
+    vec![
+        (say.get("Messages"), messages),
+        // A focused note moves; with Shift, five times as far (`board::wall`).
+        (
+            say.get("Board"),
+            owned(&[(say.get("Move Note"), "Left Right Up Down")]),
+        ),
+        // The viewer's own keys (`viewer`).
+        (
+            say.get("Photos and Videos"),
+            owned(&[
+                (say.get("Previous"), "Left"),
+                (say.get("Next"), "Right"),
+                (say.get("Zoom In"), "<Control>plus"),
+                (say.get("Zoom Out"), "<Control>minus"),
+                (say.get("Actual Size"), "<Control>0"),
+                (say.get("Copy Image"), "<Control>c"),
+                (say.get("Save"), "<Control>s"),
+                (say.get("Play or Pause"), "space"),
+                (say.get("Full Screen"), "F11"),
+                (say.get("Close"), "Escape"),
+            ]),
+        ),
+    ]
 }
 
 #[cfg(test)]

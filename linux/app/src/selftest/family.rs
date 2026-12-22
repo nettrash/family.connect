@@ -121,6 +121,58 @@ pub async fn run(h: &Harness) {
     h.sleep(Duration::from_millis(900)).await;
     h.screenshot("dialog").await;
 
+    // ---- a member row opens its menu itself (#137 l8) -------------------------------------------------
+    // The button is named for what it does; a secondary click on the row and Shift+F10 on the
+    // focused row open its menu.
+    let gina_row = open
+        .member_rows
+        .borrow()
+        .iter()
+        .find(|(id, _)| *id == gina)
+        .map(|(_, row)| row.clone());
+    let gina_button = gina_row
+        .as_ref()
+        .and_then(|row| find::<gtk::MenuButton>(row, |_| true));
+    let named = gina_button
+        .as_ref()
+        .and_then(|button| button.tooltip_text())
+        .map(|text| text.to_string());
+    let menu_shown = || {
+        gina_button
+            .as_ref()
+            .and_then(|button| button.popover())
+            .is_some_and(|popover| popover.is_visible())
+    };
+    let (mut by_click, mut by_key) = (false, false);
+    if let (Some(row), Some(button)) = (&gina_row, &gina_button)
+        && h.input()
+    {
+        h.focus(&window).await;
+        // Focus scrolls the row into view: the roster sits below the console's sections.
+        row.grab_focus();
+        h.sleep(Duration::from_millis(400)).await;
+        let (w, hgt) = (f64::from(row.width()), f64::from(row.height()));
+        if let Some((x, y)) = h.screen_point(&window, row, w / 3.0, hgt / 2.0).await {
+            let (x, y) = (x.to_string(), y.to_string());
+            h.xdotool(&["mousemove", "--sync", &x, &y, "click", "3"])
+                .await;
+            by_click = h.wait_until(Duration::from_secs(3), &menu_shown).await;
+        }
+        h.screenshot("member-menu").await;
+        button.popdown();
+        h.sleep(Duration::from_millis(300)).await;
+        row.grab_focus();
+        h.key("shift+F10").await;
+        by_key = h.wait_until(Duration::from_secs(3), &menu_shown).await;
+        button.popdown();
+        h.sleep(Duration::from_millis(300)).await;
+    }
+    h.check(
+        "member_row_opens_its_menu",
+        named.as_deref() == Some("Member actions") && (!h.input() || (by_click && by_key)),
+        format!("button {named:?}; secondary click {by_click}, Shift+F10 {by_key}"),
+    );
+
     // ---- Invite…: the other family's members, one invited -------------------------------------------
     let picker = open.invite_picker();
     h.sleep(Duration::from_millis(300)).await;

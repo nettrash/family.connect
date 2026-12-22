@@ -1655,6 +1655,15 @@ pub async fn run(h: &Harness) {
         format!("asked {question:?}, page {:?}", main.page()),
     );
     h.screenshot("signed-out").await;
+    // Escape closes Settings, as it closes every dialog of the app (#137 l10).
+    if h.input() {
+        h.focus(&open.window.clone().upcast()).await;
+        h.key("Escape").await;
+        let closed = h
+            .wait_until(Duration::from_secs(5), || !open.window.is_visible())
+            .await;
+        h.check("escape_closes", closed, "");
+    }
     open.window.close();
 
     shell.tray.install(old_tray);
