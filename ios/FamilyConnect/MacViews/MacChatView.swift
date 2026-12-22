@@ -45,7 +45,10 @@ struct MacChatView: View {
     /// item here is disabled and no sheet opens over it.
     @Environment(VideoMessagePresenter.self) private var videoRecorder: VideoMessagePresenter?
     @State private var selectedChatID: Int64?
-    @State private var showingFamily = false
+    /// File ▸ New Chat ⌘N and New Group ⇧⌘N (#137 m8), and the toolbar's
+    /// New Group: the sheets that start a conversation in this window.
+    @State private var showsNewChat = false
+    @State private var showsNewGroup = false
     /// Files were shared into the app and are waiting for a chat: the
     /// picker sheet is up. See ShareImport.
     @State private var showsShareTarget = false
@@ -129,22 +132,29 @@ struct MacChatView: View {
                     FamilyPlanBanner()
                 }
             }
-            .safeAreaInset(edge: .bottom) {
-                ConnectionBanner()
-                    .padding(.bottom, 8)
-            }
         } detail: {
-            if let selectedChatID, listedChats.contains(where: { $0.chatID == selectedChatID }) {
-                MacConversationView(chatID: selectedChatID)
-                    // Rebuild cleanly when the selection moves: the thread
-                    // holds per-chat state (draft, scroll, reply) that must
-                    // not leak from one conversation into the next.
-                    .id(selectedChatID)
-            } else {
-                ContentUnavailableView(
-                    "No conversation selected",
-                    systemImage: "bubble.left.and.bubble.right",
-                    description: Text("Pick a chat from the sidebar."))
+            Group {
+                if let selectedChatID, listedChats.contains(where: { $0.chatID == selectedChatID }) {
+                    MacConversationView(chatID: selectedChatID)
+                        // Rebuild cleanly when the selection moves: the thread
+                        // holds per-chat state (draft, scroll, reply) that must
+                        // not leak from one conversation into the next.
+                        .id(selectedChatID)
+                } else {
+                    ContentUnavailableView(
+                        "No conversation selected",
+                        systemImage: "bubble.left.and.bubble.right",
+                        description: Text("Pick a chat from the sidebar."))
+                }
+            }
+            // "Connecting…" / "Offline" on the DETAIL column, top edge — the
+            // iPad's place (ChatListView), for the iPad's reason (#137 m11).
+            // At the foot of the sidebar it went away with the sidebar, so
+            // a window with the sidebar hidden said nothing while messages
+            // sat in Sending. A chat in its own window draws its own
+            // (MacConversationView).
+            .safeAreaInset(edge: .top) {
+                ConnectionBanner()
             }
         }
         .navigationTitle(session.family?.name ?? String(localized: "Family"))
@@ -200,21 +210,28 @@ struct MacChatView: View {
                 }
             }
             ToolbarItem {
-                // A new group (docs/protocol.md, "Groups", 2026-10-22): the
-                // Mac's door to what the phone offers in its New Chat sheet.
-                // Its own view with its own sheet; the group it creates is
-                // selected, as a chat opened from the Family sheet is.
-                NewGroupToolbarButton { selectedChatID = $0 }
-                    .disabled(recorderOpen)
+                // A new group (docs/protocol.md, "Groups", 2026-10-22) — also
+                // File ▸ New Group ⇧⌘N and a row of File ▸ New Chat. The
+                // group it creates is selected, as a chat opened from the
+                // Family window is.
+                Button {
+                    showsNewGroup = true
+                } label: {
+                    Label("New Group", systemImage: "person.3")
+                }
+                .help(Text("New Group"))
+                .disabled(recorderOpen)
             }
             ToolbarItem {
                 Button {
-                    showingFamily = true
+                    openWindow(id: MacWindow.family)
                 } label: {
                     Label("Family", systemImage: "person.2")
                 }
                 .help("Members, invites and direct chats")
-                // Its sheet would change `selectedChatID` under the recorder.
+                // Its Message would move `selectedChatID` under the recorder
+                // (the route waits for it, but the door stays shut like the
+                // others here).
                 .disabled(recorderOpen)
             }
             ToolbarItem {
@@ -227,8 +244,13 @@ struct MacChatView: View {
                 .disabled(recorderOpen)
             }
         }
-        .sheet(isPresented: $showingFamily) {
-            MacFamilyView(onOpenChat: { selectedChatID = $0 })
+        // The phone's New Chat picker (#137 m8), and New Group — the
+        // conversation either makes is selected here.
+        .sheet(isPresented: $showsNewChat) {
+            NewChatView { selectedChatID = $0 }
+        }
+        .sheet(isPresented: $showsNewGroup) {
+            NewGroupView { selectedChatID = $0 }
         }
         .familyDoorSheets(showsNewFamily: $showsNewFamily, showsJoinAnother: $showsJoinAnother)
         .alert(
@@ -266,6 +288,10 @@ struct MacChatView: View {
         .onReceive(NotificationCenter.default.publisher(for: .macRequestResync)) { _ in
             Task { await coordinator.activate() }
         }
+        // ⌘N and ⇧⌘N from the menu bar, chosen in whichever window was key.
+        .onChange(of: MacMainWindowRequests.shared.pending) { _, _ in
+            takeWindowRequest()
+        }
         .onAppear {
             // Open something rather than an empty pane: the family chat is
             // the one every member has. Selecting it does NOT read it — the
@@ -274,6 +300,7 @@ struct MacChatView: View {
             // window from quietly clearing the family chat's badge.
             if selectedChatID == nil { selectedChatID = listedChats.first?.chatID }
             consumePendingRoute() // clicked before this window existed
+            takeWindowRequest() // ⌘N chosen while no main window was open
             if session.pendingShareImport != nil { showsShareTarget = true }
             #if DEBUG
             // The Mac App Store capture opens ONE screen per launch, named
@@ -282,7 +309,7 @@ struct MacChatView: View {
             // given it. The chat-level screens — the thread chain and the
             // open polls — belong to MacConversationView and are set there.
             switch MacScreenshotRoute.requested {
-            case .family: showingFamily = true
+            case .family: openWindow(id: MacWindow.family)
             case .board: openWindow(id: MacWindow.board)
             case .settings: openSettings()
             case .thread, .polls, .none: break
@@ -297,20 +324,21 @@ struct MacChatView: View {
         .onChange(of: recorderOpen) { _, open in
             guard !open else { return }
             consumePendingRoute()
+            takeWindowRequest()
             if session.pendingShareImport != nil {
-                showingFamily = false
+                showsNewChat = false
                 showsShareTarget = true
             }
         }
         .onChange(of: session.pendingShareImport) { _, pending in
-            // A share arrived while the app is up: the Family sheet steps
-            // aside so the picker is what the person sees. Settings is no
-            // longer among them — it is a window now, and a window is not
-            // something this view may close on somebody's behalf. It also
-            // does not need to be: it is not covering this window, and the
-            // share URL brings this one to the front.
+            // A share arrived while the app is up: New Chat steps aside so
+            // the picker is what the person sees — it holds nothing typed.
+            // Settings and Family are not among them — they are windows,
+            // and a window is not something this view may close on
+            // somebody's behalf. They also do not need to be: neither covers
+            // this window, and the share URL brings this one to the front.
             guard pending != nil, !recorderOpen else { return }
-            showingFamily = false
+            showsNewChat = false
             showsShareTarget = true
         }
         // A switch to another family lands here too: the open chat is not in
@@ -333,9 +361,8 @@ struct MacChatView: View {
         guard !recorderOpen else { return }
         guard let route = session.pendingPushRoute else { return }
         session.pendingPushRoute = nil
-        // Settings is not cleared here for the reason the share handler
-        // above gives: it stopped being a sheet on this window.
-        showingFamily = false
+        // Settings and Family are not closed here for the reason the share
+        // handler above gives: they are windows, not sheets on this one.
         switch route {
         case .chat(let chatID):
             // No local-existence check, the phone's reasoning: after a
@@ -346,15 +373,15 @@ struct MacChatView: View {
             openWindow(id: MacWindow.board)
             markBoardSeen()
         case .joinRequests:
-            // Pending requests live inside the Family sheet on the Mac.
+            // Pending requests live inside the Family window on the Mac.
             // Owner-only; a member who somehow gets this push stays put.
             guard session.isOwner else { return }
-            showingFamily = true
+            openWindow(id: MacWindow.family)
         case .reports:
             // The Mac's report inbox is a section of the same Family
-            // sheet, so this is the same destination.
+            // window, so this is the same destination.
             guard session.isOwner else { return }
-            showingFamily = true
+            openWindow(id: MacWindow.family)
         case .invitations, .familyPlan:
             // Answered from the sidebar's header, which is already on screen
             // — as is a paid family's deadline banner, in the family the
@@ -366,6 +393,22 @@ struct MacChatView: View {
     }
 
     private var recorderOpen: Bool { videoRecorder?.isOpen ?? false }
+
+    /// File ▸ New Chat or New Group (#137 m8), taken when this window can
+    /// show it: never under its recorder (taken when that closes), and never
+    /// over a sheet already up — a second sheet would not open, and the one
+    /// up is what the person is in the middle of, so the request goes.
+    private func takeWindowRequest() {
+        guard !recorderOpen, MacMainWindowRequests.shared.pending != nil else { return }
+        let request = MacMainWindowRequests.shared.take()
+        guard !(showsNewChat || showsNewGroup || showsShareTarget || showsNewFamily || showsJoinAnother)
+        else { return }
+        switch request {
+        case .newChat: showsNewChat = true
+        case .newGroup: showsNewGroup = true
+        case nil: break
+        }
+    }
 
     private var newNoteCount: Int {
         BoardBadge.unreadCount(
@@ -445,25 +488,6 @@ struct MacChatView: View {
 
     private func openInWindow(_ chatID: Int64) {
         openWindow(id: MacWindow.conversation, value: chatID)
-    }
-}
-
-/// The toolbar's New Group button and the sheet it opens.
-private struct NewGroupToolbarButton: View {
-    let onCreate: (Int64) -> Void
-
-    @State private var showsNewGroup = false
-
-    var body: some View {
-        Button {
-            showsNewGroup = true
-        } label: {
-            Label("New Group", systemImage: "person.3")
-        }
-        .help(Text("New Group"))
-        .sheet(isPresented: $showsNewGroup) {
-            NewGroupView(onCreate: onCreate)
-        }
     }
 }
 

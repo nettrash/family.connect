@@ -84,6 +84,9 @@ struct MacConversationView: View {
     @State private var showsOpenPolls = false
     /// The chain open on its own sheet (docs/protocol.md, "Threads").
     @State private var threadTarget: ThreadTarget?
+    /// This conversation's size, which the thread sheet takes its own from
+    /// (#137 m14, MacSheetSize.thread).
+    @State private var conversationSize: CGSize = .zero
     @State private var isSending = false
     /// The one line this composer uses to say what it is doing or what
     /// went wrong.
@@ -580,9 +583,18 @@ struct MacConversationView: View {
             composer
                 .hiddenWhileRecorderOpen(recorderOpen)
         }
+        // "Connecting…" / "Offline" in a chat's own window, top edge (#137
+        // m11): the main window draws it over its detail column, and a
+        // window of one chat has no sidebar or detail of anybody else's.
+        .safeAreaInset(edge: .top) {
+            if isStandalone {
+                ConnectionBanner()
+            }
+        }
         // Narrower than this and a balloon has nowhere to go; the split
         // view honours it too, so the sidebar cannot squeeze the thread.
         .frame(minWidth: 420, minHeight: 320)
+        .onGeometryChange(for: CGSize.self) { $0.size } action: { conversationSize = $0 }
         // Files dragged onto the window, which on a Mac is how people move
         // a file into a conversation. The WHOLE window is the target — the
         // thread and the composer both — because the composer is one line
@@ -759,6 +771,11 @@ struct MacConversationView: View {
                 threadTarget = nil
                 show(chatID: chatID)
             }
+            // As big as the window it hangs from allows (#137 m14) — it was
+            // a fixed 520x600 a long reply or a photo could not open out of.
+            .frame(
+                width: MacSheetSize.thread(in: conversationSize).width,
+                height: MacSheetSize.thread(in: conversationSize).height)
         }
         // Presence is ONE value and a Mac can have several conversation
         // windows, so ownership has to be explicit: the frontmost window

@@ -104,16 +104,34 @@ struct LaunchWindowBackstopTests {
         return item
     }
 
-    @Test("⌘N is found however deep the submenu, and whatever it is called")
+    /// The File menu as `MacFileCommands` makes it (#137 m8): New Chat on
+    /// ⌘N, New Group on ⇧⌘N, New Window on ⌥⌘N.
+    private func fileMenu() -> NSMenuItem {
+        let file = NSMenuItem(title: "Datei", action: nil, keyEquivalent: "")
+        file.submenu = menu([
+            item("Neuer Chat", key: "n"),
+            item("Neue Gruppe", key: "n", modifiers: [.command, .shift]),
+            item("Neues Fenster", key: "n", modifiers: [.command, .option]),
+            item("Schließen", key: "w"),
+        ])
+        return file
+    }
+
+    @Test("⌥⌘N is found however deep the submenu, and whatever it is called")
     func findsNewWindowItem() {
         // Matched by shortcut, not by title: this app is localized into nine
         // languages and SwiftUI's action selector is private.
-        let file = NSMenuItem(title: "Datei", action: nil, keyEquivalent: "")
-        let submenu = menu([item("Neues Fenster", key: "n"), item("Schließen", key: "w")])
-        file.submenu = submenu
-        let root = menu([NSMenuItem(title: "App", action: nil, keyEquivalent: ""), file])
+        let root = menu([NSMenuItem(title: "App", action: nil, keyEquivalent: ""), fileMenu()])
 
         #expect(LaunchWindowBackstop.newWindowMenuItem(in: root)?.title == "Neues Fenster")
+    }
+
+    @Test("⌘N is New Chat now, and New Chat is never taken for New Window")
+    func newChatIsNotTheDoor() {
+        // Pressing New Chat from the backstop would open no window at all:
+        // it asks a main window that is not there.
+        let root = menu([item("Neuer Chat", key: "n")])
+        #expect(LaunchWindowBackstop.newWindowMenuItem(in: root) == nil)
     }
 
     @Test("the menu bar icon finds Settings… by ⌘, the same way, and not ⌘N for it")
@@ -122,32 +140,39 @@ struct LaunchWindowBackstopTests {
         // the icon's Settings… presses the app menu's own item.
         let app = NSMenuItem(title: "Family Connect", action: nil, keyEquivalent: "")
         app.submenu = menu([item("Einstellungen …", key: ","), item("Family Connect beenden", key: "q")])
-        let file = NSMenuItem(title: "Datei", action: nil, keyEquivalent: "")
-        file.submenu = menu([item("Neues Fenster", key: "n")])
-        let root = menu([app, file])
+        let root = menu([app, fileMenu()])
 
         #expect(LaunchWindowBackstop.commandItem(key: ",", in: root)?.title == "Einstellungen …")
-        #expect(LaunchWindowBackstop.commandItem(key: "n", in: root)?.title == "Neues Fenster")
+        #expect(LaunchWindowBackstop.commandItem(key: "n", in: root)?.title == "Neuer Chat")
+        #expect(
+            LaunchWindowBackstop.commandItem(key: "n", modifiers: [.command, .option], in: root)?.title
+                == "Neues Fenster")
         #expect(LaunchWindowBackstop.commandItem(key: ",", in: nil) == nil)
     }
 
-    @Test("a shortcut with extra modifiers is a different command")
+    @Test("a shortcut with other modifiers is a different command")
     func ignoresOtherModifiers() {
-        let root = menu([item("New Window in Tab", key: "n", modifiers: [.command, .shift])])
+        let root = menu([
+            item("New Window in Tab", key: "n", modifiers: [.command, .shift]),
+            item("New Private Window", key: "n", modifiers: [.command, .option, .shift]),
+        ])
         #expect(LaunchWindowBackstop.newWindowMenuItem(in: root) == nil)
     }
 
     @Test("an item with no action cannot open anything")
     func ignoresActionlessItem() {
-        let root = menu([item("New Window", key: "n", action: nil)])
+        let root = menu([item("New Window", key: "n", modifiers: [.command, .option], action: nil)])
         #expect(LaunchWindowBackstop.newWindowMenuItem(in: root) == nil)
     }
 
-    @Test("two ⌘N items mean the shortcut no longer names one command")
+    @Test("two ⌥⌘N items mean the shortcut no longer names one command")
     func refusesToGuessBetweenTwo() {
         // Better to fall through to the LaunchServices reopen than to fire
         // whichever command happened to be added first.
-        let root = menu([item("New Window", key: "n"), item("New Note", key: "n")])
+        let root = menu([
+            item("New Window", key: "n", modifiers: [.command, .option]),
+            item("New Note", key: "n", modifiers: [.command, .option]),
+        ])
         #expect(LaunchWindowBackstop.newWindowMenuItem(in: root) == nil)
     }
 

@@ -6,11 +6,15 @@
 //  invite code and the assistant's two family settings — plus starting a
 //  direct chat with any of them.
 //
-//  One sheet rather than the phone's two screens (New Chat, Manage
-//  Family). On a phone those are separate destinations because a phone
-//  shows one thing at a time; in a window there is room for the roster
-//  and the owner's controls together, and starting a chat with somebody
-//  is the same gesture as looking at them.
+//  One window rather than the phone's Manage Family screen and its sheets:
+//  in a window there is room for the roster and the owner's controls
+//  together, and starting a chat with somebody is the same gesture as
+//  looking at them. (File ▸ New Chat ⌘N is the quicker door to the same
+//  chats, as on the phone — #137 m8.)
+//
+//  A WINDOW, not the 520x520 sheet it was (#137 m13): a macOS sheet cannot
+//  be resized by the person using it, and this one holds up to ten
+//  sections. MacFamilyWindow is the scene's half.
 //
 //  Owner-only controls are HIDDEN rather than disabled for members, which
 //  is what the phone does — a greyed-out row invites a tap that will never
@@ -113,18 +117,21 @@ struct MacFamilyView: View {
                     .padding(.horizontal, 12)
                     .padding(.top, 8)
             }
-            Divider()
-            HStack {
-                if busy { ProgressView().controlSize(.small) }
-                Spacer()
-                Button("Done") { dismiss() }
-                    .keyboardShortcut(.defaultAction)
+            // A window closes by its own button and ⌘W; only the work in
+            // flight is left for the foot.
+            if busy {
+                Divider()
+                HStack {
+                    ProgressView().controlSize(.small)
+                    Spacer()
+                }
+                .padding(12)
             }
-            .padding(12)
         }
-        .frame(width: 520, height: 520)
-        // Esc closes the sheet too; Return was the only key bound.
-        .onExitCommand { dismiss() }
+        // Never smaller than the sheets it opens are sized to fit.
+        .frame(
+            minWidth: MacSheetSize.familyWindow.width, maxWidth: .infinity,
+            minHeight: MacSheetSize.familyWindow.height, maxHeight: .infinity)
         .confirmationDialog(
             Text("Remove \(removingName) from the family?", comment: "Asks the owner to confirm removing a member; %@ is their display name."),
             isPresented: $confirmRemove,
@@ -169,7 +176,7 @@ struct MacFamilyView: View {
         }
     }
 
-    /// The family, named, with a count — a roster sheet that opens with
+    /// The family, named, with a count — a roster window that opens with
     /// "Members" and nothing else could be anybody's.
     private var header: some View {
         HStack(spacing: 12) {
@@ -646,8 +653,10 @@ struct MacFamilyView: View {
         run { [userID = member.userID] in
             let chat = try await coordinator.api.createDirectChat(userID: userID)
             // The chat may be new to this device; make sure it is in the
-            // store before the window tries to select it.
+            // store before the main window tries to select it.
             await coordinator.resync()
+            // Closes this window, as the sheet closed: the person asked for
+            // the chat, and it opens in the main window.
             dismiss()
             onOpenChat(chat.id)
         }
@@ -704,6 +713,42 @@ struct MacFamilyView: View {
                 try await work()
             } catch {
                 errorText = String(localized: "That didn't work. Try again.")
+            }
+        }
+    }
+}
+
+/// The Family window's contents (#137 m13). The view is rebuilt for each
+/// family, so a switch never leaves one family's requests, reports or
+/// invite code on another's window; and the window closes when the account
+/// leaves its families or signs out, rather than showing a roster that is
+/// no longer anybody's. While the app is still starting — a window restored
+/// at launch — it waits.
+struct MacFamilyWindow: View {
+    @Environment(AppSession.self) private var session
+    @Environment(\.dismissWindow) private var dismissWindow
+
+    var body: some View {
+        Group {
+            if session.phase == .active {
+                MacFamilyView { chatID in
+                    // The main window's selection, as a notification's route
+                    // moves it, and that window in front: this one was not
+                    // over it (MacChatView.consumePendingRoute).
+                    session.pendingPushRoute = .chat(chatID)
+                    MacMenuBar.shared.showMainWindow()
+                }
+                .id(session.currentFamilyID)
+            } else {
+                ProgressView()
+                    .frame(
+                        minWidth: MacSheetSize.familyWindow.width, maxWidth: .infinity,
+                        minHeight: MacSheetSize.familyWindow.height, maxHeight: .infinity)
+            }
+        }
+        .onChange(of: session.phase, initial: true) { _, phase in
+            if phase != .active && phase != .booting {
+                dismissWindow(id: MacWindow.family)
             }
         }
     }

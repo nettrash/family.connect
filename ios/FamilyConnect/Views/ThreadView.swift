@@ -19,7 +19,8 @@
 //  drift.
 //
 //  A SHEET EVERYWHERE, like the open polls: a list of messages reads the
-//  same at any width.
+//  same at any width. On the Mac it is as big as the conversation it hangs
+//  from (MacSheetSize.thread), since a sheet there cannot be resized.
 //
 //  Android counterpart: ui/thread/ThreadScreen.kt
 //
@@ -171,9 +172,8 @@ struct ThreadView: View {
                     }
                 }
         }
-        #if os(macOS)
-        .frame(width: 520, height: 600)
-        #endif
+        // The Mac's size is its presenter's (MacConversationView): the
+        // window it hangs from decides it (#137 m14).
         .task {
             loadFailed = !(await coordinator.loadThread(chatID: chatID, rootID: rootID))
             isLoading = false

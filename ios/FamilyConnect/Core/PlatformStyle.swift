@@ -236,8 +236,9 @@ extension View {
 ///
 /// - **Settings** is pinned `minWidth 460 / minHeight 420` and opens at 460x530
 ///   (`MacSettingsView`, `FamilyConnectApp`), so its sheets fit inside 460x420.
-/// - **MacFamilyView** is itself a 520x520 sheet on the main window and does
-///   not resize, so the two sheets the roster opens have more room.
+/// - **MacFamilyView** is a window that can be made no smaller than 520x520
+///   (``familyWindow``, #137 m13), so the two sheets the roster opens have
+///   more room.
 ///
 /// Widths are chosen against MEASURED grouped intrinsic widths across the nine
 /// shipped languages: zh-Hans 279, sr-Latn 351, en 389, sr 399, fr 405, ja 409,
@@ -277,8 +278,11 @@ enum MacSheetSize {
 
     /// New Group (#107) — a name field over the family's members, ticked.
     /// Hangs from the main window, whose thread alone is at least 420pt
-    /// wide beside a 240pt sidebar, so it has the roster sheet's room.
+    /// wide beside a 240pt sidebar, so it has the Family window's room.
     static let newGroup = CGSize(width: 440, height: 520)
+    /// File ▸ New Chat (#137 m8) — the phone's picker: New Group over the
+    /// family's members. The main window's, with New Group's room.
+    static let newChat = CGSize(width: 440, height: 520)
     /// Group Info (#107) — the members with the admin's controls, and the
     /// rename / add / leave / delete rows under them. Also opened from a
     /// conversation's own window; its list scrolls when that is short.
@@ -291,8 +295,35 @@ enum MacSheetSize {
     static let subscription = CGSize(width: 440, height: 415)
 
     /// What each sheet's parent offers at its SMALLEST, which is the size the
-    /// sheet actually has to fit: Settings is resizable down to its minimum,
-    /// and the roster sheet is not resizable at all.
+    /// sheet actually has to fit: Settings and the Family window are both
+    /// resizable down to these, and MacFamilyView takes its minimum from here.
     static let settingsWindow = CGSize(width: 460, height: 420)
-    static let rosterSheet = CGSize(width: 520, height: 520)
+    static let familyWindow = CGSize(width: 520, height: 520)
+
+    /// The thread sheet's frame (#137 m14) at its smallest — the fixed frame
+    /// it had. Like every NavigationStack sheet here, its Done bar is drawn
+    /// ``actionBar`` below the frame.
+    static let leastThread = CGSize(width: 520, height: 600)
+    /// Wider than this and a line of a reply is too long to read.
+    static let widestThread: CGFloat = 900
+    /// What the thread sheet leaves of its window: the window's edges stay
+    /// in sight around it, so it reads as hanging from that window.
+    static let threadMargin = CGSize(width: 80, height: 40)
+
+    /// The thread sheet's FRAME inside a conversation of `container` size;
+    /// with its Done bar, the sheet as drawn leaves ``threadMargin`` of the
+    /// conversation in sight.
+    ///
+    /// A sheet cannot be resized by the person using it (measured again for
+    /// #137 on macOS 27.2: not with a flexible frame, not with
+    /// `presentationSizing`), so the thread takes its size from the window it
+    /// hangs from — a thread opened in a big window is a big sheet, and one
+    /// opened in a small window is no smaller than it always was. It stays a
+    /// sheet rather than a window of its own because it is that
+    /// conversation's: its composer, its presence, its reads.
+    static func thread(in container: CGSize) -> CGSize {
+        CGSize(
+            width: max(leastThread.width, min(container.width - threadMargin.width, widestThread)),
+            height: max(leastThread.height, container.height - threadMargin.height - actionBar))
+    }
 }

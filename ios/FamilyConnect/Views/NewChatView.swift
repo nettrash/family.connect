@@ -13,9 +13,10 @@
 //  the phone and the iPad start every conversation. A group it creates
 //  opens the same way a direct chat does.
 //
-
-// iOS only — the Mac has its own views (MacViews/).
-#if os(iOS)
+//  The Mac's too, as File ▸ New Chat ⌘N (#137 m8): before it a Mac started
+//  a chat only from the Family window's roster, and ⌘N opened a second main
+//  window. The same picker on both, so the same people are left out of it.
+//
 
 import SwiftData
 import SwiftUI
@@ -64,6 +65,11 @@ struct NewChatView: View {
                             } label: {
                                 Label("New Group", systemImage: "person.3")
                             }
+                            #if os(macOS)
+                            // A row, drawn in the accent colour — not a push
+                            // button sitting in a list.
+                            .buttonStyle(.borderless)
+                            #endif
                             .disabled(isWorking)
                         }
                         Section {
@@ -75,7 +81,7 @@ struct NewChatView: View {
                 }
             }
             .navigationTitle("New Chat")
-            .navigationBarTitleDisplayMode(.inline)
+            .inlineNavigationTitle()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { dismiss() }
@@ -100,6 +106,7 @@ struct NewChatView: View {
                 }
             }
         }
+        .macSheetFrame(MacSheetSize.newChat)
     }
 
     private func memberRow(_ member: MemberEntity) -> some View {
@@ -125,7 +132,14 @@ struct NewChatView: View {
                         .foregroundStyle(.secondary)
                 }
             }
+            #if os(macOS)
+            // The whole row is the target, as New Group's rows are.
+            .contentShape(Rectangle())
+            #endif
         }
+        #if os(macOS)
+        .buttonStyle(.plain)
+        #endif
         .disabled(isWorking)
     }
 
@@ -144,5 +158,3 @@ struct NewChatView: View {
         }
     }
 }
-
-#endif
