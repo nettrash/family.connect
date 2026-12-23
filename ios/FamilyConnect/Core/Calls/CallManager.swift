@@ -262,6 +262,16 @@ final class CallManager {
     /// leave it sounding; a fake in tests.
     var ringback: any CallRingback = RingbackPlayer()
     let interruptionCue = CallInterruptionCue()
+    /// Only audio recovery and the cue use this scheduler. Tests can
+    /// advance them synchronously without moving any other call timers.
+    @ObservationIgnored var scheduleAudio: CallAudioSchedule = { delay, action in
+        let task = Task { @MainActor in
+            try? await Task.sleep(for: delay)
+            guard !Task.isCancelled else { return }
+            action()
+        }
+        return { task.cancel() }
+    }
     private var endRequested = false
     private var releaseRecoveredAudio: (() -> Void)?
     private var audioDeactivated = false
@@ -897,7 +907,7 @@ final class CallManager {
         }
         releaseRecoveredAudio = nil
         if terminalFailure, case .active = phase, !isVideo, !endRequested {
-            interruptionCue.play(reportEnd: report)
+            interruptionCue.play(schedule: scheduleAudio, reportEnd: report)
         } else {
             report()
         }
@@ -1146,9 +1156,8 @@ extension CallManager: CallMediaClientDelegate {
                 // The connected-but-silent fallback: give CallKit a moment
                 // to activate the audio session, then make sure it did.
                 let id = callID
-                Task {
-                    try? await Task.sleep(for: .seconds(1.5))
-                    guard id == self.callID, case .active = self.phase else { return }
+                _ = scheduleAudio(.seconds(1.5)) { [weak self] in
+                    guard let self, id == self.callID, case .active = self.phase else { return }
                     // Never undo a system deactivation while waiting.
                     guard !self.audioDeactivated, !self.endRequested,
                           let release = self.media?.ensureAudioRunning() else { return }

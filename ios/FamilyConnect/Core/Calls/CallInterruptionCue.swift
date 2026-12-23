@@ -46,6 +46,9 @@ nonisolated enum CallInterruptionTone {
     }()
 }
 
+/// Schedule a single main-actor callback and return its cancellation action.
+typealias CallAudioSchedule = @MainActor (Duration, @escaping @MainActor () -> Void) -> () -> Void
+
 /// Owns only the local player and the outstanding CallKit end report.
 /// Never arms for a future activation, retries, or changes the route.
 @MainActor
@@ -63,31 +66,33 @@ final class CallInterruptionCue {
     }
 
     private var sink: (any RingbackSink)?
-    private var task: Task<Void, Never>?
+    private var cancelTimer: (() -> Void)?
     private var reportEnd: (() -> Void)?
 
-    func play(reportEnd: @escaping () -> Void) {
+    func play(schedule: @escaping CallAudioSchedule, reportEnd: @escaping () -> Void) {
         guard sessionLive, sessionActive() else {
             reportEnd()
             return
         }
         self.reportEnd = reportEnd
-        task = Task { [weak self] in
-            try? await Task.sleep(for: CallInterruptionTone.lead)
-            guard !Task.isCancelled, let self else { return }
-            defer { if !Task.isCancelled { self.stop() } }
+        cancelTimer = schedule(CallInterruptionTone.lead) { [weak self] in
+            guard let self else { return }
             guard self.sessionLive, self.sessionActive(),
                   let player = try? self.makeSink(CallInterruptionTone.wav),
-                  player.play() else { return }
+                  player.play() else {
+                self.stop()
+                return
+            }
             self.sink = player
             AppLog.call.info("Call interruption cue started")
-            try? await Task.sleep(for: CallInterruptionTone.playback)
+            // Keep the player and pending end report alive through playback.
+            self.cancelTimer = schedule(CallInterruptionTone.playback) { self.stop() }
         }
     }
 
     func stop() {
-        task?.cancel()
-        task = nil
+        cancelTimer?()
+        cancelTimer = nil
         sink?.stop()
         sink = nil
         let report = reportEnd
