@@ -219,6 +219,7 @@ class CallManager @Inject constructor(
     private var guardJob: Job? = null
     private var lingerJob: Job? = null
     /** Telecom holds the call (setHeld): the microphone is off regardless of the mute toggle. */
+    @Volatile
     private var held = false
 
     init {
@@ -895,7 +896,7 @@ class CallManager @Inject constructor(
         // ends while it rings — cancel, decline, timeout, a refusal — reads
         // as the stop it is.
         audio.stopRingback()
-        val playingCue = interruption && current is CallState.Active && !current.video &&
+        val playingCue = interruption && current is CallState.Active && !current.video && !held &&
             audio.startInterruptionCue()
         if (!playingCue) audio.end()
         held = false

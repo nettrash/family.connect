@@ -523,6 +523,42 @@ class CallManagerTest {
     }
 
     @Test
+    fun terminalMediaFailureWhileHeldClosesMediaAndReleasesAudioSilently() = runTest(dispatcher) {
+        val callId = connectOutgoing()
+        val client = media.created.single()
+        manager.setHeld(true)
+
+        client.listener.onFailed()
+        runCurrent()
+
+        assertThat(sentEnds()).containsExactly(ClientFrame.CallEnd(callId, CallEndReason.FAILED))
+        assertThat(client.closed).isTrue()
+        assertThat(audio.cueStarts).isEqualTo(0)
+        assertThat(audio.ended).isEqualTo(1)
+        val ended = manager.state.value as CallState.Ended
+        assertThat(ended.reason).isEqualTo(CallEnding.FAILED)
+        assertThat(ended.playingInterruptionCue).isFalse()
+    }
+
+    @Test
+    fun remoteFailureWhileHeldClosesMediaAndReleasesAudioSilently() = runTest(dispatcher) {
+        val callId = connectOutgoing()
+        val client = media.created.single()
+        manager.setHeld(true)
+
+        socket.emit(ServerFrame.CallEnd(callId, CallEndReason.FAILED))
+        runCurrent()
+
+        assertThat(sentEnds()).isEmpty()
+        assertThat(client.closed).isTrue()
+        assertThat(audio.cueStarts).isEqualTo(0)
+        assertThat(audio.ended).isEqualTo(1)
+        val ended = manager.state.value as CallState.Ended
+        assertThat(ended.reason).isEqualTo(CallEnding.FAILED)
+        assertThat(ended.playingInterruptionCue).isFalse()
+    }
+
+    @Test
     fun aStalledCueReleasesAudioWithinABoundedTime() = runTest(dispatcher) {
         connectOutgoing()
         audio.cueHasFrames = true
