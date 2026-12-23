@@ -13,12 +13,13 @@ use common::consent::{PROCESSOR, strings};
 #[test]
 fn the_consent_screen_names_the_providers_in_one_more_line() {
     let say = EnglishCatalog::new();
-    let without = disclosure(PROCESSOR, true, false, &say, false, &[]);
+    let without = disclosure(PROCESSOR, true, false, &say, false, false, &[]);
     let with = disclosure(
         PROCESSOR,
         true,
         false,
         &say,
+        false,
         false,
         &strings(&["Brave Search", "Open-Meteo", "Wikipedia"]),
     );
@@ -39,7 +40,15 @@ fn the_consent_screen_names_the_providers_in_one_more_line() {
         with.iter().position(|text| text == line)
     );
 
-    let no_history = disclosure(PROCESSOR, false, false, &say, false, &strings(&["SearXNG"]));
+    let no_history = disclosure(
+        PROCESSOR,
+        false,
+        false,
+        &say,
+        false,
+        false,
+        &strings(&["SearXNG"]),
+    );
     assert!(no_history.contains(&"If your family's owner turns on lookups, the assistant may send a short search query or place name it writes from your question to SearXNG, and its answer then lists its sources.".to_string()));
     assert!(
         !no_history
@@ -49,6 +58,6 @@ fn the_consent_screen_names_the_providers_in_one_more_line() {
 
     assert_eq!(
         without,
-        disclosure(PROCESSOR, true, false, &say, false, &[])
+        disclosure(PROCESSOR, true, false, &say, false, false, &[])
     );
 }

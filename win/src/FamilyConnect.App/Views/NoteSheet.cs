@@ -932,7 +932,8 @@ internal sealed class NoteSheet
         }
         var agreed = await AssistantConsentOverAsync(
             anchor, say, processor, state.Family?.AiHistory == true, state.Family?.AiVision == true,
-            state.Assistant?.Transcribe == true, Lookups.Offered(state.Assistant) ? Lookups.Providers(state.Assistant) : null);
+            state.Assistant?.Transcribe == true, state.Assistant?.Facts == true,
+            Lookups.Offered(state.Assistant) ? Lookups.Providers(state.Assistant) : null);
         if (agreed == ConsentAnswer.NotNow)
         {
             return false;

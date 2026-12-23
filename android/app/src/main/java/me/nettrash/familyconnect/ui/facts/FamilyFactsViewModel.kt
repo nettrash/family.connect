@@ -136,6 +136,7 @@ class FamilyFactsViewModel @Inject constructor(
                     familyHistory = s.familyAiHistory,
                     familyVision = s.familyAiVision,
                     transcripts = s.assistantTranscribe,
+                    facts = s.assistantFacts,
                 )
             }
         }.stateIn(viewModelScope, SharingStarted.Eagerly, null)

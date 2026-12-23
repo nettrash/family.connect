@@ -2232,11 +2232,13 @@ fun ChatScreen(
                     context.startActivity(Intent.createChooser(send, null))
                 }
             },
-            // Words only, for a member who may add: never a recording or a
-            // call's record (docs/protocol.md, "The family's own assistant").
+            // Words only, for a member who may add, on their own message
+            // (#262): never a recording or a call's record (docs/protocol.md,
+            // "The family's own assistant").
             onAddFact = target.item.entity.takeIf { entity ->
                 FamilyFacts.offersFromMessage(
                     body = entity.body,
+                    isMine = entity.senderId == myUserId,
                     isRecording = RecordingMenu.kindOf(entity) != null,
                     isCall = entity.call != null,
                     mayAdd = mayAddFact,
@@ -2358,6 +2360,7 @@ fun ChatScreen(
             familyHistory = ask.familyHistory,
             familyVision = ask.familyVision,
             transcripts = ask.transcripts,
+            facts = ask.facts,
             onAgree = { viewModel.agreeToTheAssistant(withLookups = false) },
             onDismiss = viewModel::dismissAssistantConsent,
             lookupProviders = ask.lookupProviders,
@@ -2375,6 +2378,7 @@ fun ChatScreen(
             familyHistory = ask.familyHistory,
             familyVision = ask.familyVision,
             transcripts = ask.transcripts,
+            facts = ask.facts,
             onAgree = viewModel.transcripts::agreed,
             onDismiss = viewModel.transcripts::dismissed,
         )

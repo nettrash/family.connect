@@ -690,6 +690,7 @@
   "When you close the window, Family Connect stays in the top bar, so messages and calls still reach you. Quit it from its icon there.": "Al cerrar la ventana, Family Connect se queda en la barra superior, así que los mensajes y las llamadas te siguen llegando. Sal de la app desde su icono allí.",
   "While Sees recent history is off this does nothing: no names are sent, so no faces are either.": "Mientras «Ve el historial reciente» esté desactivado, esto no hace nada: no se envían nombres, así que tampoco caras.",
   "While Sees recent history is off this does nothing: the chat's history isn't sent, so no photo from it is either.": "Mientras «Ve el historial reciente» esté desactivado, esto no hace nada: el historial del chat no se envía, así que tampoco ninguna foto de él.",
+  "While the family owner has Use the family's facts turned on, the facts your family saved are also sent to %@, and the ones closest to your question go with it.": "Mientras quien administra la familia tenga activado «Usar los datos de la familia», los datos que tu familia guardó también se envían a %@, y los más cercanos a tu pregunta van con ella.",
   "Who can add facts": "Quién puede añadir datos",
   "Who sends what": "Quién envía qué",
   "Why are you reporting %@?": "¿Por qué denuncias a %@?",

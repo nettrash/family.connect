@@ -81,11 +81,11 @@ fn a_voice_message_has_nothing_to_copy_or_edit() {
     assert_eq!(Some(RecordingKind::Voice), message_menu::recording(&note));
     assert_eq!(
         vec![React, Reply, ShowText, PlaybackSpeed, Save],
-        message_menu::actions(&note, true, false, true, false)
+        message_menu::actions(&note, true, false, true, false, false)
     );
     assert_eq!(
         vec![React, Reply, PlaybackSpeed, Save],
-        message_menu::actions(&note, false, false, false, false)
+        message_menu::actions(&note, false, false, false, false, false)
     );
     // In a chain: the thread straight after Reply — the order iOS, the Mac, Android and the web
     // draw.
@@ -96,7 +96,8 @@ fn a_voice_message_has_nothing_to_copy_or_edit() {
             false,
             false,
             true,
-            false
+            false,
+            false,
         )
     );
 }
@@ -107,9 +108,9 @@ fn a_video_message_opens_full_screen_and_has_no_speed() {
     assert_eq!(Some(RecordingKind::Round), message_menu::recording(&round));
     assert_eq!(
         vec![React, Reply, ViewThread, ShowText, Save, OpenFullScreen],
-        message_menu::actions(&round, false, false, true, false)
+        message_menu::actions(&round, false, false, true, false, false)
     );
-    assert!(!message_menu::actions(&round, false, true, true, false).contains(&ViewThread));
+    assert!(!message_menu::actions(&round, false, true, true, false, false).contains(&ViewThread));
 }
 
 /// Words make it a message with words: a sound with a caption, two sounds, a sound beside a photo —
@@ -145,16 +146,31 @@ fn any_other_message_keeps_its_menu() {
             true,
             false,
             true,
-            false
+            false,
+            false,
         )
     );
     assert_eq!(
         vec![Reply, React, Copy, ViewThread, Edit],
-        message_menu::actions(&message("hi", Some(3), vec![]), true, false, false, false)
+        message_menu::actions(
+            &message("hi", Some(3), vec![]),
+            true,
+            false,
+            false,
+            false,
+            false
+        )
     );
     assert_eq!(
         vec![Reply, React, Copy],
-        message_menu::actions(&message("hi", Some(3), vec![]), true, true, false, false)
+        message_menu::actions(
+            &message("hi", Some(3), vec![]),
+            true,
+            true,
+            false,
+            false,
+            false
+        )
     );
     assert_eq!(
         vec![Reply, React, Save],
@@ -163,7 +179,8 @@ fn any_other_message_keeps_its_menu() {
             false,
             false,
             false,
-            false
+            false,
+            false,
         )
     );
 }
@@ -175,7 +192,14 @@ fn any_other_message_keeps_its_menu() {
 fn a_file_opens_and_saves() {
     assert_eq!(
         vec![Reply, React, OpenFile, Save],
-        message_menu::actions(&message("", None, vec![pdf()]), false, false, false, false)
+        message_menu::actions(
+            &message("", None, vec![pdf()]),
+            false,
+            false,
+            false,
+            false,
+            false
+        )
     );
 }
 
@@ -189,7 +213,8 @@ fn a_location_offers_no_save_or_open() {
             false,
             false,
             false,
-            false
+            false,
+            false,
         )
     );
     // Beside a photo, the photo's.
@@ -200,7 +225,8 @@ fn a_location_offers_no_save_or_open() {
             false,
             false,
             false,
-            false
+            false,
+            false,
         )
     );
 }
@@ -215,7 +241,8 @@ fn the_thread_panel_saves_too() {
             true,
             true,
             false,
-            false
+            false,
+            false,
         )
     );
 }
@@ -279,18 +306,26 @@ fn a_failed_ask_is_offered_again_only_where_the_row_offers_try_again() {
 fn a_message_with_words_offers_its_words_as_a_fact_right_after_copy() {
     let words = message("Mia is allergic to peanuts.", None, vec![]);
     assert_eq!(
-        message_menu::actions(&words, true, false, false, true),
+        message_menu::actions(&words, true, false, false, true, true),
         [Reply, React, Copy, AddToFacts, Edit]
     );
     assert_eq!(
-        message_menu::actions(&words, false, true, false, true),
+        message_menu::actions(&words, false, true, false, true, true),
         [Reply, React, Copy, AddToFacts]
     );
     // A reader who may not add is not offered it.
-    assert!(!message_menu::actions(&words, true, false, false, false).contains(&AddToFacts));
+    assert!(!message_menu::actions(&words, true, false, false, false, false).contains(&AddToFacts));
+    // Nor on somebody else's message (#262): their words are not the reader's to hand to the family
+    // and its assistant.
+    assert_eq!(
+        message_menu::actions(&words, false, false, false, true, false),
+        [Reply, React, Copy]
+    );
     // Words under a photo are words.
     let captioned = message("Our gate", None, vec![photo()]);
-    assert!(message_menu::actions(&captioned, false, false, false, true).contains(&AddToFacts));
+    assert!(
+        message_menu::actions(&captioned, false, false, false, true, true).contains(&AddToFacts)
+    );
 }
 
 /// Never where there are no words to keep: a voice or video message, a photo alone, a call's record
@@ -298,11 +333,13 @@ fn a_message_with_words_offers_its_words_as_a_fact_right_after_copy() {
 #[test]
 fn nothing_without_words_is_offered_as_a_fact() {
     let note = message("", None, vec![voice()]);
-    assert!(!message_menu::actions(&note, false, false, true, true).contains(&AddToFacts));
+    assert!(!message_menu::actions(&note, false, false, true, true, true).contains(&AddToFacts));
     let round = message("", None, vec![circle()]);
-    assert!(!message_menu::actions(&round, false, false, true, true).contains(&AddToFacts));
+    assert!(!message_menu::actions(&round, false, false, true, true, true).contains(&AddToFacts));
     let photo_only = message("", None, vec![photo()]);
-    assert!(!message_menu::actions(&photo_only, false, false, false, true).contains(&AddToFacts));
+    assert!(
+        !message_menu::actions(&photo_only, false, false, false, true, true).contains(&AddToFacts)
+    );
     let call = MessageDto {
         call: Some(CallRecordDto {
             outcome: "missed".to_string(),
@@ -310,11 +347,11 @@ fn nothing_without_words_is_offered_as_a_fact() {
         }),
         ..message("Voice call", None, vec![])
     };
-    let items = message_menu::actions(&call, false, false, false, true);
+    let items = message_menu::actions(&call, false, false, false, true, true);
     assert!(!items.contains(&AddToFacts));
     assert!(!items.contains(&Copy));
     let blank = message(" \n ", None, vec![]);
-    let items = message_menu::actions(&blank, false, false, false, true);
+    let items = message_menu::actions(&blank, false, false, false, true, true);
     assert!(items.contains(&Copy));
     assert!(!items.contains(&AddToFacts));
 }

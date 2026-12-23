@@ -44,6 +44,11 @@ struct AssistantConsentSheet: View {
     /// answer unless a caller says otherwise, so every place that raises
     /// this sheet says it.
     var transcribes: Bool = AppSettings.assistantTranscribe
+    /// Whether this server keeps facts for the family's assistant
+    /// (`assistant.facts`), which adds the line saying the family's saved
+    /// facts go too while the owner has them on (#262). Read from the
+    /// server's last answer, like `transcribes`.
+    var facts: Bool = AppSettings.assistantFacts
     /// The providers the assistant may look things up in
     /// (`assistant.lookups`), read from the server's last answer like
     /// `transcribes`. Nil — no lookup source — leaves the screen exactly as
@@ -97,7 +102,8 @@ struct AssistantConsentSheet: View {
                                 processor: processor,
                                 familyHistory: familyHistory,
                                 familyVision: familyVision,
-                                transcribes: transcribes
+                                transcribes: transcribes,
+                                familyFacts: facts
                             ), id: \.self
                         ) { line in
                             disclosureLine(line, systemImage: "arrow.up.forward.circle")

@@ -163,6 +163,24 @@ struct AssistantConsentTests {
         #expect(withPictures.count == without.count + 1)
     }
 
+    /// Where the family can keep facts for its assistant, the screen says they
+    /// go too while the owner has them on, and names who gets them
+    /// (protocol.md, "Consenting to the assistant", amended 2026-12-11 for
+    /// #154; said since #262).
+    @Test("Facts are mentioned only where the server keeps them")
+    func disclosureMentionsFactsOnlyWhereTheServerKeepsThem() {
+        let with = AssistantConsent.disclosure(
+            processor: Self.processor, familyHistory: false, familyVision: false, familyFacts: true)
+        let without = AssistantConsent.disclosure(
+            processor: Self.processor, familyHistory: false, familyVision: false)
+        #expect(with.count == without.count + 1)
+        let line = with.first { !without.contains($0) }
+        #expect(line?.contains(Self.processor) == true)
+        #expect(line?.contains(String(localized: "Use the family's facts")) == true)
+        // Before the answer and the way to stop, which stay last.
+        #expect(Array(with.suffix(2)) == Array(without.suffix(2)))
+    }
+
     @Test("It always says where the answer lands, and how to stop")
     func disclosureAlwaysSaysTheRest() {
         for history in [true, false] {

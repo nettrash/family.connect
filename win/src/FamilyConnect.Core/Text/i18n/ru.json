@@ -718,6 +718,7 @@
   "Where": "Где",
   "While Sees recent history is off this does nothing: no names are sent, so no faces are either.": "Пока «Видит недавнюю историю» выключено, это ничего не делает: имена не отправляются, а значит и лица тоже.",
   "While Sees recent history is off this does nothing: the chat's history isn't sent, so no photo from it is either.": "Пока «Видит недавнюю историю» выключено, это ничего не делает: история чата не отправляется, а значит, и ни одно фото из неё.",
+  "While the family owner has Use the family's facts turned on, the facts your family saved are also sent to %@, and the ones closest to your question go with it.": "Пока у владельца семьи включено «Использовать факты о семье», сохранённые вашей семьёй факты тоже уходят в %@, а самые близкие к вашему вопросу отправляются вместе с ним.",
   "While this window is not in front, a notification says who wrote — never what they wrote.": "Пока это окно не на переднем плане, уведомление сообщает, кто написал, — но никогда не что.",
   "Who can add facts": "Кто может добавлять факты",
   "Who sends what": "Кто что отправляет",

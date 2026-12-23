@@ -134,13 +134,15 @@ class FamilyFactsTest {
 
     @Test
     fun `a message offers it only with words, for somebody who may add`() {
-        assertThat(FamilyFacts.offersFromMessage("Dinner at 7", isRecording = false, isCall = false, mayAdd = true)).isTrue()
-        assertThat(FamilyFacts.offersFromMessage("Dinner at 7", isRecording = false, isCall = false, mayAdd = false)).isFalse()
+        assertThat(FamilyFacts.offersFromMessage("Dinner at 7", isMine = true, isRecording = false, isCall = false, mayAdd = true)).isTrue()
+        assertThat(FamilyFacts.offersFromMessage("Dinner at 7", isMine = true, isRecording = false, isCall = false, mayAdd = false)).isFalse()
+        // Only on the reader's own message (#262): somebody else's words are not theirs to hand on.
+        assertThat(FamilyFacts.offersFromMessage("Dinner at 7", isMine = false, isRecording = false, isCall = false, mayAdd = true)).isFalse()
         // An uncaptioned photo, a voice message or a video message: no words.
-        assertThat(FamilyFacts.offersFromMessage("  ", isRecording = false, isCall = false, mayAdd = true)).isFalse()
-        assertThat(FamilyFacts.offersFromMessage("", isRecording = true, isCall = false, mayAdd = true)).isFalse()
+        assertThat(FamilyFacts.offersFromMessage("  ", isMine = true, isRecording = false, isCall = false, mayAdd = true)).isFalse()
+        assertThat(FamilyFacts.offersFromMessage("", isMine = true, isRecording = true, isCall = false, mayAdd = true)).isFalse()
         // A call's record carries a placeholder body, never words.
-        assertThat(FamilyFacts.offersFromMessage("Call", isRecording = false, isCall = true, mayAdd = true)).isFalse()
+        assertThat(FamilyFacts.offersFromMessage("Call", isMine = true, isRecording = false, isCall = true, mayAdd = true)).isFalse()
     }
 
     @Test

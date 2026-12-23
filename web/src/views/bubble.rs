@@ -192,7 +192,7 @@ pub struct BubbleProps {
     pub on_report_assistant: Callback<i64>,
     /// "Add to Family Facts", heard with the message's words — set only for
     /// a member who may add a fact (fc_text::facts::may_add), and offered
-    /// only on words (fc_text::facts::offers_from_message). None here, as
+    /// only on their own words (fc_text::facts::offers_from_message). None here, as
     /// in a thread, offers nothing.
     #[prop_or_default]
     pub on_add_fact: Option<Callback<String>>,
@@ -845,6 +845,7 @@ pub fn bubble(props: &BubbleProps) -> Html {
             .filter(|_| {
                 fc_text::facts::offers_from_message(
                     &message.body,
+                    mine,
                     recording.is_some(),
                     message.call.is_some(),
                     true,
@@ -1978,11 +1979,11 @@ mod tests {
         root.remove();
     }
 
-    /// "Add to Family Facts" (#171): a message's words, for a member who
-    /// may add a fact — heard with the words, the menu closed behind it —
-    /// and on nothing else: not without the callback (a member who may not
-    /// add, or a thread), not on a voice note, a call's record or a body of
-    /// nothing but space.
+    /// "Add to Family Facts" (#171): the reader's own words, for a member
+    /// who may add a fact — heard with the words, the menu closed behind it
+    /// — and on nothing else: not without the callback (a member who may
+    /// not add, or a thread), not on somebody else's message (#262), not on
+    /// a voice note, a call's record or a body of nothing but space.
     #[wasm_bindgen_test]
     async fn add_to_family_facts_is_offered_on_words_for_somebody_who_may_add() {
         let actions = Rc::new(RefCell::new(Vec::new()));
@@ -1997,8 +1998,7 @@ mod tests {
         };
         const ITEM: &str = "Add to Family Facts";
 
-        let (root, handle) =
-            render(adding(message(101, ANNA, "Mia is allergic to peanuts."))).await;
+        let (root, handle) = render(adding(message(101, ME, "Mia is allergic to peanuts."))).await;
         click(&root, ".more");
         settle().await;
         assert!(
@@ -2019,9 +2019,9 @@ mod tests {
         handle.destroy();
         root.remove();
 
-        let mut voice = message(102, ANNA, "");
+        let mut voice = message(102, ME, "");
         voice.attachments = Some(vec![recording(34, "audio/mp4")]);
-        let mut call = message(103, ANNA, "Voice call");
+        let mut call = message(103, ME, "Voice call");
         call.call = Some(Call {
             outcome: "completed".into(),
             duration_secs: Some(60),
@@ -2030,11 +2030,15 @@ mod tests {
         for (why, not_offered) in [
             (
                 "nobody to hear it",
-                props(message(104, ANNA, "words"), actions.clone()),
+                props(message(104, ME, "words"), actions.clone()),
+            ),
+            (
+                "somebody else's words",
+                adding(message(106, ANNA, "Mia is allergic to peanuts.")),
             ),
             ("a voice note", adding(voice)),
             ("a call's record", adding(call)),
-            ("only space", adding(message(105, ANNA, " \n "))),
+            ("only space", adding(message(105, ME, " \n "))),
         ] {
             let (root, handle) = render(not_offered).await;
             if root.query_selector(".more").unwrap().is_some() {

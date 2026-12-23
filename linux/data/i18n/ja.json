@@ -694,6 +694,7 @@
   "When you close the window, Family Connect stays in the top bar, so messages and calls still reach you. Quit it from its icon there.": "ウインドウを閉じても Family Connect はトップバーに残るので、メッセージや通話は引き続き届きます。終了するにはそこにあるアイコンから操作します。",
   "While Sees recent history is off this does nothing: no names are sent, so no faces are either.": "「最近の履歴を見る」がオフの間、これは何もしません。名前が送られないので、顔も送られません。",
   "While Sees recent history is off this does nothing: the chat's history isn't sent, so no photo from it is either.": "「最近の履歴を見る」がオフのあいだ、これは何もしません。チャットの履歴が送られないので、そこからの写真も送られません。",
+  "While the family owner has Use the family's facts turned on, the facts your family saved are also sent to %@, and the ones closest to your question go with it.": "ファミリーのオーナーが「ファミリーの情報を使う」をオンにしている間は、ファミリーが保存した情報も %@ に送られ、質問に最も近いものが質問と一緒に送られます。",
   "Who can add facts": "情報を追加できる人",
   "Who sends what": "誰が何を送ったか",
   "Why are you reporting %@?": "%@ を報告する理由は？",

@@ -127,10 +127,19 @@ pub fn added_by_line(added_by: i64, me: i64, name: Option<&str>) -> String {
 }
 
 /// Whether a message's menu offers "Add to Family Facts": for somebody who
-/// may add, on words — never a recording, whose body is empty, or a call's
-/// record, whose body is a placeholder.
-pub fn offers_from_message(body: &str, is_recording: bool, is_call: bool, may_add: bool) -> bool {
-    may_add && !is_recording && !is_call && !normalize(body).is_empty()
+/// may add, on their OWN message (#262) — somebody else's words, maybe from
+/// a chat the rest of the family cannot see, are not theirs to hand to the
+/// family and its assistant, and a fact about anyone can still be typed on
+/// Family Facts — and on words: never a recording, whose body is empty, or a
+/// call's record, whose body is a placeholder.
+pub fn offers_from_message(
+    body: &str,
+    is_mine: bool,
+    is_recording: bool,
+    is_call: bool,
+    may_add: bool,
+) -> bool {
+    may_add && is_mine && !is_recording && !is_call && !normalize(body).is_empty()
 }
 
 /// What "Add to Family Facts" puts in the field.
@@ -312,19 +321,34 @@ mod tests {
     fn a_message_offers_it_only_with_words_to_keep() {
         assert!(offers_from_message(
             "Mia is allergic to peanuts.",
+            true,
             false,
             false,
             true
         ));
         assert!(!offers_from_message(
             "Mia is allergic to peanuts.",
+            true,
             false,
             false,
             false
         ));
-        assert!(!offers_from_message("", true, false, true));
-        assert!(!offers_from_message("Voice call", false, true, true));
-        assert!(!offers_from_message(" \n ", false, false, true));
+        assert!(!offers_from_message("", true, true, false, true));
+        assert!(!offers_from_message("Voice call", true, false, true, true));
+        assert!(!offers_from_message(" \n ", true, false, false, true));
+    }
+
+    /// Only on the reader's own message (#262): somebody else's words are
+    /// not theirs to hand to the family and its assistant.
+    #[test]
+    fn a_message_offers_it_only_to_whoever_wrote_it() {
+        assert!(!offers_from_message(
+            "Mia is allergic to peanuts.",
+            false,
+            false,
+            false,
+            true
+        ));
     }
 
     #[test]

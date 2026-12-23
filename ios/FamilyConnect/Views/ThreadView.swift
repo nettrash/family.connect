@@ -480,6 +480,7 @@ struct ThreadView: View {
             memberCount: familyMemberCount,
             onAddFact: FamilyFacts.offers(
                 message,
+                myID: currentUserID,
                 serverFacts: AppSettings.assistantFacts,
                 isOwner: session.isOwner,
                 editors: session.family?.aiFactsEditors ?? "owner")
@@ -1035,6 +1036,7 @@ struct ThreadView: View {
             : nil
         let canAddFact = FamilyFacts.offers(
             snapshot,
+            myID: currentUserID,
             serverFacts: AppSettings.assistantFacts,
             isOwner: session.isOwner,
             editors: session.family?.aiFactsEditors ?? "owner")

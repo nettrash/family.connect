@@ -92,13 +92,15 @@ pub fn text_item_for(look: &TranscriptLook) -> TextItem {
 /// thread are not offered. `offers_text`: "Show Text" can be asked for here — the recording's place
 /// for its text is drawn. `may_add_fact`: the reader may add one of the family's facts
 /// (`fc_text::facts::may_add`) — "Add to Family Facts" follows Copy on a message with words, where
-/// iOS, the Mac, Android, Windows and the web put it.
+/// iOS, the Mac, Android, Windows and the web put it. `mine`: the message is the reader's own, the
+/// only one it is offered on (#262).
 pub fn actions(
     message: &MessageDto,
     may_edit: bool,
     in_thread: bool,
     offers_text: bool,
     may_add_fact: bool,
+    mine: bool,
 ) -> Vec<MessageAction> {
     let chained = !in_thread && (message.thread_root_id.is_some() || message.reply_count.is_some());
     if let Some(kind) = recording(message) {
@@ -128,6 +130,7 @@ pub fn actions(
     // placeholder.
     if fc_text::facts::offers_from_message(
         &message.body,
+        mine,
         false,
         message.call.is_some(),
         may_add_fact,

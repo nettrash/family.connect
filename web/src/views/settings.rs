@@ -433,6 +433,7 @@ pub fn settings_pane(props: &SettingsProps) -> Html {
                     {family_history}
                     family_vision={props.family.as_ref().is_some_and(|family| family.ai_vision)}
                     transcribe={props.assistant.as_ref().is_some_and(|assistant| assistant.transcribe)}
+                    facts={props.assistant.as_ref().is_some_and(|assistant| assistant.facts)}
                     lookups={sources.clone()}
                     {on_agree}
                     on_cancel={close_open.clone()}

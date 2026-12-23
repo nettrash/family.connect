@@ -361,7 +361,7 @@ public sealed partial class SettingsView : UserControl
             answer = await Dialogs.AssistantConsentAsync(
                 XamlRoot, services.Say, processor,
                 state.Family?.AiHistory == true, state.Family?.AiVision == true, state.Assistant?.Transcribe == true,
-                Lookups.Offered(state.Assistant) ? Lookups.Providers(state.Assistant) : null);
+                state.Assistant?.Facts == true, Lookups.Offered(state.Assistant) ? Lookups.Providers(state.Assistant) : null);
             if (answer == ConsentAnswer.NotNow)
             {
                 return;

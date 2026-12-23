@@ -41,6 +41,11 @@ pub struct ConsentProps {
     /// (docs/protocol.md, "Transcripts on request").
     #[prop_or_default]
     pub transcribe: bool,
+    /// Whether this server keeps facts for the family's assistant
+    /// (`assistant.facts`) — and so whether the family's saved facts go to
+    /// the processor too while the owner has them on (#262).
+    #[prop_or_default]
+    pub facts: bool,
     /// The providers the assistant may look things up in
     /// (`assistant.lookups`); empty where the server has none, and then
     /// this screen is exactly what it was before lookups.
@@ -67,6 +72,7 @@ pub fn assistant_consent_dialog(props: &ConsentProps) -> Html {
         props.family_history,
         props.family_vision,
         props.transcribe,
+        props.facts,
         &props.lookups,
     );
     let choice = lookups::ask(false, false, &props.lookups) == lookups::Ask::AssistantOrBoth;

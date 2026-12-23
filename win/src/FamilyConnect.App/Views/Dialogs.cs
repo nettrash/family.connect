@@ -372,10 +372,10 @@ internal static class Dialogs
     /// </remarks>
     public static async Task<ConsentAnswer> AssistantConsentAsync(
         XamlRoot root, IStringCatalog say, string processor, bool familyHistory, bool familyVision, bool transcribe = false,
-        IReadOnlyList<string>? lookups = null)
+        bool facts = false, IReadOnlyList<string>? lookups = null)
     {
         var offered = lookups is { Count: > 0 };
-        var content = AssistantConsentContent(say, processor, familyHistory, familyVision, transcribe, lookups);
+        var content = AssistantConsentContent(say, processor, familyHistory, familyVision, transcribe, facts, lookups);
         var dialog = Create(root, say.Get("The Assistant"), content);
         dialog.PrimaryButtonText = offered ? say.Get("Agree With Lookups") : say.Get("I Agree");
         if (offered)
@@ -418,11 +418,11 @@ internal static class Dialogs
     /// </summary>
     public static Task<ConsentAnswer> AssistantConsentOverAsync(
         FrameworkElement anchor, IStringCatalog say, string processor, bool familyHistory, bool familyVision,
-        bool transcribe = false, IReadOnlyList<string>? lookups = null)
+        bool transcribe = false, bool facts = false, IReadOnlyList<string>? lookups = null)
     {
         var offered = lookups is { Count: > 0 };
         var answered = new TaskCompletionSource<ConsentAnswer>();
-        var content = AssistantConsentContent(say, processor, familyHistory, familyVision, transcribe, lookups);
+        var content = AssistantConsentContent(say, processor, familyHistory, familyVision, transcribe, facts, lookups);
         content.Children.Insert(0, new TextBlock
         {
             Text = say.Get("The Assistant"),
@@ -485,11 +485,12 @@ internal static class Dialogs
     /// <summary>What the assistant question says, wherever it is asked: every line of it, and the policy.</summary>
     /// <remarks>
     /// <paramref name="transcribe"/> is the server's <c>assistant.transcribe</c>: where a member can ask for a recording's
-    /// text, the screen says in a line of its own that its sound goes to the processor. <paramref name="lookups"/> adds
-    /// the line naming the lookup providers.
+    /// text, the screen says in a line of its own that its sound goes to the processor. <paramref name="facts"/> (the
+    /// server's <c>assistant.facts</c>) adds the line saying the family's saved facts go too (#262).
+    /// <paramref name="lookups"/> adds the line naming the lookup providers.
     /// </remarks>
     private static StackPanel AssistantConsentContent(
-        IStringCatalog say, string processor, bool familyHistory, bool familyVision, bool transcribe,
+        IStringCatalog say, string processor, bool familyHistory, bool familyVision, bool transcribe, bool facts,
         IReadOnlyList<string>? lookups)
     {
         var content = Column(new TextBlock
@@ -498,7 +499,7 @@ internal static class Dialogs
             Style = (Style)Application.Current.Resources["BodyStrongTextBlockStyle"],
             TextWrapping = TextWrapping.Wrap,
         });
-        foreach (var line in AssistantConsent.Disclosure(processor, familyHistory, familyVision, say, transcribe, lookups))
+        foreach (var line in AssistantConsent.Disclosure(processor, familyHistory, familyVision, say, transcribe, facts, lookups))
         {
             content.Children.Add(Text(line));
         }

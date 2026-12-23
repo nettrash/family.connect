@@ -859,6 +859,7 @@ fun ThreadScreen(
             familyHistory = ask.familyHistory,
             familyVision = ask.familyVision,
             transcripts = ask.transcripts,
+            facts = ask.facts,
             onAgree = { viewModel.agreeToTheAssistant(withLookups = false) },
             onDismiss = viewModel::dismissAssistantConsent,
             lookupProviders = ask.lookupProviders,
@@ -876,6 +877,7 @@ fun ThreadScreen(
             familyHistory = ask.familyHistory,
             familyVision = ask.familyVision,
             transcripts = ask.transcripts,
+            facts = ask.facts,
             onAgree = viewModel.transcripts::agreed,
             onDismiss = viewModel.transcripts::dismissed,
         )

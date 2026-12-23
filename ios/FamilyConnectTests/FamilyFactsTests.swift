@@ -224,14 +224,16 @@ struct FamilyFactsMessageTests {
 
     @Test("offered for words, to somebody who may add")
     func offered() {
-        #expect(FamilyFacts.offersFromMessage(body: "Mia is allergic to peanuts.", isRecording: false, isCall: false, mayAdd: true))
-        #expect(!FamilyFacts.offersFromMessage(body: "Mia is allergic to peanuts.", isRecording: false, isCall: false, mayAdd: false))
+        #expect(FamilyFacts.offersFromMessage(body: "Mia is allergic to peanuts.", isMine: true, isRecording: false, isCall: false, mayAdd: true))
+        #expect(!FamilyFacts.offersFromMessage(body: "Mia is allergic to peanuts.", isMine: true, isRecording: false, isCall: false, mayAdd: false))
+        // Somebody else's words are not the reader's to hand on (#262).
+        #expect(!FamilyFacts.offersFromMessage(body: "Mia is allergic to peanuts.", isMine: false, isRecording: false, isCall: false, mayAdd: true))
         // A photo with no caption, or one of only spaces.
-        #expect(!FamilyFacts.offersFromMessage(body: "", isRecording: false, isCall: false, mayAdd: true))
-        #expect(!FamilyFacts.offersFromMessage(body: " \n ", isRecording: false, isCall: false, mayAdd: true))
+        #expect(!FamilyFacts.offersFromMessage(body: "", isMine: true, isRecording: false, isCall: false, mayAdd: true))
+        #expect(!FamilyFacts.offersFromMessage(body: " \n ", isMine: true, isRecording: false, isCall: false, mayAdd: true))
         // A recording's words are not its body; a call's body is a placeholder.
-        #expect(!FamilyFacts.offersFromMessage(body: "caption", isRecording: true, isCall: false, mayAdd: true))
-        #expect(!FamilyFacts.offersFromMessage(body: "Voice call", isRecording: false, isCall: true, mayAdd: true))
+        #expect(!FamilyFacts.offersFromMessage(body: "caption", isMine: true, isRecording: true, isCall: false, mayAdd: true))
+        #expect(!FamilyFacts.offersFromMessage(body: "Voice call", isMine: true, isRecording: false, isCall: true, mayAdd: true))
     }
 
     private func snapshot(_ body: String, attachments: [AttachmentDTO] = [], call: CallDTO? = nil) -> MessageSnapshot {
@@ -261,8 +263,9 @@ struct FamilyFactsMessageTests {
     /// the Mac's native menu cannot disagree on which messages offer it.
     @Test("both menus read the same rule from a message")
     func offersFromASnapshot() {
-        func offers(_ message: MessageSnapshot, isOwner: Bool = true, editors: String = "owner", server: Bool = true) -> Bool {
-            FamilyFacts.offers(message, serverFacts: server, isOwner: isOwner, editors: editors)
+        // The snapshots are sent by user 9.
+        func offers(_ message: MessageSnapshot, me: Int64 = 9, isOwner: Bool = true, editors: String = "owner", server: Bool = true) -> Bool {
+            FamilyFacts.offers(message, myID: me, serverFacts: server, isOwner: isOwner, editors: editors)
         }
         #expect(offers(snapshot("Mia is allergic to peanuts.")))
         // A photo's caption is words too.
@@ -277,6 +280,9 @@ struct FamilyFactsMessageTests {
         #expect(!offers(snapshot("Mia is allergic to peanuts."), isOwner: false))
         #expect(offers(snapshot("Mia is allergic to peanuts."), isOwner: false, editors: "members"))
         #expect(!offers(snapshot("Mia is allergic to peanuts."), server: false))
+        // Only on the reader's own message (#262), owner or not.
+        #expect(!offers(snapshot("Mia is allergic to peanuts."), me: 10))
+        #expect(!offers(snapshot("Mia is allergic to peanuts."), me: 10, editors: "members"))
     }
 
     @Test("a short message goes in whole, trimmed")

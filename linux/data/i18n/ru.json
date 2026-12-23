@@ -693,6 +693,7 @@
   "When you close the window, Family Connect stays in the top bar, so messages and calls still reach you. Quit it from its icon there.": "Когда вы закрываете окно, Family Connect остаётся на верхней панели, и сообщения и звонки по-прежнему до вас доходят. Завершить его можно через значок там.",
   "While Sees recent history is off this does nothing: no names are sent, so no faces are either.": "Пока «Видит недавнюю историю» выключено, это ничего не делает: имена не отправляются, а значит и лица тоже.",
   "While Sees recent history is off this does nothing: the chat's history isn't sent, so no photo from it is either.": "Пока «Видит недавнюю историю» выключено, это ничего не делает: история чата не отправляется, а значит, и ни одно фото из неё.",
+  "While the family owner has Use the family's facts turned on, the facts your family saved are also sent to %@, and the ones closest to your question go with it.": "Пока у владельца семьи включено «Использовать факты о семье», сохранённые вашей семьёй факты тоже уходят в %@, а самые близкие к вашему вопросу отправляются вместе с ним.",
   "Who can add facts": "Кто может добавлять факты",
   "Who sends what": "Кто что отправляет",
   "Why are you reporting %@?": "Почему вы жалуетесь на %@?",

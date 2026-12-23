@@ -1352,6 +1352,7 @@ class ChatViewModel @Inject constructor(
                     familyHistory = settingsState.familyAiHistory,
                     familyVision = settingsState.familyAiVision,
                     transcripts = settingsState.assistantTranscribe,
+                    facts = settingsState.assistantFacts,
                     // The second question rides on the same screen when this
                     // server can look things up (docs/protocol.md,
                     // "Consenting to the assistant", amended 2026-10-03).
@@ -1379,6 +1380,8 @@ class ChatViewModel @Inject constructor(
         val familyVision: Boolean,
         /** `assistant.transcribe`: the screen says a recording's sound goes too, when asked. */
         val transcripts: Boolean = false,
+        /** `assistant.facts`: the screen says the family's saved facts go too (#262). */
+        val facts: Boolean = false,
         /**
          * `assistant.lookups`: when non-empty the screen also asks the
          * lookup question, naming these. Empty where the caller cannot

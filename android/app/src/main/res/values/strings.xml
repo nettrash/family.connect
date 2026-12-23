@@ -742,6 +742,7 @@
     <string name="s_assistant_transcripts_no_server">Not available here: this server can\'t turn recordings into text.</string>
     <string name="s_consent_transcript_sound_sent">If you ask for the text of a voice note, audio file or video, its sound is sent to %1$s.</string>
     <string name="s_consent_transcript_direct_chat">In a direct chat or a group, the others in it can ask for the text of your voice notes, audio files and videos, and their sound is then sent to %1$s.</string>
+    <string name="s_consent_family_facts_sent">While the family owner has Use the family\'s facts turned on, the facts your family saved are also sent to %1$s, and the ones closest to your question go with it.</string>
     <string name="e_change_assistant_transcripts_failed">Couldn\'t change that setting</string>
     <!-- Looking things up (#72): docs/protocol.md, "Looking things up" -->
     <string name="s_looking_things_up">Looking things up</string>

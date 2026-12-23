@@ -655,6 +655,7 @@
     <string name="s_assistant_transcripts_no_server">此处不可用：这个服务器无法把录音转成文字。</string>
     <string name="s_consent_transcript_sound_sent">如果你请求获取语音消息、音频文件或视频的文字，它的声音会发送给 %1$s。</string>
     <string name="s_consent_transcript_direct_chat">在私聊或群组中，其他成员可以请求获取你的语音消息、音频文件和视频的文字，届时它们的声音会发送给 %1$s。</string>
+    <string name="s_consent_family_facts_sent">在家庭所有者打开“使用家庭信息”期间，你的家庭保存的信息也会发送给 %1$s，与你的问题最接近的几条会随问题一起发送。</string>
     <string name="e_change_assistant_transcripts_failed">无法更改该设置</string>
     <!-- Looking things up (#72): docs/protocol.md, "Looking things up" -->
     <string name="s_looking_things_up">查资料</string>

@@ -55,6 +55,7 @@ pub fn ask(
         state.family.as_ref().is_some_and(|f| f.ai_vision),
         say.as_ref(),
         state.assistant.as_ref().is_some_and(|a| a.transcribe),
+        state.assistant.as_ref().is_some_and(|a| a.facts),
         &providers,
     );
     let dialog = question(say.get("Before the assistant answers"), &lines);

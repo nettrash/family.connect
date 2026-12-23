@@ -102,6 +102,12 @@ nonisolated enum AssistantConsent {
     /// off it takes nothing but itself. Saying the wrong one of those would
     /// be worse than saying neither.
     ///
+    /// `familyFacts` is the server's `assistant.facts`: where a family can
+    /// keep facts for its assistant, the person is told that, while the owner
+    /// has them on, the saved facts go to the processor too and the closest
+    /// go with a question (protocol.md, "Consenting to the assistant",
+    /// amended 2026-12-11 for #154; said since #262).
+    ///
     /// `transcribes` adds the line protocol.md requires once a server can
     /// turn a recording into text: asking for one sends that recording's
     /// SOUND to the processor — a new kind of thing leaving the server, so
@@ -111,7 +117,8 @@ nonisolated enum AssistantConsent {
         processor: String,
         familyHistory: Bool,
         familyVision: Bool,
-        transcribes: Bool = false
+        transcribes: Bool = false,
+        familyFacts: Bool = false
     ) -> [String] {
         // One line per `String(localized:)` call, long as they are: the
         // catalogue checker reads source text, and a call wrapped over
@@ -131,6 +138,9 @@ nonisolated enum AssistantConsent {
         if transcribes {
             lines.append(String(localized: "If you ask for the text of a voice note, audio file or video, its sound is sent to \(processor)."))
             lines.append(String(localized: "In a direct chat or a group, the others in it can ask for the text of your voice notes, audio files and videos, and their sound is then sent to \(processor)."))
+        }
+        if familyFacts {
+            lines.append(String(localized: "While the family owner has Use the family's facts turned on, the facts your family saved are also sent to \(processor), and the ones closest to your question go with it."))
         }
         lines.append(String(localized: "The answer comes back as a message in that chat, where everyone in the chat can read it."))
         lines.append(String(localized: "You can stop this at any time in Settings. What has already been sent cannot be taken back."))

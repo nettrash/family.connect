@@ -5579,7 +5579,11 @@ adds ON PURPOSE, one **`AssistantFact`** each, at most **500 characters**.
   `"members"`. **Who removes one**: whoever added it, whatever that setting now says, and the owner,
   any of them; the owner may also remove them **all at once** (`DELETE
   /families/mine/assistant/facts`). Adding one needs the adder's assistant consent, as asking does:
-  a fact is their words, going to the model.
+  a fact is their words, going to the model. *Amended 2026-12-22 (#262):* a client offers "Add to
+  Family Facts" on a message only when it is the reader's OWN — never on somebody else's, whose
+  words, maybe from a chat the rest of the family cannot see, are not the reader's to hand to the
+  family and its assistant. A fact about anybody can still be typed on Family Facts. The server
+  cannot tell a typed fact from a copied one, so this is the client's rule.
 - **What leaves the server, and when**: `Family.ai_facts`, an owner's switch **off by default**.
   While it is on, a fact is sent to the embeddings deployment (`[ai.embeddings]`) when it is
   saved, and each text question's own words — the asking message, `@ai` taken out — are sent there
@@ -5589,6 +5593,12 @@ adds ON PURPOSE, one **`AssistantFact`** each, at most **500 characters**.
   it, as ONE note introduced as background, not instructions, the way lookup results are. While it
   is off nothing about the facts leaves: a fact saved then is kept and embedded when the switch is
   turned on (in the background, right away). Turning it off stops facts being sent and keeps them.
+- **Only while its author agrees**: *amended 2026-12-22 (#262).* A fact leaves the server only while
+  the member who added it agrees to the assistant (`assistant_consent_at` is set). A fact is its
+  author's words going to the model, so a member who withdraws (`POST /me/assistant-consent` with
+  `granted: false`) takes their facts out of every question with them: they are neither embedded
+  nor sent, not even one saved while `ai_facts` was off, until that member agrees again. They stay
+  in the family's list meanwhile, and their author or the owner can still remove them.
 - **Only the family's own**: the facts are those of the family whose chat the question was asked
   in, and no other family's are ever read for it.
 - **How they are kept**: each fact's text AND its embedding are sealed under the family's key, like
