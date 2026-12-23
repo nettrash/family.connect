@@ -363,6 +363,12 @@ impl GstCallMedia {
         self.inner.ringer.tone()
     }
 
+    /// The interruption output, for the GTK self-test to inspect at the sink.
+    #[allow(dead_code, reason = "the GTK self-test's")]
+    pub fn interruption_pipeline(&self) -> Option<gst::Pipeline> {
+        self.inner.ringer.interruption_pipeline()
+    }
+
     /// The current call's pipeline — for the self-test's and the harness's eyes only (its state,
     /// a weak reference that proves it was freed).
     #[allow(dead_code, reason = "tools/call-interop's")]

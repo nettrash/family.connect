@@ -191,6 +191,16 @@ impl Ringer {
             .and_then(|playing| playing.ring)
     }
 
+    /// The exact interruption pipeline, kept by the GTK self-test across a new call.
+    #[allow(dead_code, reason = "the GTK self-test's")]
+    pub fn interruption_pipeline(&self) -> Option<gst::Pipeline> {
+        self.playing
+            .borrow()
+            .as_ref()
+            .filter(|playing| playing.ring.is_none())
+            .map(|playing| playing.pipeline.clone())
+    }
+
     /// Sound `tone`, in place of whatever sounds now.
     pub fn ring(&self, tone: RingTone) {
         self.play(Some(tone), None);
