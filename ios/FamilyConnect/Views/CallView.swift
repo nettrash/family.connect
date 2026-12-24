@@ -265,6 +265,9 @@ struct CallView: View {
                     symbol: calls.isSpeaker ? "speaker.wave.3.fill" : "speaker.wave.1.fill",
                     label: String(localized: "Speaker"),
                     isActive: calls.isSpeaker,
+                    // The one disc whose words do not change with it, so
+                    // its state is said as a switch's (i23).
+                    readsAsSwitch: true,
                     side: discSide
                 ) {
                     calls.toggleSpeaker()
@@ -441,6 +444,12 @@ struct CallControlButton: View {
     /// the only thing on it. Doubles as the Mac's tooltip.
     let label: String
     var isActive: Bool = false
+    /// VoiceOver says on or off. For a toggle whose label stays the same
+    /// in both states — "Speaker" — where only the disc's colour told them
+    /// apart (i23). Mute and the camera say it in their words instead
+    /// ("Unmute", "Turn camera on"), and a switch's "on" there would
+    /// contradict them.
+    var readsAsSwitch = false
     var emphasis: Emphasis = .toggle
     var side: CGFloat = 64
     let action: () -> Void
@@ -459,7 +468,13 @@ struct CallControlButton: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(label)
+        .accessibilityAddTraits(switchTraits)
         .help(label)
+    }
+
+    private var switchTraits: AccessibilityTraits {
+        guard readsAsSwitch else { return [] }
+        return isActive ? [.isToggle, .isSelected] : .isToggle
     }
 
     @ViewBuilder

@@ -245,6 +245,7 @@ struct SettingsView: View {
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
                     }
+                    .separatorStartsHere()
                     Spacer()
                     if uploadingAvatar {
                         ProgressView()

@@ -237,7 +237,7 @@ struct RichDrawingViewer: View {
             }
             .background(Color.appGroupedBackground)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
+                ToolbarItem(placement: .confirmationAction) {
                     Button("Done") { dismiss() }
                         .keyboardShortcut(.cancelAction)
                 }

@@ -169,7 +169,7 @@ struct StickerComposerButton: View {
                     .navigationTitle("Stickers")
                     .inlineNavigationTitle()
                     .toolbar {
-                        ToolbarItem(placement: .cancellationAction) {
+                        ToolbarItem(placement: .confirmationAction) {
                             Button("Done") { showsPanel = false }
                         }
                     }

@@ -55,6 +55,10 @@ struct MentionSuggestions: View {
                             .padding(.horizontal, 10)
                             .padding(.vertical, 5)
                             .background(Color.accentColor.opacity(0.12), in: Capsule())
+                            #if os(iOS)
+                            // 44pt to touch, the chip still 30 to see (i22).
+                            .minimumTapTarget()
+                            #endif
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel(Text("Mention \(candidate.shownName)"))

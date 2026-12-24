@@ -136,4 +136,18 @@ struct NoteSizeTests {
         #expect(wall.width == 390, "only the height grows")
         #expect(wall.height == 1120)
     }
+
+    /// #256 (i19): on a phone the wall is measured from the window's LONGER
+    /// side, so turning it to landscape keeps the wall as tall as it was —
+    /// a 350pt window made a 560pt wall, and notes a fraction apart landed
+    /// on top of each other. Portrait is exactly what it was.
+    @Test("a phone's wall is as tall in landscape as in portrait")
+    func wallForTurningScreen() {
+        let portrait = CGSize(width: 390, height: 700)
+        #expect(BoardWall.sizeForTurningScreen(visible: portrait) == BoardWall.size(visible: portrait))
+        let landscape = BoardWall.sizeForTurningScreen(visible: CGSize(width: 700, height: 350))
+        #expect(landscape.width == 700, "the width is the window's")
+        #expect(landscape.height == 1120, "1.6 × the longer side, as in portrait")
+        #expect(BoardWall.sizeForTurningScreen(visible: CGSize(width: 0, height: 0)) == CGSize(width: 0, height: 0))
+    }
 }

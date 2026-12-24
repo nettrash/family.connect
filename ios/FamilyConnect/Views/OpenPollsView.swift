@@ -69,7 +69,7 @@ struct OpenPollsView: View {
                 .navigationTitle("Open Polls")
                 .inlineNavigationTitle()
                 .toolbar {
-                    ToolbarItem(placement: .cancellationAction) {
+                    ToolbarItem(placement: .confirmationAction) {
                         Button("Done") { dismiss() }
                             .keyboardShortcut(.cancelAction)
                     }

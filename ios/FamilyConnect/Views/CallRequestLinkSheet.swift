@@ -82,6 +82,7 @@ struct CallRequestLinkSheet: View {
                                                 .font(.caption)
                                                 .foregroundStyle(.secondary)
                                         }
+                                        .separatorStartsHere()
                                     }
                                 }
                             }

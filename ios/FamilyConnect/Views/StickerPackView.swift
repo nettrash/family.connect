@@ -80,7 +80,7 @@ struct StickerPackView: View {
                 // else, so the way IN sits in the content there (above the
                 // grid); a phone's navigation bar has the corner for it.
                 #if os(macOS)
-                ToolbarItem(placement: .cancellationAction) {
+                ToolbarItem(placement: .confirmationAction) {
                     Button("Done") { dismiss() }
                         .keyboardShortcut(.cancelAction)
                 }

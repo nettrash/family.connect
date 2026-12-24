@@ -130,7 +130,7 @@ struct FamilyFactsView: View {
         .inlineNavigationTitle()
         .toolbar {
             #if os(macOS)
-            ToolbarItem(placement: .cancellationAction) {
+            ToolbarItem(placement: .confirmationAction) {
                 Button("Done") { dismiss() }
                     .keyboardShortcut(.cancelAction)
             }

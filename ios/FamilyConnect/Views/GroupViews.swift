@@ -135,6 +135,7 @@ private struct GroupMemberChecklist: View {
                         .accessibilityHidden(true)
                     Text(member.resolvedDisplayName)
                         .foregroundStyle(.primary)
+                        .separatorStartsHere()
                     Spacer(minLength: 0)
                     Image(systemName: chosen.contains(member.userID) ? "checkmark.circle.fill" : "circle")
                         .foregroundStyle(chosen.contains(member.userID) ? Color.accentColor : Color.secondary)
@@ -298,6 +299,7 @@ struct GroupInfoView: View {
                 size: 32)
                 .accessibilityHidden(true)
             Text(name(of: userID))
+                .separatorStartsHere()
             Spacer(minLength: 0)
             if userID == adminID {
                 Text("Admin")
@@ -504,9 +506,21 @@ struct ConversationHeaderTitle: View {
 
     private var label: some View {
         VStack(spacing: 0) {
-            Text(title)
-                .font(.headline)
-                .lineLimit(1)
+            // A group's name ends in a chevron (i14): Group Info — the
+            // group's name, its members, adding, removing and leaving — is
+            // behind this title, and plain text says nothing of that. The
+            // same mark Messages puts after a name that opens its details.
+            HStack(spacing: 3) {
+                Text(title)
+                    .font(.headline)
+                    .lineLimit(1)
+                if isGroup {
+                    Image(systemName: "chevron.right")
+                        .font(.caption2.weight(.bold))
+                        .foregroundStyle(.secondary)
+                        .accessibilityHidden(true)
+                }
+            }
             if let typingLine {
                 // One line: three people typing at once wrapped
                 // the caption and pushed the title off its bar.
