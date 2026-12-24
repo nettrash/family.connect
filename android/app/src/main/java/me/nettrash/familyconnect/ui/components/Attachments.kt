@@ -95,6 +95,7 @@ import me.nettrash.familyconnect.data.repo.AttachmentRepository
 import me.nettrash.familyconnect.ui.chat.drawsHairline
 import kotlin.math.sin
 import androidx.core.net.toUri
+import me.nettrash.familyconnect.ui.chat.quietInk
 
 val LocalAttachments = staticCompositionLocalOf<AttachmentRepository?> { null }
 
@@ -654,7 +655,7 @@ private fun LocationRow(
                     Text(
                         text = coordinates,
                         style = MaterialTheme.typography.labelSmall,
-                        color = ink.copy(alpha = 0.72f),
+                        color = quietInk(0.72f, ink),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -819,7 +820,7 @@ private fun FileRow(
             Text(
                 text = formatSize(context, attachment.size),
                 style = MaterialTheme.typography.bodySmall,
-                color = LocalContentColor.current.copy(alpha = 0.7f),
+                color = quietInk(0.7f),
             )
         }
     }

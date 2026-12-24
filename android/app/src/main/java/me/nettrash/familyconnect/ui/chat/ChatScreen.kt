@@ -5,8 +5,8 @@
  * The conversation. reverseLayout LazyColumn (index 0 = newest = bottom)
  * keyed by clientMsgId — the key survives the ack because ack UPDATEs
  * the row instead of replacing it. Bubbles: one Surface for both sides
- * — mine end-aligned on primaryContainer, theirs start-aligned on
- * surfaceContainerHigh — with 18dp corners tightened to 4dp against
+ * — mine end-aligned on the brand blue with white words (MineBalloon.kt),
+ * theirs start-aligned on surfaceContainerHigh — with 18dp corners tightened to 4dp against
  * same-sender run neighbors, capped at 80% of the row width.
  * Emoji-only messages render bare: transparent balloon, glyphs on the
  * EmojiOnly size ladder (identical on iOS). So does a message that is
@@ -3927,15 +3927,18 @@ internal fun MessageBubble(
             // the clip — see `surfaceShape`). One flag for both, so
             // nothing adapts to one half of the rule and not the other.
             val isBare = (isEmojiOnly || bareMedia) && !isHidden
+            // My own balloon is the brand blue with white words (#261, b24 —
+            // MineBalloon.kt), whatever the wallpaper's colours.
+            val onMineBalloon = isMine && !isBare
             Surface(
                 shape = surfaceShape,
                 color = when {
                     isBare -> Color.Transparent
-                    isMine -> MaterialTheme.colorScheme.primaryContainer
+                    isMine -> mineBalloonColor()
                     else -> MaterialTheme.colorScheme.surfaceContainerHigh
                 },
-                contentColor = if (isMine && !isBare) {
-                    MaterialTheme.colorScheme.onPrimaryContainer
+                contentColor = if (onMineBalloon) {
+                    OnMineBalloon
                 } else {
                     MaterialTheme.colorScheme.onSurface
                 },
@@ -3943,7 +3946,10 @@ internal fun MessageBubble(
             ) {
                 // The widest an inline formula may be drawn: the balloon's
                 // cap less its 12dp inset on either side.
-                CompositionLocalProvider(LocalRichMaxWidth provides bubbleMaxWidth - 24.dp) {
+                CompositionLocalProvider(
+                    LocalRichMaxWidth provides bubbleMaxWidth - 24.dp,
+                    LocalOnMineBalloon provides onMineBalloon,
+                ) {
                     BubbleContent(
                         fromAssistant = fromAssistant,
                         entity = entity,
@@ -4101,10 +4107,9 @@ private fun QuoteBlock(
     onDoubleClick: () -> Unit,
     onLongClick: () -> Unit,
 ) {
-    // On my own balloon the accent runs out of contrast against
-    // primaryContainer, so the bar and name take the balloon's content
-    // colour there and the theme accent on theirs — the same rule the
-    // link colour follows.
+    // On my own balloon the theme accent is blue on blue, so the bar and
+    // name take the balloon's content colour there (white) and the theme
+    // accent on theirs — the same rule the link colour follows.
     val accent = if (isMine) LocalContentColor.current else MaterialTheme.colorScheme.primary
     // Resolved here, not inside `semantics` — that lambda is not
     // composable, and the sentence is localised like the visible one.
@@ -4161,7 +4166,7 @@ private fun QuoteBlock(
                 Text(
                     text = parentLine,
                     style = MaterialTheme.typography.labelSmall,
-                    color = LocalContentColor.current.copy(alpha = 0.5f),
+                    color = quietInk(0.5f),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -4174,7 +4179,7 @@ private fun QuoteBlock(
             Text(
                 text = excerpt,
                 style = MaterialTheme.typography.bodySmall,
-                color = LocalContentColor.current.copy(alpha = 0.75f),
+                color = quietInk(0.75f),
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -4503,13 +4508,13 @@ private fun CallRecordRow(
         Icon(
             imageVector = icon,
             contentDescription = null,
-            tint = if (missed) MaterialTheme.colorScheme.error else LocalContentColor.current,
+            tint = if (missed) balloonError() else LocalContentColor.current,
             modifier = Modifier.size(20.dp),
         )
         Text(
             text = text,
             style = MaterialTheme.typography.bodyMedium,
-            color = if (missed) MaterialTheme.colorScheme.error else LocalContentColor.current,
+            color = if (missed) balloonError() else LocalContentColor.current,
         )
     }
 }
@@ -4555,6 +4560,11 @@ internal fun PollBlock(
 ) {
     val shape = RoundedCornerShape(10.dp)
     val onBubble = LocalContentColor.current
+    // Fainter on my blue balloon: 10 % and 18 % of white stacked made the
+    // words over a full bar 3.6 : 1 in the dark scheme (#261, b24).
+    val onMine = LocalOnMineBalloon.current
+    val pollGround = if (onMine) POLL_GROUND_ON_MINE else 0.10f
+    val pollFill = if (onMine) POLL_FILL_ON_MINE else 0.18f
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         poll.options.forEach { option ->
             // The bar grows into its new share rather than jumping, so a
@@ -4569,7 +4579,7 @@ internal fun PollBlock(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(shape)
-                    .background(onBubble.copy(alpha = 0.10f))
+                    .background(onBubble.copy(alpha = pollGround))
                     .then(
                         // Full strength, never a wash: this hairline is
                         // the only thing saying which option is MINE, and
@@ -4602,7 +4612,7 @@ internal fun PollBlock(
                             modifier = Modifier
                                 .fillMaxHeight()
                                 .fillMaxWidth(fraction)
-                                .background(onBubble.copy(alpha = 0.18f)),
+                                .background(onBubble.copy(alpha = pollFill)),
                         )
                     }
                 }
@@ -4646,7 +4656,7 @@ internal fun PollBlock(
                         Text(
                             text = "${option.count}",
                             style = MaterialTheme.typography.labelMedium,
-                            color = onBubble.copy(alpha = 0.72f),
+                            color = quietInk(0.72f, onBubble),
                         )
                     }
                 }
@@ -4676,13 +4686,13 @@ internal fun PollBlock(
                         R.plurals.s_voted_total, poll.votedCount, poll.votedCount)
                 },
                 style = MaterialTheme.typography.labelSmall,
-                color = onBubble.copy(alpha = 0.72f),
+                color = quietInk(0.72f, onBubble),
             )
             if (poll.closed) {
                 Text(
                     text = " · " + stringResource(R.string.s_poll_closed),
                     style = MaterialTheme.typography.labelSmall,
-                    color = onBubble.copy(alpha = 0.72f),
+                    color = quietInk(0.72f, onBubble),
                 )
             }
         }
@@ -4759,7 +4769,7 @@ private fun VoterFaces(
                 Text(
                     text = "+$hidden",
                     style = MaterialTheme.typography.labelMedium,
-                    color = onBubble.copy(alpha = 0.72f),
+                    color = quietInk(0.72f, onBubble),
                 )
                 Spacer(Modifier.width(4.dp))
             }
@@ -5108,9 +5118,8 @@ private fun BubbleContent(
         // own metrics — bodyMedium's fixed line height would clip a
         // 96sp glyph.
         // Detected links underline; on my bubble they keep the content
-        // color (primary can run out of contrast on primaryContainer
-        // under dynamic color), on theirs they take primary — mirrors
-        // iOS (white vs accent).
+        // color (white: primary would be blue on blue), on theirs they
+        // take primary — mirrors iOS (white vs accent).
         val linkColor = if (isMine) LocalContentColor.current else MaterialTheme.colorScheme.primary
         // A mention is BOLD and keeps the body's colour on every bubble
         // (docs/protocol.md, "Mentioning a member"): primary IS the tint of
@@ -5395,7 +5404,7 @@ private fun BubbleContent(
         // timestamp: they belong to the message, and outside they made
         // the bubble's footprint ragged. Their own colours are derived
         // from the bubble's content colour, so one rule works on both
-        // tones (a primaryContainer chip is invisible on my bubble).
+        // tones (a primary chip is invisible on my blue bubble).
         if (item.reactionChips.isNotEmpty()) {
             // Boxed only to carry the alignment: `ReactionChipsRow` takes
             // no modifier, and the chips have to keep hugging the same edge
@@ -5431,9 +5440,9 @@ private fun BubbleContent(
                         text = TimeFormat.bubbleTime(entity.createdAt),
                         style = MaterialTheme.typography.labelSmall,
                         // Derived from the bubble's content color, not a
-                        // fixed role — onSurfaceVariant mismatches
-                        // primaryContainer under dynamic color.
-                        color = LocalContentColor.current.copy(alpha = 0.72f),
+                        // fixed role — onSurfaceVariant is unreadable on
+                        // my blue bubble.
+                        color = quietInk(0.72f),
                     )
                 }
                 if (entity.editSeq > 0) {
@@ -5445,7 +5454,7 @@ private fun BubbleContent(
                     Text(
                         text = stringResource(R.string.s_edited),
                         style = MaterialTheme.typography.labelSmall,
-                        color = LocalContentColor.current.copy(alpha = 0.72f),
+                        color = quietInk(0.72f),
                     )
                 }
                 if (isMine) {
@@ -5476,6 +5485,8 @@ private fun BubbleContent(
 private fun ThreadChip(count: Long, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val label = pluralStringResource(R.plurals.s_n_replies, count.toInt(), count.toInt())
     val hint = stringResource(R.string.s_open_thread)
+    // White on my own balloon, where the theme's primary is blue on blue.
+    val accent = balloonAccent()
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
@@ -5487,19 +5498,19 @@ private fun ThreadChip(count: Long, onClick: () -> Unit, modifier: Modifier = Mo
         Icon(
             imageVector = Icons.Outlined.Forum,
             contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary,
+            tint = accent,
             modifier = Modifier.size(14.dp),
         )
         Spacer(Modifier.width(4.dp))
         Text(
             text = label,
             style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.primary,
+            color = accent,
         )
         Icon(
             imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
             contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary,
+            tint = accent,
             modifier = Modifier.size(14.dp),
         )
     }
@@ -5753,7 +5764,7 @@ private fun MarkdownTable(table: MessageMarkdown.Block.Table, modifier: Modifier
         MarkdownTableRow(cells = table.header, alignments = table.alignments, header = true)
         HorizontalDivider(
             // Derived from the bubble's content color, like the timestamp:
-            // outlineVariant mismatches primaryContainer under dynamic color.
+            // outlineVariant is lost on my blue bubble.
             color = LocalContentColor.current.copy(alpha = 0.3f),
             thickness = Dp.Hairline,
         )
@@ -5923,7 +5934,7 @@ private fun StatusGlyph(
 ) {
     // Neutral glyphs follow the bubble's content color (same reasoning
     // as the timestamp); READ keeps primary and FAILED keeps error.
-    val metaColor = LocalContentColor.current.copy(alpha = 0.72f)
+    val metaColor = quietInk(0.72f)
     // ✓✓ only in direct chats: the family chat and a group have many
     // readers and one peer marker would lie (docs/protocol.md, "Groups").
     val read = GroupRules.drawsSeenTicks(chat?.kind) &&
@@ -5947,7 +5958,7 @@ private fun StatusGlyph(
                     if (isRead) R.string.s_read else R.string.s_sent,
                 ),
                 modifier = Modifier.size(14.dp),
-                tint = if (isRead) MaterialTheme.colorScheme.primary else metaColor,
+                tint = if (isRead) balloonAccent() else metaColor,
             )
             MessageStatus.FAILED -> Icon(
                 imageVector = Icons.Filled.ErrorOutline,
@@ -5955,7 +5966,7 @@ private fun StatusGlyph(
                 modifier = Modifier
                     .size(16.dp)
                     .clickable { onFailedTap(entity.clientMsgId) },
-                tint = MaterialTheme.colorScheme.error,
+                tint = balloonError(),
             )
         }
     }

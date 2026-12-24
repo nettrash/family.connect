@@ -71,7 +71,7 @@ fun TranscriptLine(
     if (held == null && status == null && !offered) return
 
     val ink = LocalContentColor.current
-    val quiet = ink.copy(alpha = 0.75f)
+    val quiet = quietInk(0.75f, ink)
     val buttonColors = ButtonDefaults.textButtonColors(contentColor = ink)
     val buttonPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
 

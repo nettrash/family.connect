@@ -1157,6 +1157,17 @@
       "sr-Latn": "Otvori u mapama",
       "zh-Hans": "在地图中打开"
     },
+    "Open photo": {
+      "de": "Foto öffnen",
+      "en": "Open photo",
+      "es": "Abrir foto",
+      "fr": "Ouvrir la photo",
+      "ja": "写真を開く",
+      "ru": "Открыть фото",
+      "sr": "Отвори фотографију",
+      "sr-Latn": "Otvori fotografiju",
+      "zh-Hans": "打开照片"
+    },
     "Open sticker": {
       "de": "Sticker öffnen",
       "en": "Open sticker",
@@ -1167,6 +1178,17 @@
       "sr": "Отвори стикер",
       "sr-Latn": "Otvori stiker",
       "zh-Hans": "打开贴纸"
+    },
+    "Open video": {
+      "de": "Video öffnen",
+      "en": "Open video",
+      "es": "Abrir vídeo",
+      "fr": "Ouvrir la vidéo",
+      "ja": "ビデオを開く",
+      "ru": "Открыть видео",
+      "sr": "Отвори видео",
+      "sr-Latn": "Otvori video",
+      "zh-Hans": "打开视频"
     },
     "Option %lld": {
       "de": "Antwort %lld",
