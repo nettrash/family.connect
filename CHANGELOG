@@ -74,10 +74,13 @@ YYYY-MM-DD          v1.4.0
                     animated picture does not offer it, and on Android it
                     needs Android 9 or later.
 
-                    WHEN A CALL DROPS. On Windows and the web, a voice
-                    call that drops, rather than one somebody ends, plays
-                    three short falling notes once, so somebody not
-                    looking at the screen hears that the call is gone.
+                    WHEN A CALL DROPS. On every client, a voice call that
+                    drops, rather than one somebody ends, plays three
+                    short falling notes once, so somebody not looking at
+                    the screen hears that the call is gone. A call that
+                    falters and comes back, a video call and a call that
+                    never connected stay silent, and on Android so does a
+                    call that is on hold.
 
                     SCREENS THAT SAY WHAT HAPPENED. Every client's screens
                     were gone through for failures that said nothing,

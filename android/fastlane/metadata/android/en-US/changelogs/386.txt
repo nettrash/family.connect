@@ -4,4 +4,6 @@ Your family's own assistant: where the server offers it, the owner can give it i
 
 Save any attachment to the gallery or to a folder you choose, and copy a received photo.
 
+A short tone when a voice call drops.
+
 TalkBack reads message actions and reactions, the long-press menu stays on screen, and many fixes to calls, signing in and error messages.
