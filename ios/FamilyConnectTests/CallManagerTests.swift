@@ -23,8 +23,10 @@ struct CallManagerTests {
     @MainActor
     final class FakeSignaling: CallSignaling {
         var sent: [ClientFrame] = []
+        var onEndSent: (() -> Void)?
         func sendCallFrame(_ frame: ClientFrame) async throws {
             sent.append(frame)
+            if case .callEnd = frame { onEndSent?() }
         }
         /// `"<call id>:<reason>"` per call_end frame, in order.
         var ends: [String] {
@@ -42,6 +44,8 @@ struct CallManagerTests {
         var remoteCandidates: [IceCandidatePayload] = []
         var muted: Bool?
         var closed = false
+        var recover: () -> (() -> Void)? = { nil }
+        func ensureAudioRunning() -> (() -> Void)? { recover() }
         /// Emitted from inside createOffer/createAnswer, i.e. BEFORE the
         /// description has gone out — the buffering case.
         var candidatesDuringLocalDescription: [IceCandidatePayload] = []
@@ -201,6 +205,8 @@ struct CallManagerTests {
         /// does when another app owns the system call or the provider has
         /// just been reset.
         var refusesTransactions = false
+        var deferEnd = false
+        var refusePendingEnd: (() -> Void)?
 
         func requestAnswer(callID: UUID, onRefused: @escaping () -> Void) {
             events.append("requestAnswer")
@@ -213,12 +219,16 @@ struct CallManagerTests {
         }
         func requestEnd(callID: UUID, onRefused: @escaping () -> Void) {
             events.append("requestEnd")
+            if deferEnd {
+                refusePendingEnd = onRefused
+                return
+            }
             if refusesTransactions {
                 events.append("refused")
                 onRefused()
                 return
             }
-            manager?.systemDidEnd()
+            manager?.systemDidEnd(callID: callID)
         }
     }
 
@@ -228,6 +238,8 @@ struct CallManagerTests {
         let signaling = FakeSignaling()
         let media = FakeMedia()
         let ringback = FakeRingback()
+        let cue = RingbackPlayerTests.FakeSink()
+        let audioTimers = AudioTimers()
         var bridge: FakeBridge?
         var ensureConnectedCalls = 0
         var endedCalls = 0
@@ -240,6 +252,8 @@ struct CallManagerTests {
         init(bridge: Bool = false, microphone: Bool = true, camera: Bool = true) {
             manager.signaling = signaling
             manager.ringback = ringback
+            manager.interruptionCue.sessionActive = { true }
+            manager.interruptionCue.makeSink = { [cue] _ in cue }
             manager.makeMediaClient = { [weak self, media] _, video in
                 self?.mediaVideo.append(video)
                 return media
@@ -613,6 +627,291 @@ struct CallManagerTests {
         #expect(h.manager.phase == .ended(.failed))
         await h.drain()
         #expect(h.signaling.ends == ["\(id):failed"])
+    }
+
+    // MARK: - Interrupted audio calls (#224)
+
+    /// Fire a specific pending delay even if a different call's recovery
+    /// is still queued. Cancellation removes only the matching callback.
+    @MainActor
+    final class AudioTimers {
+        private struct Timer {
+            let id = UUID()
+            let delay: Duration
+            let fire: @MainActor () -> Void
+        }
+        private var timers: [Timer] = []
+
+        func schedule(_ delay: Duration, _ fire: @escaping @MainActor () -> Void) -> () -> Void {
+            let timer = Timer(delay: delay, fire: fire)
+            timers.append(timer)
+            return { [weak self, id = timer.id] in self?.timers.removeAll { $0.id == id } }
+        }
+
+        func pending(_ delay: Duration) -> Bool {
+            timers.contains { $0.delay == delay }
+        }
+
+        func fire(_ delay: Duration) throws {
+            let index = try #require(timers.firstIndex { $0.delay == delay })
+            let timer = timers.remove(at: index)
+            timer.fire()
+        }
+    }
+
+    private func connectedCall(video: Bool = false, incoming: Bool = false, activate: Bool = true) async throws -> Harness {
+        let h = Harness(bridge: true)
+        h.manager.scheduleAudio = h.audioTimers.schedule
+        if incoming {
+            h.manager.handle(frame: offer(id: UUID().uuidString))
+            h.manager.acceptIncoming()
+        } else {
+            h.manager.startCall(chatID: 42, peerUserID: 9, video: video)
+            await h.drain()
+            let id = try #require(h.manager.callID)
+            h.manager.handle(frame: .callAnswer(callID: id, sdp: "v=0 answer"))
+        }
+        await h.drain()
+        if activate { h.manager.systemDidActivateAudio() }
+        h.media.emit(.connected)
+        guard case .active = h.manager.phase else {
+            Issue.record("Expected an established call")
+            return h
+        }
+        // Keep the normal ended screen while the cue runs.
+        h.manager.endedLinger = 2
+        return h
+    }
+
+    #if os(iOS)
+    @MainActor
+    final class RecoverySession: CallAudioSession {
+        var fails = false
+        var isActive = false
+        var isAudioEnabled = false
+        var locked = false
+        var attempts: [Bool] = []
+        func lockForConfiguration() { locked = true }
+        func unlockForConfiguration() { locked = false }
+        func setActive(_ active: Bool) throws {
+            #expect(locked)
+            attempts.append(active)
+            if fails { throw CocoaError(.userCancelled) }
+            isActive = active
+        }
+    }
+
+    @Test("Only successful manual recovery holds audio until the cue ends", arguments: [false, true])
+    func recoveredAudioCue(fails: Bool) async throws {
+        let h = try await connectedCall(incoming: true, activate: false)
+        let session = RecoverySession()
+        session.fails = fails
+        h.media.recover = { WebRTCClient.recoverAudio(session) }
+        // Even a stale positive session check cannot authorize a failed recovery.
+        h.manager.interruptionCue.sessionActive = { fails || session.isActive }
+        try h.audioTimers.fire(.seconds(1.5))
+        #expect(session.attempts == [true])
+        #expect(!session.locked)
+        #expect(session.isAudioEnabled == !fails)
+        h.media.emit(.failed)
+        #expect(h.media.closed)
+        #expect(session.isActive == !fails)
+        if !fails {
+            try h.audioTimers.fire(CallInterruptionTone.lead)
+            #expect(session.isActive)
+            #expect(h.cue.plays == 1)
+            try h.audioTimers.fire(CallInterruptionTone.playback)
+        }
+        #expect(!h.audioTimers.pending(CallInterruptionTone.lead))
+        #expect(h.bridge?.events.last == "ended:failed")
+        #expect(h.cue.plays == (fails ? 0 : 1))
+        #expect(!session.isActive)
+        #expect(!session.isAudioEnabled)
+        #expect(session.attempts == (fails ? [true] : [true, false]))
+        #expect(!session.locked)
+    }
+
+    @Test("Deactivation after manual recovery cancels the cue and releases exactly once")
+    func lostRecoveredAudio() async throws {
+        let h = try await connectedCall(activate: false)
+        let session = RecoverySession()
+        h.media.recover = { WebRTCClient.recoverAudio(session) }
+        try h.audioTimers.fire(.seconds(1.5))
+        #expect(session.isActive)
+        h.media.emit(.failed)
+        h.manager.systemDidDeactivateAudio()
+        #expect(!h.audioTimers.pending(CallInterruptionTone.lead))
+        h.manager.startCall(chatID: 42, peerUserID: 9)
+        #expect(session.attempts == [true, false])
+        #expect(!session.isAudioEnabled)
+        #expect(h.cue.plays == 0)
+    }
+    #endif
+
+    @Test("Terminal media and explicit wire failure each play once, after closing media",
+          .timeLimit(.minutes(1)), arguments: [false, true])
+    func interruptionOnce(wire: Bool) async throws {
+        let h = try await connectedCall(incoming: wire)
+        let id = try #require(h.manager.callID)
+        let (sent, signal) = AsyncStream<Void>.makeStream()
+        h.signaling.onEndSent = { signal.yield(()) }
+        let failed = ServerFrame.callEnd(callID: id, reason: "failed")
+        if wire { h.manager.handle(frame: failed) }
+        h.media.emit(.failed)
+        h.manager.handle(frame: failed)
+        h.media.emit(.failed)
+        #expect(h.manager.phase == .ended(.failed))
+        #expect(h.media.closed)
+        #expect(h.endedCalls == 1)
+        #expect(h.bridge?.events.last != "ended:failed")
+        #expect(h.cue.plays == 0)
+        try h.audioTimers.fire(CallInterruptionTone.lead)
+        #expect(h.cue.plays == 1)
+        #expect(h.bridge?.events.last != "ended:failed")
+        try h.audioTimers.fire(CallInterruptionTone.playback)
+        #expect(h.bridge?.events.filter { $0 == "ended:failed" }.count == 1)
+        #expect(h.cue.plays == 1)
+        #expect(h.cue.stops == 1)
+        // The best-effort call_end send runs in its own task.
+        if !wire {
+            var iterator = sent.makeAsyncIterator()
+            _ = await iterator.next()
+        }
+        #expect(h.signaling.ends == (wire ? [] : ["\(id):failed"]))
+    }
+
+    @Test("Recovered disconnect, lost signalling and ordinary End on either side are silent", arguments: [false, true])
+    func recoveredThenEnded(remote: Bool) async throws {
+        let h = try await connectedCall()
+        let id = try #require(h.manager.callID)
+        h.manager.signaling = nil
+        h.media.emit(.disconnected)
+        h.media.emit(.connected)
+        #expect(!h.media.closed)
+        #expect(h.cue.plays == 0)
+        h.manager.signaling = h.signaling
+        if remote {
+            h.manager.handle(frame: .callEnd(callID: id, reason: "hangup"))
+        } else {
+            h.manager.hangUp()
+        }
+        h.media.emit(.failed)
+        h.manager.handle(frame: .callEnd(callID: id, reason: "failed"))
+        #expect(h.manager.phase == .ended(.hangup))
+        #expect(h.cue.plays == 0)
+    }
+
+    @Test("No cue for a video call, a setup failure or an unknown wire reason")
+    func silentFailures() async throws {
+        let video = try await connectedCall(video: true)
+        video.media.emit(.failed)
+        let unknown = try await connectedCall()
+        let id = try #require(unknown.manager.callID)
+        unknown.manager.handle(frame: .callEnd(callID: id, reason: "unknown"))
+        let setup = Harness(bridge: true)
+        setup.manager.startCall(chatID: 42, peerUserID: 9)
+        await setup.drain()
+        setup.manager.systemDidActivateAudio()
+        setup.media.emit(.failed)
+        for h in [video, unknown, setup] {
+            #expect(h.bridge?.events.last == "ended:failed")
+            #expect(h.cue.plays == 0)
+        }
+    }
+
+    @Test("An End already requested from CallKit wins even if failure arrives first")
+    func endAwaitingCallKit() async throws {
+        let h = try await connectedCall()
+        h.bridge?.deferEnd = true
+        h.manager.hangUp()
+        h.media.emit(.failed)
+        #expect(h.bridge?.events.last == "ended:failed")
+        #expect(h.cue.plays == 0)
+        h.manager.startCall(chatID: 42, peerUserID: 9)
+        h.bridge?.refusePendingEnd?()
+        #expect(h.manager.phase == .outgoing(ringing: false))
+    }
+
+    @Test("A matching remote or system End during the silent lead cancels playback", arguments: [false, true])
+    func racingEnd(remote: Bool) async throws {
+        let h = try await connectedCall()
+        let id = try #require(h.manager.callID)
+        let uuid = try #require(h.manager.callUUID)
+        h.media.emit(.failed)
+        #expect(h.audioTimers.pending(CallInterruptionTone.lead))
+        if remote {
+            h.manager.handle(frame: .callEnd(callID: id, reason: "hangup"))
+        } else {
+            h.manager.systemDidEnd(callID: uuid)
+        }
+        #expect(h.bridge?.events.last == "ended:failed")
+        #expect(h.cue.plays == 0)
+        #expect(!h.audioTimers.pending(CallInterruptionTone.lead))
+    }
+
+    @Test("Stale events cannot affect a replacement call or its cue")
+    func staleFailureAndEnd() async throws {
+        let h = try await connectedCall()
+        let old = try #require(h.manager.callID)
+        let uuid = try #require(h.manager.callUUID)
+        h.media.emit(.failed)
+        let next = FakeMedia()
+        h.manager.makeMediaClient = { _, _ in next }
+        h.manager.startCall(chatID: 42, peerUserID: 9)
+        #expect(h.bridge?.events.suffix(2) == ["ended:failed", "outgoing:Anna"])
+        #expect(!h.audioTimers.pending(CallInterruptionTone.lead))
+        #expect(h.cue.plays == 0)
+        await h.manager.pendingWork?.value
+        let id = try #require(h.manager.callID)
+        h.manager.handle(frame: .callAnswer(callID: id, sdp: "v=0 answer"))
+        await h.manager.pendingWork?.value
+        h.manager.systemDidActivateAudio()
+        next.emit(.connected)
+        h.media.emit(.failed)
+        h.manager.handle(frame: .callEnd(callID: old, reason: "failed"))
+        h.manager.systemDidEnd(callID: uuid)
+        #expect(!next.closed)
+        next.emit(.failed)
+        h.manager.handle(frame: .callEnd(callID: old, reason: "hangup"))
+        try h.audioTimers.fire(CallInterruptionTone.lead)
+        #expect(h.audioTimers.pending(CallInterruptionTone.playback))
+        #expect(h.cue.plays == 1)
+        h.manager.handle(frame: offer(id: "replacement"))
+        #expect(h.manager.phase == .incoming)
+        #expect(h.cue.stops == 1)
+        #expect(!h.audioTimers.pending(CallInterruptionTone.playback))
+    }
+
+    @Test("Inactive audio, deactivation, and provider reset cannot start or restart sound")
+    func sessionLoss() async throws {
+        let inactive = try await connectedCall()
+        inactive.manager.interruptionCue.sessionActive = { false }
+        inactive.media.emit(.failed)
+        #expect(inactive.bridge?.events.last == "ended:failed")
+        let lost = try await connectedCall()
+        lost.media.emit(.failed)
+        lost.manager.systemDidDeactivateAudio()
+        lost.manager.systemDidActivateAudio()
+        #expect(lost.bridge?.events.last == "ended:failed")
+        let reset = try await connectedCall()
+        reset.manager.systemDidReset()
+        #expect(reset.media.closed)
+        #expect(reset.manager.phase == .ended(.hangup))
+        for h in [inactive, lost, reset] {
+            #expect(h.cue.plays == 0)
+        }
+    }
+
+    @Test("A refused player releases the system report without retry")
+    func refusedCue() async throws {
+        let h = try await connectedCall()
+        h.cue.refuses = true
+        h.media.emit(.failed)
+        #expect(h.bridge?.events.last != "ended:failed")
+        try h.audioTimers.fire(CallInterruptionTone.lead)
+        #expect(!h.audioTimers.pending(CallInterruptionTone.playback))
+        #expect(h.bridge?.events.last == "ended:failed")
+        #expect(h.cue.plays == 0)
     }
 
     @Test("outgoing: a refused microphone places nothing")

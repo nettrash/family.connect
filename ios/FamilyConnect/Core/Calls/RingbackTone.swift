@@ -130,7 +130,10 @@ nonisolated enum RingbackTone {
     /// is what AVAudioPlayer takes from memory — the whole thing is a few
     /// tens of kilobytes at telephone bandwidth, so nothing is bundled.
     static func wav(_ cadence: Cadence, sampleRate: Int = sampleRate) -> Data {
-        let pcm = cycle(cadence, sampleRate: sampleRate)
+        wav(pcm: cycle(cadence, sampleRate: sampleRate), sampleRate: sampleRate)
+    }
+
+    static func wav(pcm: [Int16], sampleRate: Int) -> Data {
         let dataSize = UInt32(pcm.count * 2)
         var data = Data(capacity: 44 + Int(dataSize))
         data.append(contentsOf: Array("RIFF".utf8))

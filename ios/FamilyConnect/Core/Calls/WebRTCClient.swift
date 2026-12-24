@@ -25,6 +25,21 @@ import Foundation
 import os
 import WebRTC
 
+#if os(iOS)
+/// The manual activation acquired by the silent-call recovery path is
+/// independent of WebRTC's own audio unit and of CallKit's activation.
+@MainActor
+protocol CallAudioSession: AnyObject {
+    var isActive: Bool { get }
+    var isAudioEnabled: Bool { get set }
+    func lockForConfiguration()
+    func unlockForConfiguration()
+    func setActive(_ active: Bool) throws
+}
+
+extension RTCAudioSession: CallAudioSession {}
+#endif
+
 @MainActor
 final class WebRTCClient: NSObject, CallMediaClient {
 
@@ -398,25 +413,54 @@ final class WebRTCClient: NSObject, CallMediaClient {
         connection.close()
     }
 
-    func ensureAudioRunning() {
+    func ensureAudioRunning() -> (() -> Void)? {
         #if os(iOS)
         // CallKit's `didActivate` is what normally flips this on. When it
         // never fires — a race with another audio session, a watch answer —
         // the call stays silent while perfectly connected. Recover.
         let session = RTCAudioSession.sharedInstance()
-        guard session.useManualAudio, !session.isAudioEnabled else { return }
+        guard session.useManualAudio, !session.isAudioEnabled else { return nil }
         AppLog.call.warning("Audio was never activated by CallKit; starting it manually")
         Self.configureAudioSessionForCall(video: isVideoCall)
-        session.lockForConfiguration()
-        do {
-            try session.setActive(true)
-        } catch {
-            AppLog.call.error("Manual audio activation failed: \(String(describing: error))")
-        }
-        session.unlockForConfiguration()
-        session.isAudioEnabled = true
+        return Self.recoverAudio(session)
+        #else
+        return nil
         #endif
     }
+
+    #if os(iOS)
+    static func recoverAudio(_ session: any CallAudioSession) -> (() -> Void)? {
+        func setActive(_ active: Bool) throws {
+            session.lockForConfiguration()
+            defer { session.unlockForConfiguration() }
+            try session.setActive(active)
+        }
+        do {
+            try setActive(true)
+        } catch {
+            AppLog.call.error("Manual audio activation failed: \(String(describing: error))")
+            return nil
+        }
+        // RTCAudioSession requires every successful setActive(true) to
+        // be balanced, including a session lost before the check below.
+        let release: () -> Void = {
+            do {
+                try setActive(false)
+            } catch {
+                AppLog.call.error("Manual audio deactivation failed: \(String(describing: error))")
+            }
+        }
+        guard session.isActive else {
+            release()
+            return nil
+        }
+        session.isAudioEnabled = true
+        return {
+            session.isAudioEnabled = false
+            release()
+        }
+    }
+    #endif
 
     /// One line per decision point: which kind of pair ICE settled on
     /// (host/srflx/relay — never an address). This is the line that tells a

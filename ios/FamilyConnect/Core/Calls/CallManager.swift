@@ -261,6 +261,20 @@ final class CallManager {
     /// Driven from `transition(to:)` and nowhere else, so no end path can
     /// leave it sounding; a fake in tests.
     var ringback: any CallRingback = RingbackPlayer()
+    let interruptionCue = CallInterruptionCue()
+    /// Only audio recovery and the cue use this scheduler. Tests can
+    /// advance them synchronously without moving any other call timers.
+    @ObservationIgnored var scheduleAudio: CallAudioSchedule = { delay, action in
+        let task = Task { @MainActor in
+            try? await Task.sleep(for: delay)
+            guard !Task.isCancelled else { return }
+            action()
+        }
+        return { task.cancel() }
+    }
+    private var endRequested = false
+    private var releaseRecoveredAudio: (() -> Void)?
+    private var audioDeactivated = false
     /// Bring the socket up (ChatSyncCoordinator.ensureConnected).
     var ensureConnected: () async -> Void = {}
     /// The call is over — the coordinator decides about the socket.
@@ -380,7 +394,10 @@ final class CallManager {
 
     /// Hang up, cancel, or decline — whichever the phase makes it.
     func hangUp() {
+        interruptionCue.stop()
         guard !isIdle else { return }
+        // The tap is known even while CallKit is deciding the transaction.
+        endRequested = true
         if let systemBridge, let callUUID {
             systemBridge.requestEnd(callID: callUUID) { [weak self] in
                 // The system refused. End the call ourselves rather than
@@ -388,7 +405,7 @@ final class CallManager {
                 // that does nothing. `reportToSystem: false` because there
                 // is nothing to report to — a refused end means the system
                 // does not have this call.
-                guard let self, !self.isIdle else { return }
+                guard let self, self.callUUID == callUUID, !self.isIdle else { return }
                 AppLog.push.error("System refused to end the call; ending it in-app")
                 self.performHangUp(reportToSystem: false)
             }
@@ -529,7 +546,16 @@ final class CallManager {
         performAccept()
     }
 
-    func systemDidEnd() {
+    func systemDidEnd(callID: UUID) {
+        guard callID == callUUID else { return }
+        interruptionCue.stop()
+        performHangUp(reportToSystem: false)
+    }
+
+    func systemDidReset() {
+        // A provider reset loses the session. Keep the existing wire
+        // teardown, but it is not evidence of a terminal media failure.
+        systemDidDeactivateAudio()
         performHangUp(reportToSystem: false)
     }
 
@@ -549,12 +575,17 @@ final class CallManager {
         media?.setSpeaker(isSpeaker)
         // A ringback armed before activation starts now (CallRingback).
         ringback.audioSessionDidActivate()
+        if !isIdle { interruptionCue.sessionLive = true }
     }
 
-    /// CallKit deactivated the session (didDeactivate). Only the ringback
-    /// cares: WebRTC's own audio is told directly by CallKitController.
+    /// WebRTC is notified directly by CallKitController.
     func systemDidDeactivateAudio() {
         ringback.audioSessionDidDeactivate()
+        audioDeactivated = true
+        interruptionCue.sessionLive = false
+        interruptionCue.stop()
+        releaseRecoveredAudio?()
+        releaseRecoveredAudio = nil
     }
 
     // MARK: - The push path
@@ -627,8 +658,11 @@ final class CallManager {
             }
 
         case .callEnd(let id, let reason):
-            guard id == callID, !isIdle else { return }
-            finish(CallEndReason(wire: reason))
+            guard id == callID else { return }
+            if reason == "hangup" { interruptionCue.stop() }
+            // Unknown reasons also display as .failed. Only an explicit
+            // failure on the wire is evidence for the sound.
+            finish(CallEndReason(wire: reason), terminalFailure: reason == "failed")
 
         case .error(let code, _, _, let id):
             guard let id, id == callID, !isIdle else { return }
@@ -849,7 +883,7 @@ final class CallManager {
 
     /// Tear the call down and show why. `reportToSystem` is false when the
     /// system already knows — its own end action is what got us here.
-    private func finish(_ reason: CallEndReason, reportToSystem: Bool = true) {
+    private func finish(_ reason: CallEndReason, reportToSystem: Bool = true, terminalFailure: Bool = false) {
         guard !isIdle else { return }
         guardTask?.cancel()
         guardTask = nil
@@ -863,8 +897,19 @@ final class CallManager {
         // once this is false. Android's CallManager clears it in finish
         // for the same reason.
         isRemoteVideoActive = false
-        if reportToSystem, let callUUID {
-            systemBridge?.reportEnded(callID: callUUID, reason: reason)
+        // Keep only the manual activation through local playback. The
+        // release captures the session, never the media client or mic.
+        let report: () -> Void = { [weak systemBridge, callUUID, releaseRecoveredAudio] in
+            releaseRecoveredAudio?()
+            if reportToSystem, let callUUID {
+                systemBridge?.reportEnded(callID: callUUID, reason: reason)
+            }
+        }
+        releaseRecoveredAudio = nil
+        if terminalFailure, case .active = phase, !isVideo, !endRequested {
+            interruptionCue.play(schedule: scheduleAudio, reportEnd: report)
+        } else {
+            report()
         }
         if let callID {
             recentlyEnded.append(callID)
@@ -899,6 +944,10 @@ final class CallManager {
     }
 
     private func resetToIdle() {
+        interruptionCue.stop()
+        interruptionCue.sessionLive = RingbackPlayer.sessionAlwaysLive
+        endRequested = false
+        audioDeactivated = false
         lingerTask?.cancel()
         lingerTask = nil
         guardTask?.cancel()
@@ -1107,17 +1156,20 @@ extension CallManager: CallMediaClientDelegate {
                 // The connected-but-silent fallback: give CallKit a moment
                 // to activate the audio session, then make sure it did.
                 let id = callID
-                Task {
-                    try? await Task.sleep(for: .seconds(1.5))
-                    guard id == self.callID, case .active = self.phase else { return }
-                    self.media?.ensureAudioRunning()
+                _ = scheduleAudio(.seconds(1.5)) { [weak self] in
+                    guard let self, id == self.callID, case .active = self.phase else { return }
+                    // Never undo a system deactivation while waiting.
+                    guard !self.audioDeactivated, !self.endRequested,
+                          let release = self.media?.ensureAudioRunning() else { return }
+                    self.releaseRecoveredAudio = release
+                    self.interruptionCue.sessionLive = true
                 }
             }
         case .failed:
             // WebRTC has given up; a `disconnected` before it may still
             // recover and is deliberately not acted on.
             sendEndFrame(callID: callID, reason: .failed)
-            finish(.failed)
+            finish(.failed, terminalFailure: true)
         case .new, .connecting, .disconnected, .closed:
             break
         }

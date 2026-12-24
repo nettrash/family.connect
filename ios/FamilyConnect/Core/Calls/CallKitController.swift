@@ -190,8 +190,10 @@ final class CallKitController: NSObject, CallSystemBridge {
 
 extension CallKitController: CXProviderDelegate {
     nonisolated func providerDidReset(_ provider: CXProvider) {
-        Task { @MainActor in
-            self.manager?.systemDidEnd()
+        // The delegate queue is main. Do not let queued playback get
+        // ahead of a reset, End or loss of audio already delivered here.
+        MainActor.assumeIsolated {
+            self.manager?.systemDidReset()
         }
     }
 
@@ -228,8 +230,8 @@ extension CallKitController: CXProviderDelegate {
     }
 
     nonisolated func provider(_ provider: CXProvider, perform action: CXEndCallAction) {
-        Task { @MainActor in
-            self.manager?.systemDidEnd()
+        MainActor.assumeIsolated {
+            self.manager?.systemDidEnd(callID: action.callUUID)
             action.fulfill()
         }
     }
@@ -243,7 +245,7 @@ extension CallKitController: CXProviderDelegate {
     }
 
     nonisolated func provider(_ provider: CXProvider, didActivate audioSession: AVAudioSession) {
-        Task { @MainActor in
+        MainActor.assumeIsolated {
             WebRTCClient.audioSessionDidActivate(audioSession)
             // The route, now that there is a live session to route.
             self.manager?.systemDidActivateAudio()
@@ -251,7 +253,7 @@ extension CallKitController: CXProviderDelegate {
     }
 
     nonisolated func provider(_ provider: CXProvider, didDeactivate audioSession: AVAudioSession) {
-        Task { @MainActor in
+        MainActor.assumeIsolated {
             WebRTCClient.audioSessionDidDeactivate(audioSession)
             self.manager?.systemDidDeactivateAudio()
         }
