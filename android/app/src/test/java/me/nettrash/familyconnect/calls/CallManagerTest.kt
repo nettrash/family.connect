@@ -102,6 +102,18 @@ class CallManagerTest {
 
     private fun outgoingCallId(): String = (manager.state.value as CallState.Live).callId
 
+    private fun TestScope.connectOutgoing(video: Boolean = false): String {
+        assertThat(manager.startCall(CHAT, PEER, video = video)).isTrue()
+        runCurrent()
+        val callId = outgoingCallId()
+        socket.emit(ServerFrame.CallAnswer(callId, "their-answer"))
+        runCurrent()
+        media.created.last().listener.onConnected()
+        runCurrent()
+        assertThat(manager.state.value).isInstanceOf(CallState.Active::class.java)
+        return callId
+    }
+
     // -- Outgoing ------------------------------------------------------------------
 
     @Test
@@ -478,6 +490,219 @@ class CallManagerTest {
 
         assertThat(sentEnds()).containsExactly(ClientFrame.CallEnd(callId, CallEndReason.FAILED))
         assertThat((manager.state.value as CallState.Ended).reason).isEqualTo(CallEnding.FAILED)
+        assertThat(audio.cueStarts).isEqualTo(0)
+        assertThat(audio.ended).isEqualTo(1)
+    }
+
+    @Test
+    fun terminalMediaFailureClosesMediaAndKeepsAudioUntilTheCueDrains() = runTest(dispatcher) {
+        val callId = connectOutgoing()
+        val client = media.created.single()
+        audio.onCueStart = { assertThat(client.closed).isTrue() }
+        audio.cueHasFrames = true
+        client.listener.onFailed()
+        runCurrent()
+
+        assertThat(sentEnds()).containsExactly(ClientFrame.CallEnd(callId, CallEndReason.FAILED))
+        assertThat(audio.cueStarts).isEqualTo(1)
+        assertThat(audio.ended).isEqualTo(0)
+        assertThat((manager.state.value as CallState.Ended).playingInterruptionCue).isTrue()
+
+        advanceTimeBy(InterruptionTone.DURATION_MILLIS)
+        runCurrent()
+        assertThat(audio.ended).isEqualTo(0)
+        audio.cueHasFrames = false
+        advanceTimeBy(20L)
+        runCurrent()
+        assertThat(audio.ended).isEqualTo(1)
+        assertThat((manager.state.value as CallState.Ended).playingInterruptionCue).isFalse()
+
+        advanceTimeBy(timings.lingerMillis)
+        runCurrent()
+        assertThat(manager.state.value).isEqualTo(CallState.Idle)
+    }
+
+    @Test
+    fun terminalMediaFailureWhileHeldClosesMediaAndReleasesAudioSilently() = runTest(dispatcher) {
+        val callId = connectOutgoing()
+        val client = media.created.single()
+        manager.setHeld(true)
+
+        client.listener.onFailed()
+        runCurrent()
+
+        assertThat(sentEnds()).containsExactly(ClientFrame.CallEnd(callId, CallEndReason.FAILED))
+        assertThat(client.closed).isTrue()
+        assertThat(audio.cueStarts).isEqualTo(0)
+        assertThat(audio.ended).isEqualTo(1)
+        val ended = manager.state.value as CallState.Ended
+        assertThat(ended.reason).isEqualTo(CallEnding.FAILED)
+        assertThat(ended.playingInterruptionCue).isFalse()
+    }
+
+    @Test
+    fun remoteFailureWhileHeldClosesMediaAndReleasesAudioSilently() = runTest(dispatcher) {
+        val callId = connectOutgoing()
+        val client = media.created.single()
+        manager.setHeld(true)
+
+        socket.emit(ServerFrame.CallEnd(callId, CallEndReason.FAILED))
+        runCurrent()
+
+        assertThat(sentEnds()).isEmpty()
+        assertThat(client.closed).isTrue()
+        assertThat(audio.cueStarts).isEqualTo(0)
+        assertThat(audio.ended).isEqualTo(1)
+        val ended = manager.state.value as CallState.Ended
+        assertThat(ended.reason).isEqualTo(CallEnding.FAILED)
+        assertThat(ended.playingInterruptionCue).isFalse()
+    }
+
+    @Test
+    fun aStalledCueReleasesAudioWithinABoundedTime() = runTest(dispatcher) {
+        connectOutgoing()
+        audio.cueHasFrames = true
+        media.created.single().listener.onFailed()
+        runCurrent()
+        assertThat(audio.ended).isEqualTo(0)
+
+        advanceTimeBy(InterruptionTone.DURATION_MILLIS + 501L)
+        runCurrent()
+        assertThat(audio.ended).isEqualTo(1)
+        assertThat((manager.state.value as CallState.Ended).playingInterruptionCue).isFalse()
+    }
+
+    @Test
+    fun remoteFailurePlaysOnceWithoutEchoingEnd() = runTest(dispatcher) {
+        offer()
+        manager.accept()
+        runCurrent()
+        val client = media.created.single()
+        client.listener.onConnected()
+        runCurrent()
+        assertThat(manager.state.value).isInstanceOf(CallState.Active::class.java)
+
+        socket.emit(ServerFrame.CallEnd(CALL, CallEndReason.FAILED))
+        runCurrent()
+        client.listener.onFailed()
+        socket.emit(ServerFrame.CallEnd(CALL, CallEndReason.FAILED))
+        runCurrent()
+        offer()
+        manager.onIncomingPush(CALL, CHAT, PEER, callerName = null)
+        runCurrent()
+
+        assertThat(client.closed).isTrue()
+        assertThat(audio.cueStarts).isEqualTo(1)
+        assertThat(sentEnds()).isEmpty()
+        assertThat((manager.state.value as CallState.Ended).callId).isEqualTo(CALL)
+    }
+
+    @Test
+    fun explicitLocalEndWinningTheRaceStaysSilent() = runTest(dispatcher) {
+        val callId = connectOutgoing()
+        manager.hangUp()
+        media.created.single().listener.onFailed()
+        runCurrent()
+
+        assertThat(sentEnds()).containsExactly(ClientFrame.CallEnd(callId, CallEndReason.HANGUP))
+        assertThat(audio.cueStarts).isEqualTo(0)
+    }
+
+    @Test
+    fun failureWinningTheRaceQueuesJustOneEndAndOneCue() = runTest(dispatcher) {
+        val callId = connectOutgoing()
+        media.created.single().listener.onFailed()
+        manager.hangUp()
+        media.created.single().listener.onFailed()
+        runCurrent()
+
+        assertThat(sentEnds()).containsExactly(ClientFrame.CallEnd(callId, CallEndReason.FAILED))
+        assertThat(audio.cueStarts).isEqualTo(1)
+    }
+
+    @Test
+    fun nextCallStopsTheOldCueAndRejectsStaleEvents() = runTest(dispatcher) {
+        val oldId = connectOutgoing()
+        val oldClient = media.created.single()
+        oldClient.listener.onFailed()
+        runCurrent()
+        assertThat(audio.ended).isEqualTo(0)
+
+        val newId = connectOutgoing()
+        assertThat(audio.ended).isEqualTo(1)
+        oldClient.listener.onFailed()
+        socket.emit(ServerFrame.CallEnd(oldId, CallEndReason.FAILED))
+        manager.hangUp(oldId)
+        manager.disconnectFromSystem(oldId)
+        advanceTimeBy(timings.lingerMillis + 1)
+        runCurrent()
+
+        assertThat((manager.state.value as CallState.Active).callId).isEqualTo(newId)
+        assertThat(audio.ended).isEqualTo(1)
+        assertThat(audio.cueStarts).isEqualTo(1)
+        assertThat(sentEnds()).containsExactly(ClientFrame.CallEnd(oldId, CallEndReason.FAILED))
+    }
+
+    @Test
+    fun systemEndStopsAnInFlightCueBeforeReleasingTheRoute() = runTest(dispatcher) {
+        val callId = connectOutgoing()
+        media.created.single().listener.onFailed()
+        runCurrent()
+        manager.disconnectFromSystem(callId)
+
+        assertThat(audio.ended).isEqualTo(1)
+        assertThat((manager.state.value as CallState.Ended).playingInterruptionCue).isFalse()
+        advanceTimeBy(timings.lingerMillis + 1)
+        runCurrent()
+        assertThat(audio.ended).isEqualTo(1)
+    }
+
+    @Test
+    fun remoteNormalEndUnknownReasonAndGenericErrorStaySilent() = runTest(dispatcher) {
+        val normalId = connectOutgoing()
+        socket.emit(ServerFrame.CallEnd(normalId, CallEndReason.HANGUP))
+        runCurrent()
+        assertThat((manager.state.value as CallState.Ended).reason).isEqualTo(CallEnding.HANGUP)
+
+        val unknownId = connectOutgoing()
+        socket.emit(ServerFrame.CallEnd(unknownId, "future_reason"))
+        runCurrent()
+        assertThat((manager.state.value as CallState.Ended).reason).isEqualTo(CallEnding.FAILED)
+
+        val errorId = connectOutgoing()
+        socket.emit(ServerFrame.Error(code = "unexpected_error", message = "…", callId = errorId))
+        runCurrent()
+        assertThat((manager.state.value as CallState.Ended).reason).isEqualTo(CallEnding.FAILED)
+        assertThat(audio.cueStarts).isEqualTo(0)
+        assertThat(audio.ended).isEqualTo(3)
+    }
+
+    @Test
+    fun failedAudioBeforeAnswerAndActiveVideoStaySilent() = runTest(dispatcher) {
+        offer()
+        socket.emit(ServerFrame.CallEnd(CALL, CallEndReason.FAILED))
+        runCurrent()
+        connectOutgoing(video = true)
+        media.created.single().listener.onFailed()
+        runCurrent()
+        val videoId = connectOutgoing(video = true)
+        socket.emit(ServerFrame.CallEnd(videoId, CallEndReason.FAILED))
+        runCurrent()
+
+        assertThat(audio.cueStarts).isEqualTo(0)
+        assertThat(audio.ended).isEqualTo(3)
+    }
+
+    @Test
+    fun mediaConnectedAgainDoesNotEndTheCallOrPlayACue() = runTest(dispatcher) {
+        val callId = connectOutgoing()
+        // WebRTC ignores DISCONNECTED and delivers CONNECTED again on recovery.
+        media.created.single().listener.onConnected()
+        runCurrent()
+
+        assertThat((manager.state.value as CallState.Active).callId).isEqualTo(callId)
+        assertThat(audio.cueStarts).isEqualTo(0)
+        assertThat(sentEnds()).isEmpty()
     }
 
     // -- Incoming ------------------------------------------------------------------
@@ -1080,6 +1305,17 @@ private class FakeCallAudio : CallAudio {
     var begun = 0
     var ended = 0
     var speakerOn = false
+    var cueStarts = 0
+    var cueHasFrames = false
+    var onCueStart: () -> Unit = {}
+
+    override fun startInterruptionCue(): Boolean {
+        onCueStart()
+        cueStarts += 1
+        return true
+    }
+
+    override fun isInterruptionCuePlaying(): Boolean = cueHasFrames
 
     /** What the last begin() was told about the call's kind. */
     var lastBeginVideo: Boolean? = null

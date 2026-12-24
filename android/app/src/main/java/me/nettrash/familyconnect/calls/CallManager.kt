@@ -42,6 +42,7 @@ import java.util.UUID
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -51,6 +52,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
 import me.nettrash.familyconnect.data.net.ApiResult
 import me.nettrash.familyconnect.data.net.ChatApi
 import me.nettrash.familyconnect.data.net.dto.IceCandidateDto
@@ -217,6 +219,7 @@ class CallManager @Inject constructor(
     private var guardJob: Job? = null
     private var lingerJob: Job? = null
     /** Telecom holds the call (setHeld): the microphone is off regardless of the mute toggle. */
+    @Volatile
     private var held = false
 
     init {
@@ -264,36 +267,49 @@ class CallManager @Inject constructor(
         if (_state.value is CallState.Incoming) _answerRequested.value = true
     }
 
-    fun decline() {
+    fun decline(callId: String? = (_state.value as? CallState.Incoming)?.callId) {
+        if (callId == null) return
         scope.launch {
             mutex.withLock {
                 val current = _state.value as? CallState.Incoming ?: return@withLock
-                socket.trySend(ClientFrame.CallEnd(current.callId, CallEndReason.DECLINE))
-                finish(CallEnding.DECLINE)
+                if (current.callId != callId) return@withLock
+                finishByUser(current)
             }
         }
     }
 
-    fun hangUp() {
+    fun hangUp(callId: String? = (_state.value as? CallState.Live)?.callId) {
+        if (callId == null) return
         scope.launch {
             mutex.withLock {
-                when (val current = _state.value) {
-                    is CallState.Outgoing -> {
-                        socket.trySend(ClientFrame.CallEnd(current.callId, CallEndReason.CANCEL))
-                        finish(CallEnding.CANCEL)
-                    }
-                    is CallState.Incoming -> {
-                        socket.trySend(ClientFrame.CallEnd(current.callId, CallEndReason.DECLINE))
-                        finish(CallEnding.DECLINE)
-                    }
-                    is CallState.Connecting, is CallState.Active -> {
-                        socket.trySend(ClientFrame.CallEnd(current.callId, CallEndReason.HANGUP))
-                        finish(CallEnding.HANGUP)
-                    }
-                    CallState.Idle, is CallState.Ended -> Unit
-                }
+                val current = _state.value as? CallState.Live ?: return@withLock
+                if (current.callId != callId) return@withLock
+                finishByUser(current)
             }
         }
+    }
+
+    /** Telecom can release the route as soon as its disconnect callback returns. */
+    internal suspend fun disconnectFromSystem(callId: String) {
+        mutex.withLock {
+            val current = _state.value
+            if (current is CallState.Ended && current.callId == callId) {
+                completeInterruptionCue(current)
+                return@withLock
+            }
+            val live = current as? CallState.Live ?: return@withLock
+            if (live.callId == callId) finishByUser(live)
+        }
+    }
+
+    private fun finishByUser(current: CallState.Live) {
+        val (wireReason, ending) = when (current) {
+            is CallState.Outgoing -> CallEndReason.CANCEL to CallEnding.CANCEL
+            is CallState.Incoming -> CallEndReason.DECLINE to CallEnding.DECLINE
+            is CallState.Connecting, is CallState.Active -> CallEndReason.HANGUP to CallEnding.HANGUP
+        }
+        socket.trySend(ClientFrame.CallEnd(current.callId, wireReason))
+        finish(ending)
     }
 
     fun toggleMute() {
@@ -519,6 +535,7 @@ class CallManager @Inject constructor(
             mutex.withLock {
                 val current = _state.value
                 if (current is CallState.Live) return@withLock
+                if (current is CallState.Ended && current.callId == callId) return@withLock
                 lingerJob?.cancel()
                 resetCallLocals()
                 _state.value = CallState.Incoming(
@@ -636,7 +653,9 @@ class CallManager @Inject constructor(
             is ServerFrame.CallIce -> onIce(frame)
             is ServerFrame.CallEnd -> {
                 val current = _state.value as? CallState.Live ?: return
-                if (current.callId == frame.callId) finish(CallEnding.fromWire(frame.reason))
+                if (current.callId == frame.callId) {
+                    finish(CallEnding.fromWire(frame.reason), interruption = frame.reason == CallEndReason.FAILED)
+                }
             }
             is ServerFrame.Error -> {
                 val callId = frame.callId ?: return
@@ -665,6 +684,7 @@ class CallManager @Inject constructor(
                 if (acceptPending) answerOffer(withOffer)
             }
             is CallState.Idle, is CallState.Ended -> {
+                if (current is CallState.Ended && current.callId == frame.callId) return
                 lingerJob?.cancel()
                 resetCallLocals()
                 offerSdp = frame.sdp
@@ -822,7 +842,7 @@ class CallManager @Inject constructor(
                     val current = _state.value as? CallState.Live ?: return@withLock
                     if (current.callId != callId) return@withLock
                     socket.trySend(ClientFrame.CallEnd(callId, CallEndReason.FAILED))
-                    finish(CallEnding.FAILED)
+                    finish(CallEnding.FAILED, interruption = true)
                 }
             }
         }
@@ -864,7 +884,7 @@ class CallManager @Inject constructor(
         }
     }
 
-    private fun finish(reason: CallEnding) {
+    private fun finish(reason: CallEnding, interruption: Boolean = false) {
         val current = _state.value
         val live = current as? CallState.Live
         val duration = answeredAtMillis?.let { ((clock.now() - it) / 1000).toInt().coerceAtLeast(0) }
@@ -876,7 +896,9 @@ class CallManager @Inject constructor(
         // ends while it rings — cancel, decline, timeout, a refusal — reads
         // as the stop it is.
         audio.stopRingback()
-        audio.end()
+        val playingCue = interruption && current is CallState.Active && !current.video && !held &&
+            audio.startInterruptionCue()
+        if (!playingCue) audio.end()
         held = false
         _isMuted.value = false
         _isSpeaker.value = false
@@ -885,7 +907,7 @@ class CallManager @Inject constructor(
         _isCameraOn.value = false
         _isFrontCamera.value = true
         _remoteVideoActive.value = false
-        _state.value = CallState.Ended(
+        val ended = CallState.Ended(
             callId = live?.callId,
             chatId = live?.chatId,
             peerUserId = live?.peerUserId,
@@ -893,15 +915,41 @@ class CallManager @Inject constructor(
             durationSecs = duration,
             video = live?.video ?: false,
             outgoing = outgoing,
+            playingInterruptionCue = playingCue,
         )
-        val ended = _state.value
+        _state.value = ended
         lingerJob?.cancel()
         lingerJob = scope.launch {
-            delay(timings.lingerMillis)
+            coroutineScope {
+                val linger = launch { delay(timings.lingerMillis) }
+                if (playingCue) {
+                    // Wait for the finite track to drain. Limit the wait if the
+                    // output device disappears or its playback head stalls.
+                    withTimeoutOrNull(InterruptionTone.DURATION_MILLIS + 500L) {
+                        delay(InterruptionTone.DURATION_MILLIS)
+                        while (true) {
+                            val stillPlaying = mutex.withLock {
+                                _state.value === ended && audio.isInterruptionCuePlaying()
+                            }
+                            if (!stillPlaying) break
+                            delay(20L)
+                        }
+                    }
+                    mutex.withLock { completeInterruptionCue(ended) }
+                }
+                linger.join()
+            }
             mutex.withLock {
-                if (_state.value === ended) _state.value = CallState.Idle
+                val still = _state.value as? CallState.Ended
+                if (still != null && still.callId == ended.callId) _state.value = CallState.Idle
             }
         }
+    }
+
+    private fun completeInterruptionCue(ended: CallState.Ended) {
+        if (_state.value !== ended || !ended.playingInterruptionCue) return
+        audio.end()
+        _state.value = ended.copy(playingInterruptionCue = false)
     }
 
     /**
@@ -941,6 +989,8 @@ class CallManager @Inject constructor(
     }
 
     private fun resetCallLocals() {
+        // The new call supersedes the old tail before it can take audio.
+        if ((_state.value as? CallState.Ended)?.playingInterruptionCue == true) audio.end()
         guardJob?.cancel()
         guardJob = null
         closeMedia()

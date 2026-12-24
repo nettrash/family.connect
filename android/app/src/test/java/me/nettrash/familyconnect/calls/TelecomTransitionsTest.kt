@@ -93,6 +93,32 @@ class TelecomTransitionsTest {
     }
 
     @Test
+    fun theFailedCallKeepsItsTelecomSessionDuringItsCue() {
+        val mirror = TelecomMirror(id, incoming = false)
+        val failed = ended(CallEnding.FAILED, outgoing = true)
+        mirror.next(active)
+        assertThat(mirror.next(failed.copy(playingInterruptionCue = true))).isEmpty()
+        assertThat(mirror.next(failed)).containsExactly(Command.Disconnect(Cause.ERROR))
+    }
+
+    @Test
+    fun aSystemDisconnectOnlyClosesTheMirror() {
+        val mirror = TelecomMirror(id, incoming = false)
+        mirror.systemDisconnected()
+        assertThat(mirror.next(active)).isEmpty()
+        assertThat(mirror.next(ended(CallEnding.HANGUP, outgoing = true)))
+            .containsExactly(Command.Disconnect(Cause.LOCAL, requestedBySystem = true))
+    }
+
+    @Test
+    fun aDifferentCallsCueCannotKeepThisSessionOpen() {
+        val mirror = TelecomMirror(id, incoming = false)
+        val failed = ended(CallEnding.FAILED, outgoing = true)
+            .copy(callId = "different", playingInterruptionCue = true)
+        assertThat(mirror.next(failed)).containsExactly(Command.Disconnect(Cause.LOCAL))
+    }
+
+    @Test
     fun anotherCallIsThisSessionsEnd() {
         val mirror = TelecomMirror(id, incoming = false)
         val other = CallState.Outgoing("6a1f0c3e-0000-4000-8000-000000000002", 43L, 10L)

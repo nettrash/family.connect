@@ -260,7 +260,10 @@ class TelecomCalls @Inject constructor(
                 manager.addCall(
                     attributes,
                     onAnswer = { callType -> answerFromSystem(live.callId, callType, mirror) },
-                    onDisconnect = { endFromSystem(live.callId) },
+                    onDisconnect = {
+                        mirror.systemDisconnected()
+                        callManager.disconnectFromSystem(live.callId)
+                    },
                     onSetActive = { callManager.setHeld(false) },
                     onSetInactive = { callManager.setHeld(true) },
                 ) {
@@ -323,7 +326,9 @@ class TelecomCalls @Inject constructor(
                         TelecomTransitions.Command.SetActive -> control.setActive()
                         is TelecomTransitions.Command.Disconnect -> {
                             current.over = true
-                            control.disconnect(DisconnectCause(code(command.cause)))
+                            if (!command.requestedBySystem) {
+                                control.disconnect(DisconnectCause(code(command.cause)))
+                            }
                             // The block's coroutines are what keep addCall
                             // from returning; the session is over.
                             synchronized(current.jobs) { current.jobs.toList() }.forEach { it.cancel() }
@@ -381,12 +386,6 @@ class TelecomCalls @Inject constructor(
         } ?: throw IllegalStateException("the call could not be answered in time")
         // Throwing is how Telecom is told the answer failed: it tears the
         // session down rather than showing an active call with no audio.
-    }
-
-    private fun endFromSystem(callId: String) {
-        val live = callManager.state.value as? CallState.Live ?: return
-        if (live.callId != callId) return
-        if (live is CallState.Incoming) callManager.decline() else callManager.hangUp()
     }
 
     private fun granted(permission: String): Boolean =

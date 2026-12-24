@@ -51,7 +51,7 @@ interface CallAudio {
      */
     fun begin(video: Boolean)
 
-    /** The call is over: give both back, silence any ringback, and return to the earpiece. */
+    /** The call is over: stop local tones and release app-managed mode and focus. */
     fun end()
 
     fun setSpeaker(on: Boolean)
@@ -65,6 +65,12 @@ interface CallAudio {
 
     /** Silence the ringback; safe when nothing plays. */
     fun stopRingback()
+
+    /** Play one cue through the current communication route, which the caller keeps alive. */
+    fun startInterruptionCue(): Boolean
+
+    /** Whether the cue's PCM is still draining. Checked on the same call lock as [end]. */
+    fun isInterruptionCuePlaying(): Boolean
 }
 
 /**
@@ -88,6 +94,8 @@ class AndroidCallAudio @Inject constructor(
     private var focus: AudioFocusRequest? = null
     private var previousMode = AudioManager.MODE_NORMAL
     private var ringback: AudioTrack? = null
+    private var interruptionCue: AudioTrack? = null
+    private val interruptionPcm by lazy { InterruptionTone.pcm() }
 
     /** Set by TelecomCalls once it has registered; null keeps the old path. */
     @Volatile
@@ -136,6 +144,9 @@ class AndroidCallAudio @Inject constructor(
     override fun end() {
         val audio = manager
         stopRingback()
+        val cue = interruptionCue
+        interruptionCue = null
+        stopTone(cue)
         // Nothing to give back when Telecom held the call's audio: the
         // mode and the focus were never this app's to take.
         if (!legacyBegun) return
@@ -172,7 +183,23 @@ class AndroidCallAudio @Inject constructor(
         if (ringback != null) return
         val cadence = RingbackTone.cadence(Locale.getDefault().country)
         val pcm = cycles.getOrPut(cadence) { RingbackTone.cycle(cadence) }
+        ringback = playTone(pcm, RingbackTone.SAMPLE_RATE, loop = true)
+    }
+
+    override fun startInterruptionCue(): Boolean {
+        interruptionCue = playTone(interruptionPcm, InterruptionTone.SAMPLE_RATE, loop = false)
+        return interruptionCue != null
+    }
+
+    override fun isInterruptionCuePlaying(): Boolean {
+        val track = interruptionCue ?: return false
+        return track.playState == AudioTrack.PLAYSTATE_PLAYING &&
+            track.playbackHeadPosition < interruptionPcm.size
+    }
+
+    private fun playTone(pcm: ShortArray, sampleRate: Int, loop: Boolean): AudioTrack? {
         var track: AudioTrack? = null
+        val tone = if (loop) "ringback" else "interruption cue"
         try {
             val built = AudioTrack.Builder()
                 .setAudioAttributes(
@@ -184,7 +211,7 @@ class AndroidCallAudio @Inject constructor(
                 .setAudioFormat(
                     AudioFormat.Builder()
                         .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
-                        .setSampleRate(RingbackTone.SAMPLE_RATE)
+                        .setSampleRate(sampleRate)
                         .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
                         .build(),
                 )
@@ -199,22 +226,27 @@ class AndroidCallAudio @Inject constructor(
             check(written == pcm.size && built.state == AudioTrack.STATE_INITIALIZED) {
                 "not initialised (wrote $written of ${pcm.size}, state ${built.state})"
             }
-            check(built.setLoopPoints(0, pcm.size, -1) == AudioTrack.SUCCESS) { "loop points refused" }
-            if (built.setVolume(RINGBACK_GAIN) != AudioTrack.SUCCESS) Log.w(TAG, "ringback gain refused")
+            if (loop) {
+                check(built.setLoopPoints(0, pcm.size, -1) == AudioTrack.SUCCESS) { "loop points refused" }
+                if (built.setVolume(RINGBACK_GAIN) != AudioTrack.SUCCESS) Log.w(TAG, "ringback gain refused")
+            }
             built.play()
-            ringback = built
+            return built
         } catch (error: Exception) {
-            // No audio output at all (an emulator without one, a device in
-            // a strange state), or a refusal along the way: the call still
-            // rings, just silently — and the signalling is untouched.
-            Log.w(TAG, "ringback not started: $error")
+            Log.w(TAG, "$tone not started: $error")
             track?.release()
+            return null
         }
     }
 
     override fun stopRingback() {
-        val track = ringback ?: return
+        val track = ringback
         ringback = null
+        stopTone(track)
+    }
+
+    private fun stopTone(track: AudioTrack?) {
+        if (track == null) return
         try {
             // Gain to zero first: the answer lands anywhere in a burst, and
             // AudioFlinger's ramp takes the edge off what would be a click.
@@ -223,7 +255,7 @@ class AndroidCallAudio @Inject constructor(
         } catch (error: Exception) {
             // Never played, or already dead — nothing to stop, still ours
             // to release.
-            Log.i(TAG, "ringback stop: $error")
+            Log.i(TAG, "local tone stop: $error")
         }
         track.release()
     }

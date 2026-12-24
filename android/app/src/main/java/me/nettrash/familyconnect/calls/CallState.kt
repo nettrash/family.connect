@@ -99,6 +99,8 @@ sealed interface CallState {
          * one who declined.
          */
         val outgoing: Boolean = false,
+        /** Media is closed; keep the communication route until the local cue finishes. */
+        val playingInterruptionCue: Boolean = false,
     ) : CallState
 }
 
