@@ -624,6 +624,11 @@ struct MacFamilyView: View {
                         }
                         .menuStyle(.borderlessButton)
                         .fixedSize()
+                        // A bare "…" had no tooltip and VoiceOver called it
+                        // an unnamed menu (m16). The name says WHOSE: Tab
+                        // walks from row to row, and every row has one.
+                        .help(Text("Member Actions"))
+                        .accessibilityLabel(Text("Member Actions for \(member.displayName)"))
                     }
                 }
                 .disabled(busy)

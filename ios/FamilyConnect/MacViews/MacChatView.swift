@@ -21,6 +21,7 @@
 
 #if os(macOS)
 
+import AppKit
 import SwiftData
 import SwiftUI
 
@@ -45,6 +46,12 @@ struct MacChatView: View {
     /// item here is disabled and no sheet opens over it.
     @Environment(VideoMessagePresenter.self) private var videoRecorder: VideoMessagePresenter?
     @State private var selectedChatID: Int64?
+    /// The chat the sidebar's KEYS moved to, if that is how the selection
+    /// last changed (m20). An opened chat puts the cursor in its composer —
+    /// except this one: the arrow keys are the only way through the list
+    /// from the keyboard, and a composer that took focus at every step
+    /// would end the walk after one.
+    @State private var keyboardSelectedChatID: Int64?
     /// File ▸ New Chat ⌘N and New Group ⇧⌘N (#137 m8), and the toolbar's
     /// New Group: the sheets that start a conversation in this window.
     @State private var showsNewChat = false
@@ -81,7 +88,15 @@ struct MacChatView: View {
 
     var body: some View {
         NavigationSplitView {
-            List(selection: $selectedChatID) {
+            List(selection: Binding(
+                get: { selectedChatID },
+                set: { chatID in
+                    // Read while the list is still handling the event that
+                    // moved it: a key, or a click.
+                    keyboardSelectedChatID = NSApp.currentEvent?.type == .keyDown ? chatID : nil
+                    selectedChatID = chatID
+                })
+            ) {
                 Section("Chats") {
                     // NOTHING may sit between this row and the List's own
                     // click handling — no tap gesture, no contentShape.
@@ -135,7 +150,9 @@ struct MacChatView: View {
         } detail: {
             Group {
                 if let selectedChatID, listedChats.contains(where: { $0.chatID == selectedChatID }) {
-                    MacConversationView(chatID: selectedChatID)
+                    MacConversationView(
+                        chatID: selectedChatID,
+                        focusesComposerOnOpen: keyboardSelectedChatID != selectedChatID)
                         // Rebuild cleanly when the selection moves: the thread
                         // holds per-chat state (draft, scroll, reply) that must
                         // not leak from one conversation into the next.
@@ -340,6 +357,11 @@ struct MacChatView: View {
             guard pending != nil, !recorderOpen else { return }
             showsNewChat = false
             showsShareTarget = true
+        }
+        // Any other way in — New Chat, a banner, Send To, a family switch —
+        // is a chat to type into, even one the keys reached before.
+        .onChange(of: selectedChatID) { _, chatID in
+            if chatID != keyboardSelectedChatID { keyboardSelectedChatID = nil }
         }
         // A switch to another family lands here too: the open chat is not in
         // the new family's list, so its first chat — its family chat — is.

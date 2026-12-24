@@ -80,6 +80,9 @@ struct AuthView: View {
                         }
                     }
                     .pickerStyle(.segmented)
+                    // The two segments are the whole control; a Mac form
+                    // drew "Mode:" beside them (m23). VoiceOver keeps it.
+                    .labelsHidden()
                     .listRowBackground(Color.clear)
                 }
 

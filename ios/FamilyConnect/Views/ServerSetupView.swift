@@ -101,6 +101,12 @@ struct ServerSetupView: View {
                 if model.urlText.isEmpty, let existing = AppSettings.serverURL {
                     model.urlText = existing.absoluteString
                 }
+                // The Mac's first screen takes the keyboard at once (m23),
+                // as AuthView's first field does there; not on iOS, for the
+                // reason AuthView.focusFirstField gives.
+                #if os(macOS)
+                fieldFocused = true
+                #endif
             }
         }
     }

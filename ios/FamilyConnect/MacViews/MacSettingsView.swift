@@ -2,7 +2,8 @@
 //  MacSettingsView.swift
 //  FamilyConnect
 //
-//  Settings on the Mac: profile, family, server, session.
+//  Settings on the Mac, in four panes (#257, m22): General, Account,
+//  Family and Privacy.
 //
 //  THE Settings scene (FamilyConnectApp), which is what ⌘, and the App
 //  menu's "Settings…" open — not the sheet this used to be. It held that
@@ -247,8 +248,41 @@ struct MacSettingsView: View {
         }
     }
 
-    /// The panel itself: who you are, then everything you can do.
+    /// The window as a Mac's preferences window: four panes in its toolbar
+    /// rather than one form of eleven sections (m22), where the two that
+    /// only the Mac has — Notifications and the Menu Bar — sat near the
+    /// bottom of a scroll. What each pane holds:
+    ///
+    /// - General: this Mac's own switches, Notifications and the Menu Bar.
+    /// - Account: who you are, your birthday and password, the server, and
+    ///   Log Out and Delete Account — everything about the account itself.
+    /// - Family: the family on screen — its name, the doors to another,
+    ///   leaving, its subscription and its statistics.
+    /// - Privacy: what leaves this Mac — the assistant's two questions, and
+    ///   the link and map previews — with the policy and support links.
     private var panel: some View {
+        TabView {
+            generalPane
+                .tabItem { Label("General", systemImage: "gearshape") }
+            accountPane
+                .tabItem { Label("Account", systemImage: "person.crop.circle") }
+            familyPane
+                .tabItem { Label("Family", systemImage: "person.3") }
+            privacyPane
+                .tabItem { Label("Privacy", systemImage: "hand.raised") }
+        }
+    }
+
+    private var generalPane: some View {
+        Form {
+            notificationsSection
+            menuBarSection
+        }
+        .formStyle(.grouped)
+    }
+
+    /// Who you are at the top, with a face, then what you can do about it.
+    private var accountPane: some View {
         VStack(alignment: .leading, spacing: 0) {
             identityHeader
             Divider()
@@ -264,73 +298,6 @@ struct MacSettingsView: View {
                     ) { editingBirthday = true }
                     Button("Change Password…") { changingPassword = true }
                 }
-                Section {
-                    LabeledContent("Name", value: session.family?.name ?? "—")
-                    FamilyDoorButtons(showsNewFamily: $showsNewFamily, showsJoinAnother: $showsJoinAnother)
-                    // Net-new on the Mac: the phone has had this since
-                    // its Settings existed, and a member who wanted out
-                    // here had no door.
-                    HStack {
-                        Button("Leave Family", role: .destructive) {
-                            Task {
-                                checkingLeave = true
-                                let read = await loadLeaveContext()
-                                checkingLeave = false
-                                if read { confirmLeave = true }
-                            }
-                        }
-                        .disabled(checkingLeave)
-                        if checkingLeave {
-                            ProgressView().controlSize(.small)
-                        }
-                    }
-                } header: {
-                    Text("Family")
-                } footer: {
-                    if let leaveError {
-                        Label(leaveError, systemImage: "xmark.circle")
-                            .foregroundStyle(.red)
-                    }
-                }
-                SubscriptionSettingsSection(
-                    managing: $managingSubscription, renewing: $renewingSubscription)
-                Section {
-                    Button("Statistics…") { showingStatistics = true }
-                }
-                assistantConsentSection
-                AssistantLookupConsentSection { reviewingAssistant = true }
-                // The Mac's only setting that changes who the app talks
-                // to, so it says so plainly. Link previews are not drawn
-                // here at all, so there is nothing to switch for them; a
-                // map on a shared location IS drawn, and drawing one asks
-                // Apple for tiles.
-                Section {
-                    Toggle("Link Previews", isOn: $linkPreviewsEnabled)
-                        .onChange(of: linkPreviewsEnabled) { _, newValue in
-                            AppSettings.linkPreviewsEnabled = newValue
-                        }
-                    Toggle("Map Previews", isOn: $mapPreviewsEnabled)
-                        .onChange(of: mapPreviewsEnabled) { _, newValue in
-                            AppSettings.mapPreviewsEnabled = newValue
-                        }
-                    // Guideline 5.1.1(i) wants the policy reachable from
-                    // inside the app, and the Mac app is its own listing
-                    // with its own review — so it needs its own link.
-                    Link(destination: URL(string: "https://nettrash.me/appstore/familyconnect/privacy.html")!) {
-                        Label("Privacy Policy", systemImage: "hand.raised")
-                    }
-                    Link(destination: URL(string: "https://nettrash.me/appstore/familyconnect/support.html")!) {
-                        Label("Support", systemImage: "questionmark.circle")
-                    }
-                } header: {
-                    Text("Privacy")
-                } footer: {
-                    Text("Shows a preview under links in messages, and a map on a shared location. Building either asks somebody else for it — the linked website for its title and image, Apple for the map — so they see a request from this Mac. With maps off, a shared location still shows its pin and opens in Maps when you click it.")
-                }
-
-                notificationsSection
-                menuBarSection
-
                 Section("Server") {
                     LabeledContent(
                         "Address",
@@ -352,6 +319,81 @@ struct MacSettingsView: View {
             }
             .formStyle(.grouped)
         }
+    }
+
+    private var familyPane: some View {
+        Form {
+            Section {
+                LabeledContent("Name", value: session.family?.name ?? "—")
+                FamilyDoorButtons(showsNewFamily: $showsNewFamily, showsJoinAnother: $showsJoinAnother)
+                // Net-new on the Mac: the phone has had this since
+                // its Settings existed, and a member who wanted out
+                // here had no door.
+                HStack {
+                    Button("Leave Family", role: .destructive) {
+                        Task {
+                            checkingLeave = true
+                            let read = await loadLeaveContext()
+                            checkingLeave = false
+                            if read { confirmLeave = true }
+                        }
+                    }
+                    .disabled(checkingLeave)
+                    if checkingLeave {
+                        ProgressView().controlSize(.small)
+                    }
+                }
+            } header: {
+                Text("Family")
+            } footer: {
+                if let leaveError {
+                    Label(leaveError, systemImage: "xmark.circle")
+                        .foregroundStyle(.red)
+                }
+            }
+            SubscriptionSettingsSection(
+                managing: $managingSubscription, renewing: $renewingSubscription)
+            Section {
+                Button("Statistics…") { showingStatistics = true }
+            }
+        }
+        .formStyle(.grouped)
+    }
+
+    private var privacyPane: some View {
+        Form {
+            assistantConsentSection
+            AssistantLookupConsentSection { reviewingAssistant = true }
+            // The Mac's only setting that changes who the app talks
+            // to, so it says so plainly. Link previews are not drawn
+            // here at all, so there is nothing to switch for them; a
+            // map on a shared location IS drawn, and drawing one asks
+            // Apple for tiles.
+            Section {
+                Toggle("Link Previews", isOn: $linkPreviewsEnabled)
+                    .onChange(of: linkPreviewsEnabled) { _, newValue in
+                        AppSettings.linkPreviewsEnabled = newValue
+                    }
+                Toggle("Map Previews", isOn: $mapPreviewsEnabled)
+                    .onChange(of: mapPreviewsEnabled) { _, newValue in
+                        AppSettings.mapPreviewsEnabled = newValue
+                    }
+                // Guideline 5.1.1(i) wants the policy reachable from
+                // inside the app, and the Mac app is its own listing
+                // with its own review — so it needs its own link.
+                Link(destination: URL(string: "https://nettrash.me/appstore/familyconnect/privacy.html")!) {
+                    Label("Privacy Policy", systemImage: "hand.raised")
+                }
+                Link(destination: URL(string: "https://nettrash.me/appstore/familyconnect/support.html")!) {
+                    Label("Support", systemImage: "questionmark.circle")
+                }
+            } header: {
+                Text("Privacy")
+            } footer: {
+                Text("Shows a preview under links in messages, and a map on a shared location. Building either asks somebody else for it — the linked website for its title and image, Apple for the map — so they see a request from this Mac. With maps off, a shared location still shows its pin and opens in Maps when you click it.")
+            }
+        }
+        .formStyle(.grouped)
     }
 
     /// A fresh read of the family before the dialog names a successor:

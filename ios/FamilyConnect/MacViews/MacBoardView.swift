@@ -1027,14 +1027,24 @@ private struct MacNoteEditor: View {
                         if capped != new { event.place = capped }
                     }
             }
+            // Buttons, not circles with a tap gesture (m17): Tab skipped the
+            // circles and VoiceOver read six unnamed images, so a keyboard
+            // or VoiceOver user could not choose a colour at all.
             HStack(spacing: 6) {
                 ForEach(NoteColor.palette, id: \.self) { name in
-                    Circle()
-                        .fill(NoteColor.swiftUI(name))
-                        .frame(width: 22, height: 22)
-                        .overlay(Circle().strokeBorder(
-                            name == color ? Color.accentColor : .clear, lineWidth: 2))
-                        .onTapGesture { color = name }
+                    Button {
+                        color = name
+                    } label: {
+                        Circle()
+                            .fill(NoteColor.swiftUI(name))
+                            .frame(width: 22, height: 22)
+                            .overlay(Circle().strokeBorder(
+                                name == color ? Color.accentColor : .clear, lineWidth: 2))
+                    }
+                    .buttonStyle(.plain)
+                    .help(NoteColor.title(name))
+                    .accessibilityLabel(NoteColor.title(name))
+                    .accessibilityAddTraits(name == color ? .isSelected : [])
                 }
             }
             Picker("Size", selection: $size) {
