@@ -15,9 +15,11 @@
  * it run unchanged here. Its Back — the arrow, the gesture, the pop when
  * a chat vanishes — clears the selection rather than leaving the pane.
  *
- * Push taps, the share picker and a call-back still push Routes.CHAT on
- * the outer NavHost, a full-screen thread over this pane, and Back there
- * returns here — the phone's route, unchanged, on a wider screen.
+ * A chat asked for from outside the list — a notification tap, the share
+ * picker, a call-back, a name on the Board — is SELECTED here (#258, a15):
+ * AppNavHost unwinds to this pane and hands it [requestedChatId]. It used
+ * to push a full-screen thread over the two panes, the phone's route on a
+ * screen built for this one.
  *
  * iOS counterpart: ChatListView.splitShape.
  */
@@ -38,6 +40,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -73,6 +76,10 @@ fun ChatListDetailPane(
     onOpenBoard: () -> Unit,
     onNewFamily: () -> Unit = {},
     onJoinFamily: () -> Unit = {},
+    /** A chat asked for from outside the list, to select; null for none. */
+    requestedChatId: Long? = null,
+    /** The request is done with: shown, or overtaken by a choice made here. */
+    onRequestDone: () -> Unit = {},
     viewModel: ChatListViewModel = hiltViewModel(),
 ) {
     val chats by viewModel.chats.collectAsStateWithLifecycle()
@@ -82,6 +89,20 @@ fun ChatListDetailPane(
     // pane, which is where a launch lands too. Keyed by the family shown:
     // a switch is a different list, and the thread beside it goes.
     var selectedChatId by rememberSaveable(families.currentFamilyId) { mutableStateOf<Long?>(null) }
+    // Selected again whenever the family shown changes until the request is
+    // done with: a push from another family switches the family first, and
+    // the switch can reach this pane after the request does — re-keying the
+    // selection above to nothing (PaneRequest.isShown).
+    LaunchedEffect(requestedChatId, families.currentFamilyId, chats) {
+        val id = requestedChatId ?: return@LaunchedEffect
+        selectedChatId = id
+        if (PaneRequest.isShown(id, chats?.map { it.id })) onRequestDone()
+    }
+    // A choice made here overtakes a request still waiting for its chat.
+    val select: (Long?) -> Unit = { id ->
+        if (requestedChatId != null) onRequestDone()
+        selectedChatId = id
+    }
     // The CURRENT family's name (docs/protocol.md, "Several families") —
     // or, before the family list is known, the family chat's title, which
     // the server sets to it. `chats` is the current family's already, so
@@ -97,7 +118,7 @@ fun ChatListDetailPane(
                 .fillMaxHeight(),
         ) {
             ChatListScreen(
-                onOpenChat = { selectedChatId = it },
+                onOpenChat = { select(it) },
                 onOpenSettings = onOpenSettings,
                 onOpenBoard = onOpenBoard,
                 selectedChatId = selectedChatId,
@@ -130,10 +151,10 @@ fun ChatListDetailPane(
                             arguments = listOf(navArgument("chatId") { type = NavType.LongType }),
                         ) {
                             ChatScreen(
-                                onBack = { selectedChatId = null },
+                                onBack = { select(null) },
                                 onOpenPolls = { id -> detailNav.navigate(Routes.openPolls(id)) },
                                 onOpenThread = { id, rootId -> detailNav.navigate(Routes.thread(id, rootId)) },
-                                onOpenChat = { id -> selectedChatId = id },
+                                onOpenChat = { id -> select(id) },
                                 onOpenGroupInfo = { id -> detailNav.navigate(Routes.groupInfo(id)) },
                             )
                         }
@@ -144,7 +165,7 @@ fun ChatListDetailPane(
                             GroupInfoScreen(
                                 onBack = { detailNav.popBackStack() },
                                 // The group is gone, and the thread with it.
-                                onGroupGone = { selectedChatId = null },
+                                onGroupGone = { select(null) },
                             )
                         }
                         // The chat's own surfaces open inside the detail
@@ -171,8 +192,8 @@ fun ChatListDetailPane(
                                 rootId = entry.arguments?.getLong("rootId") ?: 0L,
                                 onBack = { detailNav.popBackStack() },
                                 // The chat is gone, and the thread with it.
-                                onChatGone = { selectedChatId = null },
-                                onOpenChat = { id -> selectedChatId = id },
+                                onChatGone = { select(null) },
+                                onOpenChat = { id -> select(id) },
                             )
                         }
                     }
@@ -218,4 +239,17 @@ private fun FamilyEmptyPane(familyName: String?, memberCount: Int) {
             )
         }
     }
+}
+
+/**
+ * When a chat asked for from outside the list is done with (#258, a15).
+ * Pure — pinned by unit tests.
+ */
+internal object PaneRequest {
+    /**
+     * Once the current family's list holds it. Until then the list may be
+     * the family before a push's switch, and the request has to survive
+     * that switch to be selected in the family it belongs to.
+     */
+    fun isShown(requested: Long, listed: List<Long>?): Boolean = listed?.contains(requested) == true
 }

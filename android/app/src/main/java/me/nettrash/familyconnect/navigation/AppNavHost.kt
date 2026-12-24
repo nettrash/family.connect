@@ -45,6 +45,9 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import me.nettrash.familyconnect.data.push.PendingRoute
 import me.nettrash.familyconnect.data.repo.FamilyStatus
 import me.nettrash.familyconnect.data.repo.SessionEvent
@@ -249,6 +252,23 @@ fun AppNavHost(
     val familyUi = inFamilyUi(liveStatus)
     val isOwner = liveStatus == FamilyStatus.OWNER
 
+    // A chat opened from outside the list (#258, a15). On a phone it is
+    // pushed, as ever; with two panes it is selected in the right-hand one
+    // — the stack unwinds to the list, and the pane is handed the request —
+    // rather than pushed full-screen over both.
+    val twoPane = isTwoPaneWindow()
+    var paneRequest by rememberSaveable { mutableStateOf<Long?>(null) }
+    val openChat: (Long) -> Unit = { chatId ->
+        // popBackStack answers false when there is nothing to pop, so the
+        // list already on top is asked about first.
+        val onList = navController.currentBackStackEntry?.destination?.route == Routes.CHAT_LIST
+        if (twoPane && (onList || navController.popBackStack(Routes.CHAT_LIST, inclusive = false))) {
+            paneRequest = chatId
+        } else {
+            navController.navigate(Routes.chat(chatId))
+        }
+    }
+
     // The call screen is pushed whenever a call exists and popped when it
     // is over — from wherever the person was, and only inside the family
     // UI: a call cannot reach a signed-out device.
@@ -296,7 +316,7 @@ fun AppNavHost(
         if (routeGate == PendingRouteGate.WAIT) return@LaunchedEffect
         if (routeGate == PendingRouteGate.FOLLOW) {
             when (route) {
-                is PendingRoute.Chat -> navController.navigate(Routes.chat(route.chatId))
+                is PendingRoute.Chat -> openChat(route.chatId)
                 PendingRoute.Board -> navController.navigate(Routes.BOARD)
                 PendingRoute.JoinRequests ->
                     // join_request pushes go to the owner (protocol), but a
@@ -339,7 +359,7 @@ fun AppNavHost(
                 is PendingRoute.CallBack -> {
                     // Into the chat first, so the call screen has the
                     // conversation to fall back onto when it ends.
-                    navController.navigate(Routes.chat(route.chatId))
+                    openChat(route.chatId)
                     onCallBack(route)
                 }
             }
@@ -365,7 +385,7 @@ fun AppNavHost(
                     // boot must not strand the targeted stash without
                     // navigation (see inFamilyUi).
                     if (familyUi) {
-                        navController.navigate(Routes.chat(chatId))
+                        openChat(chatId)
                     }
                 },
                 onDismiss = onShareCancelled,
@@ -467,6 +487,8 @@ fun AppNavHost(
                     onOpenBoard = { navController.navigate(Routes.BOARD) },
                     onNewFamily = { navController.navigate(Routes.NEW_FAMILY) },
                     onJoinFamily = { navController.navigate(Routes.JOIN_FAMILY) },
+                    requestedChatId = paneRequest,
+                    onRequestDone = { paneRequest = null },
                 )
             } else {
                 ChatListScreen(
@@ -530,7 +552,7 @@ fun AppNavHost(
                 onBack = { navController.popBackStack() },
                 // A name in an open note is a door (docs/protocol.md,
                 // "Board"), and it leads where a name in a message does.
-                onOpenChat = { chatId -> navController.navigate(Routes.chat(chatId)) },
+                onOpenChat = openChat,
             )
         }
 

@@ -327,7 +327,6 @@
     <string name="s_read">Pročitano</string>
     <string name="s_you">Ti</string>
     <string name="s_someone">Neko</string>
-    <string name="s_member_n">Član %1$d</string>
     <string name="s_written_by">Autor: %1$s</string>
     <string name="s_new_note">Nova beleška</string>
     <string name="s_note_from">Beleška od %1$s: %2$s</string>

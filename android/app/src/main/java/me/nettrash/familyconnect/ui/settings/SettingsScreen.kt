@@ -21,6 +21,7 @@ package me.nettrash.familyconnect.ui.settings
 
 import android.content.ClipData
 import android.content.Intent
+import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -163,6 +164,14 @@ fun SettingsScreen(
         state.avatarError?.let {
             snackbarHostState.showSnackbar(it)
             viewModel.dismissAvatarError()
+        }
+    }
+    // So is an answer to the assistant that did not save (#258, a11): its
+    // rows sit far down the page, out of sight of the error card.
+    LaunchedEffect(state.assistantError) {
+        state.assistantError?.let {
+            snackbarHostState.showSnackbar(it)
+            viewModel.dismissAssistantError()
         }
     }
 
@@ -357,7 +366,11 @@ fun SettingsScreen(
                                             ClipData.newPlainText(inviteLabel, code)
                                                 .toClipEntry(),
                                         )
-                                        snackbarHostState.showSnackbar(copiedLabel)
+                                        // Android 13+ confirms a copy itself;
+                                        // ours as well said it twice (a25).
+                                        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+                                            snackbarHostState.showSnackbar(copiedLabel)
+                                        }
                                     }
                                 }) {
                                     Icon(

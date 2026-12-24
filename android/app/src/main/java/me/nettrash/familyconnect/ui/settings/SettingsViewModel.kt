@@ -121,6 +121,13 @@ class SettingsViewModel @Inject constructor(
         val uploadingAvatar: Boolean = false,
         val avatarError: String? = null,
         /**
+         * An answer to the assistant's questions that did not save, from a
+         * row (Stop sending my messages, Stop lookups) or its dialog: said
+         * in a snackbar, where the reader is looking, rather than on the
+         * error card at the top of a long page (#258, a11).
+         */
+        val assistantError: String? = null,
+        /**
          * WHO the assistant's words go to, verbatim as the operator named
          * them, or null when this server named nobody — and then there is
          * no assistant row on this screen at all: nothing to have agreed
@@ -234,13 +241,13 @@ class SettingsViewModel @Inject constructor(
      */
     fun setAssistantConsent(granted: Boolean) {
         viewModelScope.launch {
-            _state.update { it.copy(busy = true, error = null) }
+            _state.update { it.copy(busy = true, assistantError = null) }
             val saved = familyRepository.setAssistantConsent(granted)
             _state.update {
                 it.copy(
                     busy = false,
                     reviewingAssistant = false,
-                    error = if (saved) {
+                    assistantError = if (saved) {
                         null
                     } else {
                         appContext.getString(R.string.s_couldnt_save_your_answer)
@@ -259,7 +266,7 @@ class SettingsViewModel @Inject constructor(
      */
     fun agreeWithLookups() {
         viewModelScope.launch {
-            _state.update { it.copy(busy = true, error = null) }
+            _state.update { it.copy(busy = true, assistantError = null) }
             val saved = if (_state.value.assistantConsentAt == null) {
                 val outcome = familyRepository.agreeToAssistant(withLookups = true)
                 outcome.assistant && outcome.lookups
@@ -270,7 +277,7 @@ class SettingsViewModel @Inject constructor(
                 it.copy(
                     busy = false,
                     reviewingAssistant = false,
-                    error = if (saved) {
+                    assistantError = if (saved) {
                         null
                     } else {
                         appContext.getString(R.string.s_couldnt_save_your_answer)
@@ -286,13 +293,13 @@ class SettingsViewModel @Inject constructor(
      */
     fun stopLookups() {
         viewModelScope.launch {
-            _state.update { it.copy(busy = true, error = null) }
+            _state.update { it.copy(busy = true, assistantError = null) }
             val saved = familyRepository.setAssistantLookupConsent(false)
             _state.update {
                 it.copy(
                     busy = false,
                     reviewingAssistant = false,
-                    error = if (saved) {
+                    assistantError = if (saved) {
                         null
                     } else {
                         appContext.getString(R.string.s_couldnt_save_your_answer)
@@ -429,6 +436,10 @@ class SettingsViewModel @Inject constructor(
 
     fun dismissAvatarError() {
         _state.update { it.copy(avatarError = null) }
+    }
+
+    fun dismissAssistantError() {
+        _state.update { it.copy(assistantError = null) }
     }
 
     /**

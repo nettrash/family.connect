@@ -147,7 +147,10 @@ fun ChatListScreen(
     val answeringInvitation by viewModel.answeringInvitation.collectAsStateWithLifecycle()
     val unpaidBanner by viewModel.unpaidBanner.collectAsStateWithLifecycle()
     var showSwitcher by rememberSaveable { mutableStateOf(false) }
-    var showPicker by remember { mutableStateOf(false) }
+    // Saveable like the form under it (a22): a plain remember closed the
+    // sheet on rotation, and the next New chat reopened on the half-filled
+    // New group form the saveable fields had kept.
+    var showPicker by rememberSaveable { mutableStateOf(false) }
     // The sheet's second face, New Group, and what is typed and ticked in
     // it — saveable, so a rotation mid-form keeps the name and the ticks.
     var newGroupOpen by rememberSaveable { mutableStateOf(false) }
@@ -244,11 +247,19 @@ fun ChatListScreen(
             )
         },
         floatingActionButton = {
+            val expanded = !listState.canScrollBackward
             ExtendedFloatingActionButton(
                 text = { Text(stringResource(R.string.s_new_chat)) },
-                icon = { Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.s_new_chat)) },
+                // Named only when the text is gone (a24): expanded, TalkBack
+                // read "New chat, New chat, button".
+                icon = {
+                    Icon(
+                        Icons.Filled.Add,
+                        contentDescription = if (expanded) null else stringResource(R.string.s_new_chat),
+                    )
+                },
                 onClick = { showPicker = true },
-                expanded = !listState.canScrollBackward,
+                expanded = expanded,
             )
         },
     ) { padding ->

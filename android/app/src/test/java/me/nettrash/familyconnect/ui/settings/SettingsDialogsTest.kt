@@ -5,7 +5,8 @@
  * Change password, Leave family and Delete account keep their dialog open
  * while the request runs and say a refusal INSIDE it (#209) — not on the
  * page's error card at the top of a long page, out of view, after the
- * dialog had closed and taken a typed password with it.
+ * dialog had closed and taken a typed password with it. The assistant's
+ * answers say theirs in a snackbar, for the same reason (#258).
  */
 
 package me.nettrash.familyconnect.ui.settings
@@ -163,5 +164,33 @@ class SettingsDialogsTest {
         assertThat(state.dialogError).isEqualTo(app.getString(R.string.e_wrong_password))
         assertThat(state.error).isNull()
         assertThat(state.loggedOut).isFalse()
+    }
+
+    /**
+     * #258 (a11): Stop sending my messages and Stop lookups sit far down
+     * the page. A failure is said where the reader is — the snackbar —
+     * not on the error card at the top, out of view.
+     */
+    @Test
+    fun anAssistantAnswerThatDidNotSaveIsNotSentToTheTopOfThePage() = runTest(dispatcher) {
+        authApi.assistantConsentResult = ApiResult.NetworkError(java.io.IOException("offline"))
+        authApi.lookupConsentResult = ApiResult.NetworkError(java.io.IOException("offline"))
+        val viewModel = viewModel()
+        runCurrent()
+        val couldNotSave = app.getString(R.string.s_couldnt_save_your_answer)
+
+        viewModel.setAssistantConsent(false)
+        runCurrent()
+        assertThat(viewModel.state.value.assistantError).isEqualTo(couldNotSave)
+        assertThat(viewModel.state.value.error).isNull()
+        assertThat(viewModel.state.value.busy).isFalse()
+
+        viewModel.dismissAssistantError()
+        assertThat(viewModel.state.value.assistantError).isNull()
+
+        viewModel.stopLookups()
+        runCurrent()
+        assertThat(viewModel.state.value.assistantError).isEqualTo(couldNotSave)
+        assertThat(viewModel.state.value.error).isNull()
     }
 }

@@ -327,7 +327,6 @@
     <string name="s_read">已读</string>
     <string name="s_you">你</string>
     <string name="s_someone">有人</string>
-    <string name="s_member_n">成员 %1$d</string>
     <string name="s_written_by">%1$s 写的</string>
     <string name="s_new_note">新便签</string>
     <string name="s_note_from">%1$s 的便签：%2$s</string>
