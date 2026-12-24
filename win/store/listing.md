@@ -92,9 +92,10 @@ If you want your family's conversations off big-tech servers — and, when you a
 - Your family's own assistant. Where your server offers it, the family's owner can give the assistant instructions in Family, and keep Family Facts for it to know — added there, or with Add to Family Facts on a message of your own.
 - Save As… and Share… on every attachment, from the message's menu and the viewer, and Copy on a received photo without downloading it again.
 - A short tone when a voice call drops, so you know you are no longer heard.
+- Drop files anywhere on the conversation to send them; the conversation is outlined while you drag.
 - Better with the keyboard and Narrator: menus and buttons are named, text wraps instead of being cut off, and many screens that could get stuck or fail silently now say what happened.
 
-*Written on 2026-12-22 against what `win/` gained since the v1.3 tag: #169 the family's own assistant (instructions and Family Facts in Family, Add to Family Facts on your own messages since #262), #185 Save As…/Share…, #124 emoji search and #135 the reactions you use most, #143 Copy on a received photo, #227 the dropped-call cue, #215/#234 the keyboard and Narrator rounds. The assistant line keeps this listing's own wording, "where your server offers it". Before submitting, on a real PC: save a photo with Save As… and see the name it suggests, and let a call drop to hear the cue.*
+*Written on 2026-12-22 against what `win/` gained since the v1.3 tag: #169 the family's own assistant (instructions and Family Facts in Family, Add to Family Facts on your own messages since #262), #185 Save As…/Share…, #124 emoji search and #135 the reactions you use most, #143 Copy on a received photo, #227 the dropped-call cue, #259 dropping files anywhere on the conversation, #215/#234 the keyboard and Narrator rounds. The assistant line keeps this listing's own wording, "where your server offers it". Before submitting, on a real PC: save a photo with Save As… and see the name it suggests, and let a call drop to hear the cue.*
 
 ## What's new in 1.3 — history
 

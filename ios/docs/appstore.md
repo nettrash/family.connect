@@ -52,7 +52,7 @@ at 75 characters, and the 25 freed are better spent on terms the listing carries
 
 A private messenger for one family. Messages, photos, voice notes and calls. Start on our server, move to your own whenever you like. No ads, no analytics, no tracking.
 
-## What's New in 1.4 (1900/4000 chars)
+## What's New in 1.4 (2026/4000 chars)
 
 YOUR FAMILY'S OWN ASSISTANT. Where your server offers it, the family's owner can now give the assistant instructions — its tone, what it is for, what it should not do — in Settings, under Manage Family, and every member can read them. The family can also keep facts for it to know. They are off until the owner turns on Use the family's facts, and the owner chooses who may add them. Family Facts lists each one with who added it and when; add one there, or with Add to Family Facts on a message of your own. Whoever added a fact, or the owner, can remove it.
 
@@ -66,7 +66,7 @@ COPY IMAGE. In the photo viewer, Copy Image copies a received photo without down
 
 WHEN A CALL DROPS. A voice call that drops, rather than one somebody ends, now plays three short falling notes once, so you hear that the call is gone even when you are not looking at the screen.
 
-SCREENS THAT SAY WHAT HAPPENED. A refused edit, block, report, vote or reaction now says why, in your language, and keeps what you typed. A board note that fails to save keeps its text, a reply in a thread that fails can be retried, and a chat or a board that could not be read says so, with Retry, instead of looking empty. With VoiceOver, a message's menu can now be reached.
+SCREENS THAT SAY WHAT HAPPENED. A refused edit, block, report, vote or reaction now says why, in your language, and keeps what you typed. A board note that fails to save keeps its text, a reply in a thread that fails can be retried, and a chat or a board that could not be read says so, with Retry, instead of looking empty. With VoiceOver, a message's menu can now be reached. On iPad, a right-click with a trackpad opens a message's menu, and a message you long-press stays bright while the rest dims.
 
 *Per-platform in App Store Connect, so the Mac has its own further down. Written on 2026-12-22
 against what the `ios/` tree gained since the v1.3 tag, with #262 folded in — #166 the family's own
@@ -75,11 +75,12 @@ assistant (`AssistantInstructionsSection`, the "Facts for the assistant" section
 #262), #182 `AttachmentViewer`'s Save menu and the message menu's Save to Photos / Save to Files,
 #120/#121 the reaction search and #135 the quick row, `Core/Shortcuts/MessageIntents.swift`,
 #139/#140 Copy Image, #232 the dropped-call cue (`CallInterruptionCue`), and the #137 rounds (#211,
-#221, #238, #252). The assistant is named for the first time, as "where your server offers it",
-because instructions and facts are what 1.4 is about; the consent and what goes where stay in the
-review notes and the privacy policy. The cue joined on 2026-12-24; the review notes, 17 characters
-from full, leave it out, as a reviewer cannot make a call fail. Assumes 1.3 is what the App Store
-carries; if it never went out, paste the 1.3 text below this one as well.*
+#221, #238, #252, and the iPad right-click and the long-press scrim from #256). The assistant is
+named for the first time, as "where your server offers it", because instructions and facts are what
+1.4 is about; the consent and what goes where stay in the review notes and the privacy policy. The
+cue joined on 2026-12-24; the review notes, 17 characters from full, leave it out, as a reviewer
+cannot make a call fail. Assumes 1.3 is what the App Store carries; if it never went out, paste the
+1.3 text below this one as well.*
 
 ## What's New in 1.3 (2295/4000 chars)
 
@@ -1137,7 +1138,7 @@ A private messenger for one family, native on the Mac: chats and groups in a sid
 *1.3, 2026-11-05: groups in, "voice notes" → "voice messages" (round video ones are messages
 too). Promotional text changes without a review, so this can be pasted before the version is.*
 
-### macOS What's New in 1.4 (2113/4000 chars)
+### macOS What's New in 1.4 (2183/4000 chars)
 
 YOUR FAMILY'S OWN ASSISTANT. Where your server offers it, the family's owner can now give the assistant instructions — its tone, what it is for, what it should not do — in the Family window, and every member can read them there. The family can also keep facts for it to know. They are off until the owner turns on Use the family's facts, and the owner chooses who may add them. Family Facts lists each one with who added it and when; add one there, or with Add to Family Facts on a message of your own. Whoever added a fact, or the owner, can remove it.
 
@@ -1149,7 +1150,7 @@ SHORTCUTS. The Shortcuts app now has Send a Message and Send an Attachment, to a
 
 COPY IMAGE. In the viewer, Copy Image copies a received photo without downloading it again.
 
-FAMILY IS A WINDOW. Family now opens in a window of its own that you can make larger, like the Board. New Chat is ⌘N and the Board ⇧⌘B, and Remove from Family asks first.
+FAMILY IS A WINDOW. Family now opens in a window of its own that you can make larger, like the Board. New Chat is ⌘N and the Board ⇧⌘B, and Remove from Family asks first. Settings is in four panes, and a chat you open is ready to type into.
 
 WHEN A CALL DROPS. A voice call that drops, rather than one somebody ends, now plays three short falling notes once, so you hear that the call is gone even when you are not looking at the screen.
 
@@ -1162,9 +1163,10 @@ Copy Image and dropped-call paragraphs (the cue added on 2026-12-24, as on iOS),
 does differently — instructions and facts in the Family window (`MacFamilyView`'s "Family Facts"
 section, Manage…), #183 Save… and Share… with Saved and Show in Finder (`MacAttachmentExport`),
 #134's hover over a reaction — and what only the Mac gained: #137 m13's Family window and m8's ⌘N /
-⇧⌘B (`MacFileCommands`, the Board scene's shortcut), #213's confirmed Remove from Family, #149's
-crash on closing the main window. Nothing here may claim a quit Mac is rung. If 1.3 never went out
-on the Mac, paste the 1.3 text below this one as well.*
+⇧⌘B (`MacFileCommands`, the Board scene's shortcut), #213's confirmed Remove from Family, #257's
+four Settings panes and a chat ready to type into, #149's crash on closing the main window. Nothing
+here may claim a quit Mac is rung. If 1.3 never went out on the Mac, paste the 1.3 text below this
+one as well.*
 
 ### macOS What's New in 1.3 (2308/4000 chars)
 

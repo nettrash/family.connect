@@ -5,7 +5,8 @@ YYYY-MM-DD          v1.4.0
                     attachment on every client, emoji search and your own
                     emoji among the reactions, sending from Shortcuts on
                     Apple devices, copying a received picture, a cue when
-                    a voice call drops, and a pass over every client's
+                    a voice call drops, your own messages in solid blue on
+                    the web and Android, and a pass over every client's
                     screens for failures that said nothing, screens that
                     got stuck, and places a keyboard or a screen reader
                     could not reach.
@@ -106,6 +107,29 @@ YYYY-MM-DD          v1.4.0
                     Keyboard Shortcuts window. One spelling now names one
                     action across the clients, in Title Case everywhere
                     but Android.
+
+                    YOUR OWN MESSAGES. On the web and on Android your own
+                    messages are now solid blue with white words, in light
+                    and dark, as on iPhone, the Mac and Windows; on
+                    Android they no longer take their colour from the
+                    wallpaper. Every word in them, from links and quotes
+                    to the time and a poll's counts, stays readable on the
+                    blue.
+
+                    SMALLER THINGS. On an iPad with a trackpad, a
+                    right-click opens a message's menu, and a long-pressed
+                    message stays bright while the rest dims. The Mac's
+                    Settings are in four panes, and a chat you open is
+                    ready to type into. On an Android tablet, a chat
+                    opened from outside the list opens beside it, and
+                    somebody who has left the family is "Someone" rather
+                    than a number. Windows takes files dropped anywhere on
+                    the conversation. On Linux, text grows with Large
+                    Text, and the Family dialog and the chat keep the
+                    keyboard's and the reader's place when they redraw. On
+                    the web, Reduce Motion stills the spinners and the
+                    assistant's cursor, and "… is typing" no longer hides
+                    the end of the newest message.
 
                     FIXED. On the Mac, closing the main window could crash
                     the app. On the web, a round video could begin on a
