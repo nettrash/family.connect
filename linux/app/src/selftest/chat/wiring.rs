@@ -993,8 +993,45 @@ pub(super) async fn run(
         newest_drawn_at_the_bottom(placed),
         format!("value, upper, page, the newest row drawn at {placed:?}"),
     );
+    // And back, with the reader scrolled up: the row they were reading stays where it was (#260,
+    // l24). The rows used to be emptied first, and the view fell to the oldest.
+    let timeline = page.timeline();
+    let keys = timeline.keys();
+    let anchor = keys.get(keys.len() / 2).cloned();
+    let at = |key: &str| {
+        let index = timeline.keys().iter().position(|k| k == key)?;
+        let row = timeline.rows().get(index)?.clone();
+        let bounds = row.compute_bounds(timeline.widget())?;
+        Some((row, bounds.y()))
+    };
+    let (mut scrolled_up, mut before) = (false, None);
+    if let Some(key) = &anchor
+        && timeline.scroll_to(key, false)
+    {
+        h.sleep(Duration::from_millis(600)).await;
+        scrolled_up = !timeline.at_newest();
+        before = at(key);
+    }
     styles.set_color_scheme(adw::ColorScheme::Default);
     let _ = h.wait_until(SHORT, || !crate::theme::is_dark()).await;
+    h.sleep(Duration::from_millis(2500)).await;
+    let after = anchor.as_deref().and_then(at);
+    let kept = match (&before, &after) {
+        (Some((old, was)), Some((new, now))) => old != new && (was - now).abs() <= 4.0,
+        _ => false,
+    };
+    h.check(
+        "theme_redraw_keeps_the_place",
+        scrolled_up && kept && !timeline.at_newest(),
+        format!(
+            "row {anchor:?} of {}: scrolled up {scrolled_up}, at {:?} then {:?} (redrawn {}), at the newest after {}",
+            keys.len(),
+            before.as_ref().map(|(_, y)| y),
+            after.as_ref().map(|(_, y)| y),
+            matches!((&before, &after), (Some((old, _)), Some((new, _))) if old != new),
+            timeline.at_newest()
+        ),
+    );
 
     // What this pass turned on goes off again for the groups after it.
     let mut state = world.fake.state();

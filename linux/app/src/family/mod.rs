@@ -97,6 +97,9 @@ pub struct FamilyDialog {
     /// Set while `rebuild` replaces the controls, so a field losing its focus to the redraw saves
     /// nothing.
     drawing: Cell<bool>,
+    /// A redraw waits for the menu open in the dialog to close (#260, l22): drawing would take the
+    /// menu away from under the pointer.
+    redraw_waits: Cell<bool>,
     /// The owner's instructions field, made once and moved into each redraw, so the words, the
     /// caret and an undo survive it (`assistant`).
     instructions: RefCell<Option<Rc<assistant::InstructionsField>>>,
@@ -142,6 +145,7 @@ impl FamilyDialog {
             places: RefCell::default(),
             saving_places: Cell::new(false),
             drawing: Cell::new(false),
+            redraw_waits: Cell::new(false),
             instructions: RefCell::new(None),
             instructions_draft: RefCell::new(None),
             instructions_family: Cell::new(None),
@@ -263,12 +267,51 @@ impl FamilyDialog {
         });
     }
 
-    /// Draws the whole console from what is held now, keeping the scroll position.
+    /// Draws the whole console from what is held now, keeping the scroll position and the focus
+    /// (#260, l22): every session update redrew it, and the keyboard and Orca were thrown back to
+    /// the dialog's top — mid-roster, mid-typing. A menu open in it holds the redraw until it
+    /// closes.
     pub fn rebuild(self: &Rc<Self>) {
+        if self.redraw_waits.get() {
+            return;
+        }
+        if let Some(popover) = open_popover(self.scroller.upcast_ref()) {
+            self.redraw_waits.set(true);
+            let weak = Rc::downgrade(self);
+            let handler = Rc::new(RefCell::new(None));
+            let id = popover.connect_closed({
+                let handler = Rc::clone(&handler);
+                move |popover| {
+                    if let Some(id) = handler.borrow_mut().take() {
+                        popover.disconnect(id);
+                    }
+                    // After the click that closed it: the menu's action runs on the rows drawn now.
+                    let weak = weak.clone();
+                    glib::idle_add_local_once(move || {
+                        if let Some(me) = weak.upgrade() {
+                            me.redraw_waits.set(false);
+                            me.rebuild();
+                        }
+                    });
+                }
+            });
+            handler.replace(Some(id));
+            return;
+        }
         if self.drawing.replace(true) {
             return;
         }
+        // From the scroller's child (the viewport it wraps the content in): each drawing gets a new
+        // one, and where it sits among the scroller's scrollbars is not the drawing's to say.
+        let focus = self
+            .dialog
+            .focus()
+            .zip(self.scroller.child())
+            .and_then(|(focus, top)| FocusMark::of(&focus, &top));
         self.draw();
+        if let (Some(mark), Some(top)) = (focus, self.scroller.child()) {
+            mark.restore(&top);
+        }
         self.drawing.set(false);
     }
 
@@ -353,6 +396,8 @@ impl FamilyDialog {
         for person in family_text::roster(present.iter()) {
             let tools = family_text::tools_for(&person, me, owner, blocked.contains(&person.id));
             let row = member::row(self, &person, tools, blocked.contains(&person.id));
+            // Found again by whom it is, not where (l22): a member joining above moves the rest.
+            row.set_widget_name(&format!("{KEYED}member-{}", person.id));
             members.add(&row);
             rows.push((person.id, row));
         }
@@ -420,10 +465,17 @@ impl FamilyDialog {
             .as_ref()
             .and_then(|family| family.invite_code.clone());
         let row = adw::ActionRow::builder()
-            .title(code.as_deref().unwrap_or("…"))
-            .title_selectable(true)
+            .title(code.as_deref().unwrap_or_else(|| say.get("Loading…")))
+            .title_selectable(code.is_some())
             .build();
-        row.add_css_class("fc-invite-code");
+        // Not read yet (#260, l17): a spinner and a dimmed "Loading…" in the row's own font rather
+        // than a bare "…" in the code's, which read as a code that was nothing but an ellipsis.
+        if code.is_some() {
+            row.add_css_class("fc-invite-code");
+        } else {
+            row.add_css_class("fc-invite-loading");
+            row.add_prefix(&adw::Spinner::builder().valign(gtk::Align::Center).build());
+        }
         let copy = gtk::Button::builder()
             .label(say.get("Copy"))
             .valign(gtk::Align::Center)
@@ -1049,6 +1101,110 @@ fn fill_invitees(
         }
         group.add(&row);
     }
+}
+
+/// The prefix of a widget name that says which thing a widget is (`FocusMark`): a member row is
+/// `fc-keyed-member-<id>`. GTK's own names are the type's ("AdwActionRow").
+const KEYED: &str = "fc-keyed-";
+
+/// Where the focus was, as the way down to it from the dialog's scroller: each step the child's
+/// place among its siblings and its name, so a redraw that draws the same things finds the same
+/// widget again — and a row keyed by [`KEYED`] is found wherever it moved.
+struct FocusMark {
+    path: Vec<(usize, glib::GString)>,
+    /// The caret in a text field, which a focus grab would otherwise select all of.
+    caret: Option<i32>,
+}
+
+impl FocusMark {
+    fn of(focus: &gtk::Widget, top: &gtk::Widget) -> Option<FocusMark> {
+        let caret = focus
+            .downcast_ref::<gtk::Editable>()
+            .map(gtk::prelude::EditableExt::position);
+        let mut path = Vec::new();
+        let mut at = focus.clone();
+        while &at != top {
+            let parent = at.parent()?;
+            let place = children(&parent).iter().position(|child| child == &at)?;
+            path.push((place, at.widget_name()));
+            at = parent;
+        }
+        path.reverse();
+        Some(FocusMark { path, caret })
+    }
+
+    /// Focuses the widget at the mark, or the nearest of its ancestors that takes focus.
+    fn restore(&self, top: &gtk::Widget) {
+        let mut way = vec![top.clone()];
+        for (place, name) in &self.path {
+            let Some(at) = way.last() else {
+                break;
+            };
+            let siblings = children(at);
+            let next = if name.starts_with(KEYED) {
+                siblings
+                    .into_iter()
+                    .find(|child| child.widget_name() == *name)
+            } else {
+                siblings.get(*place).cloned()
+            };
+            match next {
+                Some(next) => way.push(next),
+                None => break,
+            }
+        }
+        let landed = self.path.len() + 1 == way.len();
+        let caret = self.caret.filter(|_| landed);
+        for widget in way.iter().skip(1).rev() {
+            if !widget.grab_focus() {
+                continue;
+            }
+            if widget.has_focus() {
+                put_caret(widget, caret);
+            } else {
+                // A row drawn this moment says it took the focus and has not: GTK gives it once
+                // the row is laid out. Again then.
+                let widget = widget.downgrade();
+                glib::idle_add_local_once(move || {
+                    if let Some(widget) = widget.upgrade()
+                        && widget.grab_focus()
+                    {
+                        put_caret(&widget, caret);
+                    }
+                });
+            }
+            return;
+        }
+    }
+}
+
+/// The caret back where it was in a text field the focus returned to (a grab selects it all).
+fn put_caret(widget: &gtk::Widget, caret: Option<i32>) {
+    if let (Some(caret), Some(field)) = (caret, widget.downcast_ref::<gtk::Editable>()) {
+        field.select_region(caret, caret);
+    }
+}
+
+/// `widget`'s children, in order.
+fn children(widget: &gtk::Widget) -> Vec<gtk::Widget> {
+    let mut all = Vec::new();
+    let mut child = widget.first_child();
+    while let Some(at) = child {
+        child = at.next_sibling();
+        all.push(at);
+    }
+    all
+}
+
+/// A popover (a row's menu, a drop-down's list) open somewhere under `widget`.
+fn open_popover(widget: &gtk::Widget) -> Option<gtk::Popover> {
+    children(widget)
+        .into_iter()
+        .find_map(|child| match child.downcast::<gtk::Popover>() {
+            Ok(popover) if popover.is_visible() => Some(popover),
+            Ok(popover) => open_popover(popover.upcast_ref()),
+            Err(child) => open_popover(&child),
+        })
 }
 
 /// The rows (and footnotes) a preferences group holds, to empty it.

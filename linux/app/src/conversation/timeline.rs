@@ -50,6 +50,11 @@ pub struct Timeline {
     marks: RefCell<Vec<RowMark>>,
     pinned: Cell<bool>,
     keep: Cell<Keep>,
+    /// Every drawn row is out of date ([`clear`](Self::clear)): the next update builds them all.
+    stale: Cell<bool>,
+    /// The row the reader was at when every row was replaced, and how far below the view's top it
+    /// was (px): put back there once the new rows are laid out (#260, l24).
+    anchor: RefCell<Option<(gtk::Widget, f64)>>,
     jump: gtk::Button,
     /// At the top while an older page is on its way (the Mac's small spinner over the history).
     older: adw::Spinner,
@@ -117,6 +122,8 @@ impl Timeline {
             marks: RefCell::new(Vec::new()),
             pinned: Cell::new(true),
             keep: Cell::new(Keep::Bottom),
+            stale: Cell::new(false),
+            anchor: RefCell::new(None),
             jump,
             older,
             placeholder: RefCell::new(None),
@@ -160,6 +167,9 @@ impl Timeline {
                 let Some(timeline) = weak.upgrade() else {
                     return;
                 };
+                if timeline.keep.get() == Keep::Value && timeline.put_back_anchor() {
+                    return;
+                }
                 match timeline.keep.get() {
                     Keep::Bottom => {
                         timeline.move_view(adjustment.upper() - adjustment.page_size());
@@ -265,10 +275,24 @@ impl Timeline {
 
     /// Draws `wanted`; `build(i)` makes row i's widget when it cannot be kept. `prepended`: the
     /// change adds history above (the view keeps its place from the bottom).
-    pub fn update(&self, wanted: Vec<RowMark>, build: impl Fn(usize) -> gtk::Widget) {
+    pub fn update(self: &Rc<Self>, wanted: Vec<RowMark>, build: impl Fn(usize) -> gtk::Widget) {
         let drawn = self.marks.borrow().clone();
-        let plan = conversation_rows::plan(&drawn, &wanted, None);
+        let stale = self.stale.replace(false);
+        let plan = if stale {
+            vec![None; wanted.len()]
+        } else {
+            conversation_rows::plan(&drawn, &wanted, None)
+        };
         let old: Vec<gtk::Widget> = self.shown.borrow().clone();
+        // Every row replaced, the reader scrolled up: keep the row they were reading where it was.
+        let anchored = if stale && !self.pinned.get() {
+            self.reading(&old).and_then(|(index, offset)| {
+                let key = &drawn.get(index)?.key;
+                Some((wanted.iter().position(|mark| &mark.key == key)?, offset))
+            })
+        } else {
+            None
+        };
         // Picking a reaction returns focus to its row. A redraw that replaces that row
         // must move focus to the new widget before GTK falls back to another message.
         let focused_replacement =
@@ -292,6 +316,8 @@ impl Timeline {
         let replacement_focus = focused_replacement
             .and_then(|index| widgets.get(index))
             .cloned();
+        *self.anchor.borrow_mut() =
+            anchored.and_then(|(index, offset)| Some((widgets.get(index)?.clone(), offset)));
         let prepended = match (drawn.first(), wanted.first()) {
             (Some(was), Some(now)) => was.key != now.key && wanted.iter().any(|m| m.key == was.key),
             _ => false,
@@ -335,19 +361,60 @@ impl Timeline {
         if let Some(widget) = replacement_focus {
             widget.grab_focus();
         }
+        if self.anchor.borrow().is_some() {
+            // Laid out by the next frame, whether or not the height changed (an `upper` that
+            // stays the same sends no notification).
+            if let Some(clock) = self.scroller.frame_clock() {
+                let (handler, weak) = (Rc::new(Cell::new(None)), Rc::downgrade(self));
+                let id = clock.connect_after_paint({
+                    let handler = Rc::clone(&handler);
+                    move |clock| {
+                        if let Some(id) = handler.take() {
+                            clock.disconnect(id);
+                        }
+                        if let Some(timeline) = weak.upgrade() {
+                            timeline.put_back_anchor();
+                        }
+                    }
+                });
+                handler.set(Some(id));
+            } else {
+                self.anchor.borrow_mut().take();
+            }
+        }
+    }
+
+    /// The first row showing at the view's top, and how far below the top it starts (px).
+    fn reading(&self, rows: &[gtk::Widget]) -> Option<(usize, f64)> {
+        rows.iter().enumerate().find_map(|(index, row)| {
+            let bounds = row.compute_bounds(&self.scroller)?;
+            (bounds.y() + bounds.height() > 0.0).then_some((index, f64::from(bounds.y())))
+        })
+    }
+
+    /// Moves the view so the anchored row is back where it was; false when there is none.
+    fn put_back_anchor(&self) -> bool {
+        let Some((row, offset)) = self.anchor.borrow_mut().take() else {
+            return false;
+        };
+        let Some(bounds) = row.compute_bounds(&self.scroller) else {
+            return false;
+        };
+        let adjustment = self.scroller.vadjustment();
+        let value = adjustment.value() + f64::from(bounds.y()) - offset;
+        self.move_view(value.clamp(0.0, (adjustment.upper() - adjustment.page_size()).max(0.0)));
+        true
     }
 
     /// Forget every drawn row: the next update builds them all (the roster, the block list or the
-    /// theme changed — what is in no row's signature).
+    /// theme changed — what is in no row's signature). The rows stay on screen until then and are
+    /// replaced in one go (#260, l24): emptied here, the column was laid out empty first — the
+    /// view fell to the oldest row and the focus with the row it was in.
     pub fn clear(&self) {
         if self.pinned.get() {
             self.keep.set(Keep::Bottom);
         }
-        while let Some(child) = self.column.first_child() {
-            self.column.remove(&child);
-        }
-        self.shown.borrow_mut().clear();
-        self.marks.borrow_mut().clear();
+        self.stale.set(true);
     }
 
     /// Down to the newest, and follow it from here.

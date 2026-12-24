@@ -77,8 +77,10 @@ pub fn call_buttons(
             actions::DECLINE_CALL.detailed(),
             call_id.to_variant(),
         ),
+        // The call window's verb (#260, l21): "Answer" here and "Accept" there read as two different
+        // things in es, fr, ru and sr.
         (
-            say.get("Answer").to_string(),
+            say.get("Accept").to_string(),
             actions::ANSWER_CALL.detailed(),
             call_id.to_variant(),
         ),
@@ -210,7 +212,7 @@ mod tests {
         assert_eq!(buttons[0].0, "Decline");
         assert_eq!(buttons[0].1, "app.decline-call");
         assert_eq!(buttons[0].2.str(), Some("c-1"));
-        assert_eq!(buttons[1].0, "Answer");
+        assert_eq!(buttons[1].0, "Accept");
         assert_eq!(buttons[1].1, "app.answer-call");
         assert_eq!(buttons[1].2.str(), Some("c-1"));
         assert_eq!(call_tag("c-1"), "call-c-1");

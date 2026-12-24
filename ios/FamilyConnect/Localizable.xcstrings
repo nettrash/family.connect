@@ -42408,7 +42408,7 @@
         }
       }
     },
-    "Turn camera off" : {
+    "Turn Camera Off" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -42460,7 +42460,7 @@
         }
       }
     },
-    "Turn camera on" : {
+    "Turn Camera On" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {

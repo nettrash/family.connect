@@ -380,9 +380,17 @@ fn fill_row(parts: &RowParts, row: &ChatRow, time: &str, say: &dyn StringCatalog
     parts.time.set_visible(!time.is_empty());
     parts.preview.set_label(&row.preview);
     parts.mention.set_visible(row.mentioned);
-    parts.unread.set_label(&row.unread.to_string());
-    parts.unread.set_visible(row.unread > 0);
+    // Never wider than "99+", the top bar's own rule (#260, l25): a long-unread family chat grew a
+    // pill that pushed the time aside.
+    let count = fc_logic::tray_rules::count_text(i64::from(row.unread));
+    parts.unread.set_label(count.as_deref().unwrap_or_default());
+    parts.unread.set_visible(count.is_some());
+    // When, too (l25): the row shows the time, and Orca read everything on it but that.
     let mut name = format!("{}, {}", row.title, row.preview);
+    if !time.is_empty() {
+        name.push_str(", ");
+        name.push_str(time);
+    }
     if row.unread > 0 {
         name.push_str(", ");
         name.push_str(&say.plural(

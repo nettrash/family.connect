@@ -149,7 +149,7 @@ pub fn call_panel(props: &CallProps) -> Html {
                         <button
                             class={classes!("secondary", (!call.camera).then_some("is-chosen"))}
                             onclick={act(Action::ToggleCamera)}
-                        >{ if call.camera { t("Turn camera off") } else { t("Turn camera on") } }</button>
+                        >{ if call.camera { t("Turn Camera Off") } else { t("Turn Camera On") } }</button>
                     }
                     <button class="danger-button" onclick={act(Action::EndCall)}>
                         { if call.answered() { t("Hang Up") } else { t("Cancel") } }

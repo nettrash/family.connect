@@ -280,8 +280,8 @@ struct CallView: View {
                     CallControlButton(
                         symbol: calls.isCameraOn ? "video.fill" : "video.slash.fill",
                         label: calls.isCameraOn
-                            ? String(localized: "Turn camera off")
-                            : String(localized: "Turn camera on"),
+                            ? String(localized: "Turn Camera Off")
+                            : String(localized: "Turn Camera On"),
                         isActive: !calls.isCameraOn,
                         side: discSide
                     ) {
@@ -447,7 +447,7 @@ struct CallControlButton: View {
     /// VoiceOver says on or off. For a toggle whose label stays the same
     /// in both states — "Speaker" — where only the disc's colour told them
     /// apart (i23). Mute and the camera say it in their words instead
-    /// ("Unmute", "Turn camera on"), and a switch's "on" there would
+    /// ("Unmute", "Turn Camera On"), and a switch's "on" there would
     /// contradict them.
     var readsAsSwitch = false
     var emphasis: Emphasis = .toggle

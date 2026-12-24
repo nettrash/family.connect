@@ -1630,7 +1630,7 @@ async fn video_call(d: &Director<'_>, world_b: World, camera: &FakeCamera) {
     let alice = d.alice();
     h.check(
         "camera_off_shows",
-        off && alice.discs.get(1).map(String::as_str) == Some(say.get("Turn camera on")),
+        off && alice.discs.get(1).map(String::as_str) == Some(say.get("Turn Camera On")),
         format!("{how}; {:?}", alice.discs),
     );
     d.shot("alice-camera-off", "Bob", false).await;

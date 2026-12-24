@@ -34,7 +34,7 @@ use crate::attachments::saving;
 use crate::seams::media::{MediaSource, Player, PlayerState};
 use crate::shell::Shell;
 use crate::windows::viewer_window::{
-    PAGE_FAILED, PAGE_LOADING, PAGE_PHOTO, PAGE_VIDEO, ViewerWindow,
+    PAGE_FAILED, PAGE_LOADING, PAGE_PHOTO, PAGE_VIDEO, ViewerWindow, draw_sound,
 };
 
 /// Which message and which of its items a viewer was opened at.
@@ -100,6 +100,8 @@ pub struct Viewer {
     pinch_from: Cell<f64>,
     /// The scrubber is being moved by the player, not the person.
     seeking_quietly: Cell<bool>,
+    /// The film's sound is off: the sound button's state, kept across the album's films (l6).
+    muted: Cell<bool>,
     /// When the message was sent (milliseconds since the epoch): the saved file's name (#186).
     sent_at: Option<i64>,
 }
@@ -116,6 +118,7 @@ impl Viewer {
             texture: RefCell::new(None),
             pinch_from: Cell::new(1.0),
             seeking_quietly: Cell::new(false),
+            muted: Cell::new(false),
             sent_at,
         });
         viewer.connect();
@@ -183,11 +186,14 @@ impl Viewer {
         w.play.connect_clicked(move |_| play());
         {
             let weak = Rc::downgrade(self);
-            w.mute.connect_toggled(move |button| {
-                if let Some(viewer) = weak.upgrade()
-                    && let Some(player) = viewer.player.borrow().as_ref()
-                {
-                    player.set_muted(button.is_active());
+            w.mute.connect_clicked(move |button| {
+                if let Some(viewer) = weak.upgrade() {
+                    let muted = !viewer.muted.get();
+                    viewer.muted.set(muted);
+                    draw_sound(button, muted, Shell::get().say.as_ref());
+                    if let Some(player) = viewer.player.borrow().as_ref() {
+                        player.set_muted(muted);
+                    }
                 }
             });
         }
@@ -494,7 +500,7 @@ impl Viewer {
         }
         w.stack.set_visible_child_name(PAGE_VIDEO);
         let player = shell.players.get().create(true);
-        player.set_muted(quiet || w.mute.is_active());
+        player.set_muted(quiet || self.muted.get());
         player.load(MediaSource::Stream {
             url: format!("{}/attachments/{}", connection.server.rest(), attachment.id),
             bearer: connection.tokens.token(),

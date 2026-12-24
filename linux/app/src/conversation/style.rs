@@ -129,7 +129,7 @@ pub fn css(palette: &Palette) -> String {
   margin: 4px 0 2px 2px;
 }}
 .fc-chat-time {{
-  font-size: 11px;
+  font-size: 0.75rem;
   opacity: 0.75;
   font-feature-settings: \"tnum\";
 }}
@@ -193,7 +193,7 @@ pub fn css(palette: &Palette) -> String {
 .fc-chat-reaction-row button {{
   min-width: 36px;
   min-height: 36px;
-  font-size: 18px;
+  font-size: 1.23rem;
 }}
 .fc-reaction-picker .fc-reaction-grid flowboxchild {{
   padding: 0;
@@ -206,7 +206,7 @@ pub fn css(palette: &Palette) -> String {
   min-width: 32px;
   min-height: 36px;
   padding: 0;
-  font-size: 18px;
+  font-size: 1.23rem;
 }}
 .fc-chat-system {{
   font-size: smaller;
@@ -372,7 +372,7 @@ pub fn css(palette: &Palette) -> String {
   opacity: 0.7;
 }}
 .fc-chat-list-time {{
-  font-size: 11px;
+  font-size: 0.75rem;
   opacity: 0.75;
   font-feature-settings: \"tnum\";
 }}

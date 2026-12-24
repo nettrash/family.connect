@@ -100,11 +100,8 @@ impl BoardWindow {
             ("add-event", "x-office-calendar-symbolic", Kind::Event),
             ("add-list", "view-list-bullet-symbolic", Kind::Tasks),
         ];
-        let tooltips = [
-            say.get("Add a note"),
-            say.get("Add Event"),
-            say.get("Add a task list"),
-        ];
+        // One name for the pointer and for Orca (#260, l20): the buttons are icons only, so the
+        // tooltip is the only name anybody sees, and it read "Add a note" where Orca said "Add Note".
         let labels = [
             say.get("Add Note"),
             say.get("Add Event"),
@@ -120,7 +117,7 @@ impl BoardWindow {
             window.add_action(&action);
             let button = gtk::Button::builder()
                 .icon_name(icon)
-                .tooltip_text(tooltips[at])
+                .tooltip_text(labels[at])
                 .action_name(format!("win.{name}"))
                 .build();
             button.update_property(&[gtk::accessible::Property::Label(labels[at])]);
@@ -131,7 +128,7 @@ impl BoardWindow {
             .set_accels_for_action("win.add-note", ADD_NOTE_ACCELS);
         let pin = gtk::Button::builder()
             .icon_name("insert-image-symbolic")
-            .tooltip_text(say.get("Pin a photo"))
+            .tooltip_text(say.get("Pin a Photo"))
             .build();
         pin.update_property(&[gtk::accessible::Property::Label(say.get("Pin a Photo"))]);
         pin.connect_clicked(|_| {
