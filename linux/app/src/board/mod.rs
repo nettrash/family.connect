@@ -105,6 +105,9 @@ pub fn css(dark: bool) -> String {
 }}
 .fc-note.fc-note-lifted {{ box-shadow: {lifted}; }}
 .fc-note:focus-visible {{ outline: 2px solid var(--accent-bg-color); outline-offset: 2px; }}
+/* A card's own lines stay in pixels: its frame is the same on every client, and the wall reserves
+   room for them in pixels (`wall::room_for`), so text that grew with Large Text would overflow
+   it. The words of a note shrink to fit it anyway (`wall::fit_text`). */
 .fc-note-author {{ font-size: 10px; color: rgba(0, 0, 0, 0.62); }}
 .fc-note-hidden {{ font-style: italic; color: rgba(0, 0, 0, 0.45); }}
 .fc-note-date {{
@@ -124,9 +127,10 @@ pub fn css(dark: bool) -> String {
   background-color: alpha(var(--accent-bg-color), {pill_ground});
   border-radius: 9999px;
   padding: 1px 7px;
-  font-size: 10px;
+  font-size: 0.68rem;
   font-weight: 600;
 }}
+.fc-invite-loading .title {{ opacity: 0.55; }}
 .fc-invite-code .title {{
   font-family: monospace;
   font-size: 1.35em;

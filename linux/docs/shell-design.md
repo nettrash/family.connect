@@ -56,7 +56,7 @@ strings where it matters (`<Control><Shift>r`).
 | Calls | `webrtcbin` behind fc-logic's `CallMedia` seam; Opus + VP8 (H.264 when an offer has no VP8), `webrtcdsp` echo cancelling, ring tones synthesised as Windows and the web do | Phase-0 spike against Chromium; WebKitGTK has no WebRTC |
 | D-Bus | **gio's GDBus for everything** (portals, StatusNotifierItem, LauncherEntry, logind) — no zbus | One connection, one thread, one main context; no new crates. `ksni`/`ashpd` measured as fallbacks |
 | Tray | StatusNotifierItem + `com.canonical.dbusmenu` exported over GDBus; unread count as `XAyatanaLabel` | Ubuntu's own AppIndicator extension reads it (measured from its source) |
-| Notifications | `gio::Application::send_notification` (GNotification); "who, never what"; one per chat, replaced; Answer/Decline on a call | GLib picks the backend; actions come back as `app.` actions |
+| Notifications | `gio::Application::send_notification` (GNotification); "who, never what"; one per chat, replaced; Accept/Decline on a call (the Call window's words, #260) | GLib picks the backend; actions come back as `app.` actions |
 | Launch at login | An XDG autostart file written by the app (`--background`), **not** the Background portal | Deterministic, desktop-neutral, testable; the portal adds nothing for a host app |
 | Badge | `com.canonical.Unity.LauncherEntry.Update` signal (`count`, `count-visible`) | Ubuntu Dock reads exactly these (measured from its source) |
 | Global shortcut | GlobalShortcuts portal, preferred trigger Ctrl+Alt+Shift+F, after `org.freedesktop.host.portal.Registry.Register`; plus `family-connect --toggle` for any desktop | Portal 1.21 refuses a host app without an app id (measured: its NEWS) |
@@ -306,7 +306,7 @@ process runs.
 **Wayland focus.** A window can only take focus with an xdg-activation token. GTK forwards the token a
 launcher or the notification server put in the platform data, so `present()` from those routes raises
 the window; one raised by the socket alone (an incoming call) gets GNOME's "is ready" notification
-instead of focus — which is why the call's own notification carries Answer (§14.6) (unverified — real
+instead of focus — which is why the call's own notification carries Accept (§14.6) (unverified — real
 desktop).
 
 **Activation when not running.** The `.desktop` file says `DBusActivatable=true` and the package ships
@@ -473,12 +473,12 @@ order: booting → needs server → needs auth → needs family → pending appr
 
 **Paid families (#89, docs/protocol.md "Paid families", 2026-10-30).** Only Apple's apps sell the
 subscription a new family needs on a server with `subscriptions_enabled`, so this app never sells
-anything. `fc_logic::paid_families::create_door` decides what stands where "Create a family" (and
-"New Family…" — the switcher's dialog and Settings' entry) would: the shut door
+anything. `fc_logic::paid_families::create_door` decides what stands where "Create a Family" (and
+"New Family…" — one dialog, from the switcher and from Settings alike) would: the shut door
 (`family_registration_enabled: false`) first, with its own words and only for a FIRST family; then,
 with subscriptions on and no `subscription.active`, an `adw::PreferencesGroup` titled as the form
 was, whose description is "On this server, a new family is started in the Family Connect app on
-iPhone, iPad or Mac." and which has no field and no button; otherwise the form. "Join a family" is
+iPhone, iPad or Mac." and which has no field and no button; otherwise the form. "Join a Family" is
 never touched. A create that meets `subscription_required` anyway says "A new family on this server
 needs a subscription." in the door's error line (`door_sentences::create`).
 
@@ -1382,7 +1382,7 @@ call outlives socket blips — protocol "The sequence"); sleep will break the me
 
 ### 14.6 From a notification
 
-Answer from the notification presents the Call window with the platform data's activation token (§2.2)
+Accept from the notification presents the Call window with the platform data's activation token (§2.2)
 and answers; Decline sends `call_end` `decline` without showing anything.
 
 ---

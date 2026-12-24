@@ -4,8 +4,9 @@
 //! `family_switcher::rows`: every family with its unread count (a click shows it), the join
 //! requests waiting, the invitations with Join and Decline, and the two doors to a further family —
 //! "New Family…" (`family_rules::offers_new_family`: the operator lets members start families, the
-//! account owns none and is under its cap) and "Join Another Family…" (under the cap) — each an
-//! `adw::Dialog` holding the family door's own form (`windows::gate::family_forms`).
+//! account owns none and is under its cap) and "Join Another Family…" (under the cap) — each the
+//! SAME dialog Settings opens (`settings::dialogs`; #260, l7). The switcher used to draw the family
+//! door's form instead, titled by its row ("New Family…", ellipsis and all) and laid out otherwise.
 
 use std::rc::Rc;
 
@@ -17,8 +18,8 @@ use fc_logic::families::{SwitcherRowKind, family_rules, family_switcher};
 
 use super::banners;
 use crate::services::log;
+use crate::settings::dialogs;
 use crate::shell::{BRAND, Shell};
-use crate::windows::gate::{FamilyForms, family_forms};
 
 /// The header's title widget for this state.
 pub fn title(shell: &Rc<Shell>, state: &SessionState, chats: &[ChatRowDto]) -> gtk::Widget {
@@ -181,10 +182,10 @@ fn rows(
                 if let Some(child) = button.child().and_then(|c| c.downcast::<gtk::Label>().ok()) {
                     child.set_xalign(0.0);
                 }
-                let (popover, title) = (popover.clone(), row.title.clone());
+                let popover = popover.clone();
                 button.connect_clicked(move |button| {
                     popover.popdown();
-                    another_family(button, &title, join);
+                    another_family(button, join);
                 });
                 column.append(&button);
             }
@@ -211,43 +212,22 @@ pub fn switch_to(id: i64) {
     });
 }
 
-/// "New Family…" / "Join Another Family…": the family door's form in a dialog over the window.
-fn another_family(anchor: &gtk::Button, title: &str, join: bool) {
-    let shell = Shell::get();
-    let dialog = adw::Dialog::builder()
-        .title(title)
-        .content_width(420)
-        .build();
-    let close = {
-        let dialog = dialog.clone();
-        Rc::new(move || {
-            dialog.close();
-        })
-    };
-    let forms = family_forms(
-        &shell,
-        FamilyForms {
-            join,
-            create: !join,
-            another: true,
-        },
-        close,
-    );
-    forms.set_margin_top(12);
-    forms.set_margin_bottom(18);
-    forms.set_margin_start(18);
-    forms.set_margin_end(18);
-    let view = adw::ToolbarView::new();
-    view.add_top_bar(&adw::HeaderBar::new());
-    view.set_content(Some(&forms));
-    dialog.set_child(Some(&view));
-    let parent = anchor
+/// "New Family…" / "Join Another Family…": Settings' own dialog, over the window the switcher is in.
+fn another_family(anchor: &gtk::Button, join: bool) {
+    let Some(parent) = anchor
         .root()
         .and_then(|root| root.downcast::<gtk::Window>().ok())
         .or_else(|| {
             Shell::get()
                 .main_window()
                 .map(|main| main.window().clone().upcast())
-        });
-    dialog.present(parent.as_ref());
+        })
+    else {
+        return;
+    };
+    if join {
+        dialogs::join_another(&parent);
+    } else {
+        dialogs::new_family(&parent);
+    }
 }

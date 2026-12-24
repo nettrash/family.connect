@@ -702,8 +702,8 @@ fn door_form(title: &str, description: &str, field: &str, button: &str) -> DoorF
 }
 
 /// Signed in and in no family: join one with a code, or — where the server allows — start one.
-/// Also the body of "New Family…" / "Join Another Family…" (`chats::switcher`): `which` picks the
-/// forms drawn there.
+/// `which` picks the forms drawn. ("New Family…" and "Join Another Family…", from inside a family,
+/// are Settings' dialogs wherever they are opened: `settings::dialogs`, #260 l7.)
 pub fn family_forms(shell: &Rc<Shell>, which: FamilyForms, done: Rc<dyn Fn()>) -> gtk::Box {
     let say = &shell.say;
     // GNOME's spacing between preference groups: two forms, not one list.
@@ -721,7 +721,7 @@ pub fn family_forms(shell: &Rc<Shell>, which: FamilyForms, done: Rc<dyn Fn()>) -
     let busy = Rc::new(Cell::new(false));
     if which.join {
         let join = door_form(
-            say.get("Join a family"),
+            say.get("Join a Family"),
             say.get("Enter the invite code a family member shared with you."),
             say.get("Invite code"),
             say.get("Join"),
@@ -791,37 +791,21 @@ pub fn family_forms(shell: &Rc<Shell>, which: FamilyForms, done: Rc<dyn Fn()>) -
         content.append(&join.group);
     }
     if which.create {
-        let offered = paid_families::create_door(&state, which.another);
+        let offered = paid_families::create_door(&state, false);
         if offered == CreateDoor::StartInAppleApp {
             // A server that charges for a new family, and no active subscription: only Apple's apps
             // sell one, so the door says where a family is started instead of offering the form
             // (docs/protocol.md, "Paid families") — in the shut door's place and style. "Join a
-            // family" above is untouched.
+            // Family" above is untouched.
             let elsewhere = adw::PreferencesGroup::builder()
-                .title(if which.another {
-                    say.get("New Family…")
-                } else {
-                    say.get("Create a family")
-                })
+                .title(say.get("Create a Family"))
                 .description(paid_families::start_in_apple_app(say.as_ref()))
                 .build();
             content.append(&elsewhere);
         } else if offered == CreateDoor::Open {
-            let (title, description) = if which.another {
-                (
-                    say.get("New Family…").to_string(),
-                    fc_logic::families::another_family::explanation(say.as_ref()),
-                )
-            } else {
-                (
-                    say.get("Create a family").to_string(),
-                    say.get("Start fresh — you'll be the owner and can invite everyone else.")
-                        .to_string(),
-                )
-            };
             let create = door_form(
-                &title,
-                &description,
+                say.get("Create a Family"),
+                say.get("Start fresh — you'll be the owner and can invite everyone else."),
                 say.get("Family name"),
                 say.get("Create Family"),
             );
@@ -926,8 +910,6 @@ pub fn family_forms(shell: &Rc<Shell>, which: FamilyForms, done: Rc<dyn Fn()>) -
 pub struct FamilyForms {
     pub join: bool,
     pub create: bool,
-    /// From inside a family ("New Family…", "Join Another Family…").
-    pub another: bool,
 }
 
 fn family_page(shell: &Rc<Shell>) -> gtk::Widget {
@@ -959,7 +941,6 @@ fn family_page(shell: &Rc<Shell>) -> gtk::Widget {
         FamilyForms {
             join: true,
             create: true,
-            another: false,
         },
         Rc::new(|| {}),
     ));

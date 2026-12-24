@@ -47,8 +47,23 @@ pub struct ViewerWindow {
     pub play: gtk::Button,
     pub scrubber: gtk::Scale,
     pub time: gtk::Label,
-    pub mute: gtk::ToggleButton,
+    /// The film's sound, off and on (#260, l6): a button whose icon and name say what it does, as
+    /// the call window's Mute and Unmute do. `draw_sound` draws it; the viewer keeps the state.
+    pub mute: gtk::Button,
     pub failed: adw::StatusPage,
+}
+
+/// The sound button for `muted`: the icon of the state, and the name of what a click does — the
+/// film's own words, not the call's ("Mute" is the microphone's word, "Couper le micro" in French).
+pub fn draw_sound(button: &gtk::Button, muted: bool, say: &dyn StringCatalog) {
+    let (icon, name) = if muted {
+        ("audio-volume-muted-symbolic", say.get("Turn Sound On"))
+    } else {
+        ("audio-volume-high-symbolic", say.get("Turn Sound Off"))
+    };
+    button.set_icon_name(icon);
+    button.set_tooltip_text(Some(name));
+    button.update_property(&[gtk::accessible::Property::Label(name)]);
 }
 
 /// An icon button with its tooltip and its accessible name from the catalogue.
@@ -127,16 +142,14 @@ impl ViewerWindow {
             .draw_value(false)
             .adjustment(&gtk::Adjustment::new(0.0, 0.0, 1.0, 1.0, 5.0, 0.0))
             .build();
+        // Named (l6): Orca met an unnamed slider. The Windows and web players' word.
+        scrubber.update_property(&[gtk::accessible::Property::Label(say.get("Position"))]);
         let time = gtk::Label::builder()
             .label("0:00")
             .css_classes(["numeric"])
             .build();
-        let mute = gtk::ToggleButton::builder()
-            .icon_name("audio-volume-high-symbolic")
-            .tooltip_text(say.get("Mute"))
-            .css_classes(["flat"])
-            .build();
-        mute.update_property(&[gtk::accessible::Property::Label(say.get("Mute"))]);
+        let mute = gtk::Button::builder().css_classes(["flat"]).build();
+        draw_sound(&mute, false, say.as_ref());
         let controls = gtk::Box::builder()
             .orientation(gtk::Orientation::Horizontal)
             .spacing(8)

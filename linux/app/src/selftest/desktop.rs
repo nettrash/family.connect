@@ -2037,7 +2037,7 @@ async fn notifications(
     use fc_core::text::string_catalog::StringCatalog;
     let (decline, answer) = (
         say.get("Decline").to_string(),
-        say.get("Answer").to_string(),
+        say.get("Accept").to_string(),
     );
     let buttons_right = call.as_ref().is_some_and(|n| {
         n.buttons.len() == 2

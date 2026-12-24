@@ -648,6 +648,36 @@
       "sr": "Пусти или паузирај",
       "sr-Latn": "Pusti ili pauziraj",
       "zh-Hans": "播放或暂停"
+    },
+    "Loading…": {
+      "de": "Wird geladen …",
+      "es": "Cargando…",
+      "fr": "Chargement…",
+      "ja": "読み込み中…",
+      "ru": "Загрузка…",
+      "sr": "Учитавање…",
+      "sr-Latn": "Učitavanje…",
+      "zh-Hans": "正在加载…"
+    },
+    "Turn Sound Off": {
+      "de": "Ton ausschalten",
+      "es": "Desactivar el sonido",
+      "fr": "Couper le son",
+      "ja": "サウンドをオフにする",
+      "ru": "Выключить звук",
+      "sr": "Искључи звук",
+      "sr-Latn": "Isključi zvuk",
+      "zh-Hans": "关闭声音"
+    },
+    "Turn Sound On": {
+      "de": "Ton einschalten",
+      "es": "Activar el sonido",
+      "fr": "Rétablir le son",
+      "ja": "サウンドをオンにする",
+      "ru": "Включить звук",
+      "sr": "Укључи звук",
+      "sr-Latn": "Uključi zvuk",
+      "zh-Hans": "开启声音"
     }
   }
 }

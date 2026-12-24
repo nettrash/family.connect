@@ -120,7 +120,7 @@ internal sealed class CallCardView
                 actions.Children.Add(Act(call.Muted ? say.Get("Unmute") : say.Get("Mute"), calls.ToggleMute));
                 if (call.Video)
                 {
-                    actions.Children.Add(Act(call.Camera ? say.Get("Turn camera off") : say.Get("Turn camera on"), calls.ToggleCamera));
+                    actions.Children.Add(Act(call.Camera ? say.Get("Turn Camera Off") : say.Get("Turn Camera On"), calls.ToggleCamera));
                 }
                 actions.Children.Add(Act(call.Taken ? say.Get("Hang Up") : say.Get("Cancel"), calls.End, danger: true));
             }

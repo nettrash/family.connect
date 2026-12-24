@@ -42,7 +42,7 @@ pub fn css(palette: &Palette) -> String {
 .fc-attach-tile-more {{
   background-color: rgba(0, 0, 0, 0.5);
   color: white;
-  font-size: 24px;
+  font-size: 1.64rem;
   font-weight: bold;
 }}
 .fc-attach-play {{
@@ -112,7 +112,7 @@ pub fn css(palette: &Palette) -> String {
 .fc-attach-map-credit {{
   background-color: rgba(255, 255, 255, 0.78);
   color: #333333;
-  font-size: 9px;
+  font-size: 0.61rem;
   padding: 1px 5px 2px 5px;
   border-top-left-radius: 4px;
 }}

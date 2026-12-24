@@ -1,6 +1,6 @@
 //! The `paid` group (issue #89, §27): paid families on a server that charges for them
 //! (docs/protocol.md, "Paid families"). An account in no family meets the family gate with the
-//! sentence saying where a family is started in place of "Create Family" ("Join a family" still
+//! sentence saying where a family is started in place of "Create Family" ("Join a Family" still
 //! there), and its create is refused as `subscription_required`; with a subscription bought in the
 //! Apple app the form is back. A member of an unpaid family sees the banner over the chat list
 //! naming the owner; a `family_plan` frame without `delete_at` clears it and one with it brings it
@@ -94,7 +94,7 @@ pub async fn run(h: &Harness) {
         .wait_until(WAIT, || {
             find::<adw::PreferencesGroup>(&gate, |group| {
                 group.description().as_deref() == Some(sentence.as_str())
-                    && group.title() == "Create a family"
+                    && group.title() == "Create a Family"
             })
             .is_some()
         })

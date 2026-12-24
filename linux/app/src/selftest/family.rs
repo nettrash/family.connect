@@ -173,6 +173,67 @@ pub async fn run(h: &Harness) {
         format!("button {named:?}; secondary click {by_click}, Shift+F10 {by_key}"),
     );
 
+    // ---- a redraw keeps the focus, and waits for an open menu (#260, l22) -----------------------------
+    // Every session update redraws the dialog: the focus goes back to the same member's NEW row, and
+    // a menu open in the dialog holds the redraw until it closes.
+    let gina_now = || {
+        open.member_rows
+            .borrow()
+            .iter()
+            .find(|(id, _)| *id == gina)
+            .map(|(_, row)| row.clone())
+    };
+    let (mut refocused, mut held, mut after_menu, mut had) = (false, false, false, false);
+    let mut landed = String::new();
+    if let Some(row) = gina_now() {
+        row.grab_focus();
+        had = open.dialog.focus().as_ref() == Some(row.upcast_ref::<gtk::Widget>());
+        open.rebuild();
+        let new_row = gina_now();
+        let on_it = || {
+            new_row.as_ref().is_some_and(|new_row| {
+                open.dialog.focus().as_ref() == Some(new_row.upcast_ref::<gtk::Widget>())
+            })
+        };
+        let _ = h.wait_until(Duration::from_secs(2), on_it).await;
+        let focus = open.dialog.focus();
+        let named =
+            |widget: &gtk::Widget| format!("{} {}", widget.type_().name(), widget.widget_name());
+        landed = format!(
+            "dialog's {:?}, window's {:?}",
+            focus.as_ref().map(named),
+            new_row
+                .as_ref()
+                .and_then(|row| row.root())
+                .and_then(|root| root.focus())
+                .as_ref()
+                .map(named)
+        );
+        refocused = new_row.as_ref().is_some_and(|new_row| {
+            new_row != &row && focus.as_ref() == Some(new_row.upcast_ref::<gtk::Widget>())
+        });
+        if let Some(button) = new_row
+            .as_ref()
+            .and_then(|row| find::<gtk::MenuButton>(row, |_| true))
+        {
+            button.popup();
+            h.sleep(Duration::from_millis(300)).await;
+            open.rebuild();
+            held = gina_now() == new_row;
+            button.popdown();
+            after_menu = h
+                .wait_until(Duration::from_secs(3), || gina_now() != new_row)
+                .await;
+        }
+    }
+    h.check(
+        "redraw_keeps_focus",
+        had && refocused && held && after_menu,
+        format!(
+            "focused before {had}, on the new row after {refocused} ({landed}); held while the menu was open {held}, drawn after {after_menu}"
+        ),
+    );
+
     // ---- Invite…: the other family's members, one invited -------------------------------------------
     let picker = open.invite_picker();
     h.sleep(Duration::from_millis(300)).await;

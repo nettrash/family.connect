@@ -191,9 +191,9 @@ pub fn view(
                         "camera-disabled-symbolic"
                     },
                     label: if call.camera {
-                        say.get("Turn camera off").to_string()
+                        say.get("Turn Camera Off").to_string()
                     } else {
-                        say.get("Turn camera on").to_string()
+                        say.get("Turn Camera On").to_string()
                     },
                     // ON is the neutral state, OFF the accented one (the mute pair's rule).
                     look: if call.camera {
@@ -353,7 +353,7 @@ mod tests {
             NOW,
             &say,
         );
-        assert_eq!(labels(&video), ["Mute", "Turn camera off", "Hang Up"]);
+        assert_eq!(labels(&video), ["Mute", "Turn Camera Off", "Hang Up"]);
         assert_eq!(video.status, "Connecting…");
         assert!(video.self_view && video.discs.iter().all(|disc| disc.sensitive));
     }
@@ -367,7 +367,7 @@ mod tests {
             ..call(CallStage::Talking, true, true)
         };
         let drawn = view(&held, "Bob", true, true, NOW, &say);
-        assert_eq!(labels(&drawn), ["Unmute", "Turn camera on", "Hang Up"]);
+        assert_eq!(labels(&drawn), ["Unmute", "Turn Camera On", "Hang Up"]);
         assert_eq!(drawn.discs[0].look, Look::Active);
         assert_eq!(drawn.discs[0].icon, "microphone-disabled-symbolic");
         assert_eq!(drawn.discs[1].look, Look::Active);

@@ -82,7 +82,7 @@ button.link:hover {{
   min-width: 8px;
   min-height: 16px;
   padding: 0 4px;
-  font-size: 11px;
+  font-size: 0.75rem;
   font-weight: bold;
   font-feature-settings: \"tnum\";
 }}
