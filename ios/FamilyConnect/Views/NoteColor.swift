@@ -17,6 +17,20 @@ import SwiftUI
 nonisolated enum NoteColor {
     static let palette = ["yellow", "pink", "blue", "green", "orange", "purple"]
 
+    /// The colour's name, for VoiceOver and a tooltip (#257, m17). A name
+    /// from a newer server is read as itself rather than as nothing.
+    static func title(_ name: String) -> String {
+        switch name {
+        case "yellow": String(localized: "Yellow")
+        case "pink": String(localized: "Pink")
+        case "blue": String(localized: "Blue")
+        case "green": String(localized: "Green")
+        case "orange": String(localized: "Orange")
+        case "purple": String(localized: "Purple")
+        default: name
+        }
+    }
+
     static func swiftUI(_ name: String) -> Color {
         switch name {
         case "pink": Color(red: 0.99, green: 0.78, blue: 0.85)

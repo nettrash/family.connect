@@ -58,6 +58,12 @@ struct MacConversationView: View {
     /// window: the main window's selection, which is all a route changes,
     /// may be hidden behind this one or closed (#213).
     let isStandalone: Bool
+    /// Put the cursor in the composer as the chat opens (m20): a chat
+    /// clicked in the sidebar, chosen from New Chat, opened from a banner or
+    /// in a window of its own is one to type into, and the field had to be
+    /// clicked first. Not when the sidebar's arrow keys arrived here — see
+    /// MacChatView.keyboardSelectedChatID.
+    let focusesComposerOnOpen: Bool
 
     @Environment(ChatSyncCoordinator.self) private var coordinator
 
@@ -347,9 +353,10 @@ struct MacConversationView: View {
     private static let bottomAnchor = "mac-thread-bottom"
 
 
-    init(chatID: Int64, isStandalone: Bool = false) {
+    init(chatID: Int64, isStandalone: Bool = false, focusesComposerOnOpen: Bool = true) {
         self.chatID = chatID
         self.isStandalone = isStandalone
+        self.focusesComposerOnOpen = focusesComposerOnOpen
         _messages = Query(
             filter: #Predicate<MessageEntity> { $0.chatID == chatID },
             sort: [SortDescriptor(\MessageEntity.createdAt), SortDescriptor(\MessageEntity.localID)])
@@ -1257,6 +1264,7 @@ struct MacConversationView: View {
                 if draft.isEmpty, let parked = ComposerDrafts.take(for: chatID) {
                     draft = parked
                 }
+                if focusesComposerOnOpen { composerFocused = true }
                 #if DEBUG
                 await presentScreenshotRoute() // -v1.showScreen, DEBUG only
                 #endif

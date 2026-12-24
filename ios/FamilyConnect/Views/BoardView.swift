@@ -1343,7 +1343,9 @@ private struct NoteEditor: View {
                                                 lineWidth: color == name ? 2 : 0))
                                 }
                                 .buttonStyle(.plain)
-                                .accessibilityLabel(name)
+                                // The colour's name in the reader's language;
+                                // this read the wire's "yellow" in English.
+                                .accessibilityLabel(NoteColor.title(name))
                                 .accessibilityAddTraits(color == name ? [.isButton, .isSelected] : .isButton)
                             }
                         }
