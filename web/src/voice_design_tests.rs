@@ -661,7 +661,7 @@ fn style(document: &web_sys::Document, element: &Element, property: &str) -> Str
 /// design for #79), measured against the shipped stylesheet: the voice
 /// bubble's 40-unit round accent play button, its waveform's bars — the
 /// played one in the accent, the rest in the muted bar colour, on a panel
-/// and on one's own tinted balloon — the time in tabular digits, the dot
+/// and on one's own blue balloon (white there, #261) — the time in tabular digits, the dot
 /// and the speed chip; the recording row's red dot and round icon buttons;
 /// the review and not-sent chips' round ▶.
 #[wasm_bindgen_test]
@@ -721,14 +721,15 @@ async fn the_voice_bubble_and_the_recording_row_follow_the_design_in_light_and_d
              <span class="chip-time">0:42</span></div>"#
     );
     // (scheme, accent, a filled button under a white glyph, unplayed bar,
-    // one's own unplayed bar, recording red)
-    for (dark, tint, fill, off, mine_off, red) in [
+    // my own balloon, recording red). On my balloon the accent is white and
+    // the unplayed bars a wash of it, in both schemes (#261, b24).
+    for (dark, tint, fill, off, mine_fill, red) in [
         (
             false,
             "rgb(47, 111, 208)",
             "rgb(47, 111, 208)",
             "rgb(185, 192, 208)",
-            "rgb(143, 177, 227)",
+            "rgb(13, 71, 161)",
             "rgb(229, 72, 77)",
         ),
         (
@@ -736,7 +737,7 @@ async fn the_voice_bubble_and_the_recording_row_follow_the_design_in_light_and_d
             "rgb(111, 165, 245)",
             "rgb(47, 111, 208)",
             "rgb(74, 79, 96)",
-            "rgb(79, 111, 156)",
+            "rgb(30, 91, 198)",
             "rgb(255, 99, 105)",
         ),
     ] {
@@ -770,8 +771,22 @@ async fn the_voice_bubble_and_the_recording_row_follow_the_design_in_light_and_d
         );
         let resting = pick("#theirs .audio-wave > i:not(.is-played)");
         assert_eq!(style(&inner, &resting, "background-color"), off);
+        assert_eq!(style(&inner, &pick("#mine"), "background-color"), mine_fill);
+        let own_play = pick("#mine .audio-toggle");
+        assert_eq!(
+            style(&inner, &own_play, "background-color"),
+            "rgb(255, 255, 255)"
+        );
+        assert_eq!(
+            style(&inner, &own_play, "color"),
+            mine_fill,
+            "the glyph is the balloon's blue"
+        );
         let own = pick("#mine .audio-wave > i");
-        assert_eq!(style(&inner, &own, "background-color"), mine_off);
+        assert_eq!(
+            style(&inner, &own, "background-color"),
+            "rgba(255, 255, 255, 0.42)"
+        );
         let placeholder = own.get_bounding_client_rect().height();
         assert!(
             (placeholder - 28.0 * 6.0 / 17.0).abs() < 0.6,

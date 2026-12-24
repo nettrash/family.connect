@@ -16,6 +16,11 @@
      * here; in dark mode a deeper blue than the tint, which is light enough
      * for links on the dark panel but only 2.5:1 under white (#236). */
     --tint-fill: var(--tint);
+    /* The words on a --tint-fill: white, except inside my own balloon, where
+     * the fill is white and the words are the balloon's blue (b24). */
+    --on-fill: #fff;
+    /* The pale tint a reply to MY sticker or circle quotes on, where there
+     * is no balloon to draw it on. My balloon itself is --mine-fill. */
     --mine: #dceafd;
     --danger: #b3261e;
     --warn: #b45309;
@@ -45,6 +50,30 @@
     /* A bubble is at most min(column − 48, 560): the 48 is the other side's
      * spacer, the 560 a readable line on a wide screen. */
     --bubble-max: min(calc(100% - 48px), 560px);
+    /* MY BALLOON is solid blue with white words, in both schemes (#261, b24;
+     * docs/composer-and-wide-layout-2026-10-20.md: iOS is canonical — it was
+     * a pale tint, and in the dark scheme barely told mine from theirs). The
+     * app's deep blue, as on the phone, Windows and Android: 8.6:1 under
+     * white here, 6.2:1 with the dark scheme's #1e5bc6. The tint itself gave
+     * 4.9:1 and left nothing for the quieter words and grounds inside it.
+     * Then the page's own colours under a second name, computed here, for
+     * what opens from inside the balloon (`.bubble.is-mine` below). Defined
+     * once: in the dark scheme they follow the names they point at. */
+    --mine-fill: #0d47a1;
+    --page-ink: var(--ink);
+    --page-muted: var(--muted);
+    --page-line: var(--line);
+    --page-tint: var(--tint);
+    --page-tint-fill: var(--tint-fill);
+    --page-on-fill: var(--on-fill);
+    --page-soft: var(--soft);
+    --page-panel: var(--panel);
+    --page-bg: var(--bg);
+    --page-tint-soft: var(--tint-soft);
+    --page-wave-off: var(--wave-off);
+    --page-mine-wave-off: var(--mine-wave-off);
+    --page-danger: var(--danger);
+    --page-warn: var(--warn);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -56,6 +85,7 @@
         --line: #2c2c36;
         --tint: #6fa5f5;
         --tint-fill: #2f6fd0;
+        --mine-fill: #1e5bc6;
         --mine: #24405f;
         --danger: #f2b8b5;
         --warn: #fbbf24;
@@ -112,7 +142,7 @@ input, textarea {
 button {
     font: inherit;
     background: var(--tint-fill);
-    color: #fff;
+    color: var(--on-fill);
     border: 0;
     border-radius: 8px;
     padding: 9px 14px;
@@ -440,10 +470,61 @@ h2.conversation-title:not(:has(> .title-button)) {
 }
 
 .bubble.is-mine {
-    background: var(--mine);
     border-color: transparent;
     align-self: flex-end;
 }
+/* My balloon (see --mine-fill): everything in it draws from these names, so
+ * they are RENAMED here rather than each part restyled — the ink and the
+ * accent are white, the fills and lines white veils, a filled button white
+ * with the balloon's blue on it (iOS's own white-and-opacity scheme). A
+ * message with no balloon — a few emoji, pictures alone, a sticker, a
+ * circle, a call — stands on the page and keeps the page's colours. */
+.bubble.is-mine:not(.is-call, .is-hidden, .is-emoji-only, .is-media-only, .is-chat-sticker, .is-round-video) {
+    background: var(--mine-fill);
+    color: #fff;
+    --ink: #fff;
+    /* 95 %, and grounds of at most 12 % white: anything paler or lighter is
+     * under 4.5 : 1 somewhere in the dark scheme (a time on a file's box). */
+    --muted: rgb(255 255 255 / 95%);
+    --line: rgb(255 255 255 / 35%);
+    --tint: #fff;
+    --tint-fill: #fff;
+    --on-fill: var(--mine-fill);
+    --soft: rgb(255 255 255 / 12%);
+    --panel: rgb(255 255 255 / 10%);
+    --bg: rgb(255 255 255 / 10%);
+    --tint-soft: rgb(255 255 255 / 12%);
+    --wave-off: rgb(255 255 255 / 42%);
+    --mine-wave-off: rgb(255 255 255 / 42%);
+    --danger: #ffd9d6;
+    --warn: #ffe2a8;
+}
+/* What opens from inside it is the page's, not the balloon's: the menu, who
+ * reacted, the viewer, a poll's dialog. */
+.bubble.is-mine :is(.menu, .popover, .menu-backdrop, .viewer, .dialog-backdrop) {
+    --ink: var(--page-ink);
+    --muted: var(--page-muted);
+    --line: var(--page-line);
+    --tint: var(--page-tint);
+    --tint-fill: var(--page-tint-fill);
+    --on-fill: var(--page-on-fill);
+    --soft: var(--page-soft);
+    --panel: var(--page-panel);
+    --bg: var(--page-bg);
+    --tint-soft: var(--page-tint-soft);
+    --wave-off: var(--page-wave-off);
+    --mine-wave-off: var(--page-mine-wave-off);
+    --danger: var(--page-danger);
+    --warn: var(--page-warn);
+}
+/* The viewer says its own colour; these would take the balloon's white. */
+.bubble.is-mine :is(.menu, .popover, .dialog-backdrop) { color: var(--page-ink); }
+/* Selected words: the system's highlight is a blue of its own, under white. */
+.bubble.is-mine:not(.is-call, .is-hidden, .is-emoji-only, .is-media-only, .is-chat-sticker, .is-round-video) ::selection {
+    background: #fff;
+    color: var(--mine-fill);
+}
+.bubble.is-mine :is(.menu, .popover, .dialog-backdrop) ::selection { background: Highlight; color: HighlightText; }
 
 .row > .bubble.is-mine { align-self: flex-end; }
 
@@ -614,7 +695,7 @@ h2.conversation-title:not(:has(> .title-button)) {
     display: grid;
     place-items: center;
     background: var(--tint-fill);
-    color: #fff;
+    color: var(--on-fill);
 }
 .audio-toggle .voice-glyph, .local-play .voice-glyph, .round-play svg { width: 18px; height: 18px; display: block; }
 .audio-toggle.is-loading::before {
@@ -881,7 +962,7 @@ h2.conversation-title:not(:has(> .title-button)) {
 /* Not delivered yet, and not delivered at all: neither may look like a
  * message that arrived. */
 .bubble.is-pending { opacity: .55; }
-.bubble.is-failed { opacity: 1; border: 1px solid var(--danger); }
+.bubble.is-failed { opacity: 1; border: 1px solid var(--page-danger); }
 .send-failed { color: var(--danger); display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
 .send-failed .link { font-size: 12px; font-weight: 600; }
 
@@ -1009,6 +1090,18 @@ button.mention { cursor: pointer; }
     border: 2px solid color-mix(in srgb, var(--ink) 25%, transparent);
     border-top-color: var(--tint);
     animation: spin 0.9s linear infinite;
+}
+
+/* Under Reduce Motion the thread keeps still (#261, b21), as the voice and
+ * video rules below already do: the assistant's cursor is steady, a picture
+ * or a sticker on its way shows its ring without turning, the row a quote
+ * jumps to lights up at once, and a photo zooms in one cut. */
+@media (prefers-reduced-motion: reduce) {
+    .awaiting,
+    .tile.is-loading::after,
+    .chat-sticker.is-loading::after,
+    .pack-cell.is-loading::after { animation: none; }
+    .row, .viewer-photo img { transition: none; }
 }
 
 /* --- video messages: the circle (the plan for #79, S5.2, S5.3) ----------- *
@@ -1256,6 +1349,11 @@ button.pack-cell:disabled { cursor: default; }
 }
 .poll-choice.is-mine { border-color: var(--tint); font-weight: 600; }
 .poll-bar { position: absolute; inset: 0 auto 0 0; background: color-mix(in srgb, var(--tint) 18%, transparent); }
+/* On my blue balloon one white layer, not two: the option's ground and the
+ * bar over it made 26 % white, and white words on that were 3.6 : 1 in the
+ * dark scheme. The border still draws the option (#261, b24). */
+.bubble.is-mine .poll-choice { background: transparent; }
+.bubble.is-mine .poll-bar { background: rgb(255 255 255 / 14%); }
 .poll-text, .poll-count { position: relative; }
 .poll-voters { font-size: 12px; color: var(--muted); }
 .poll-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); }
@@ -1927,6 +2025,13 @@ button.pack-cell:disabled { cursor: default; }
  * the picture's box shows a ground of its own. */
 .note-picture.is-loading { background: rgb(0 0 0 / 6%); animation: pulse 1.2s ease-in-out infinite; }
 @keyframes pulse { 50% { opacity: .6; } }
+/* Under Reduce Motion the wall keeps still (#261, b21): a picture on its way
+ * holds its ground without pulsing, and a note somebody moved, or the one in
+ * hand, jumps to its place instead of gliding. */
+@media (prefers-reduced-motion: reduce) {
+    .note-picture.is-loading { animation: none; }
+    .sticker, .sticker.is-dragging { transition: none; }
+}
 
 /* AN EVENT'S BACKDROP: the picture the assistant drew, as the card's GROUND
  * (docs/protocol.md, "Board"). The one picture here that is not drawn whole

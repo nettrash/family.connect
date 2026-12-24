@@ -421,6 +421,11 @@ pub fn conversation(props: &ConversationProps) -> Html {
     // not scroll somebody reading history, and must not leave somebody
     // following along one message short. An effect rather than a call
     // beside the state change: a call there runs BEFORE the re-render.
+    //
+    // The typing line counts too: it is a strip of its own under the list,
+    // so the list loses its height while it shows, and a reader at the
+    // bottom was left that much short of the newest message (#261, b16).
+    // Its words, not just whether it shows: two names can wrap.
     {
         let list = list.clone();
         let pinned = pinned.clone();
@@ -431,7 +436,8 @@ pub fn conversation(props: &ConversationProps) -> Html {
                 message.body.len(),
             )
         });
-        use_effect_with((props.messages.len(), newest), move |_| {
+        let typing = typing_line(&props.typing);
+        use_effect_with((props.messages.len(), newest, typing), move |_| {
             if *pinned.borrow() {
                 if let Some(element) = list.cast::<Element>() {
                     element.set_scroll_top(element.scroll_height());

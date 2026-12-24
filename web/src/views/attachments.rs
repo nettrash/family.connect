@@ -196,10 +196,14 @@ fn tile(props: &TileProps) -> Html {
     } else {
         props.on_open.reform(|_: MouseEvent| ())
     };
+    // Its own words, whole, like the sticker's: "Open %@" with the noun
+    // lower-cased is English grammar — German said "foto öffnen" (#261, b23).
     let words = if failed {
-        Media::failure_words().to_string()
+        Media::failure_words()
+    } else if video {
+        t("Open video")
     } else {
-        t1("Open %@", &label.to_lowercase())
+        t("Open photo")
     };
     html! {
         <button

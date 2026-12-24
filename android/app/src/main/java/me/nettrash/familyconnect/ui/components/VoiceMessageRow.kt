@@ -21,11 +21,11 @@
  *
  * "Show text" stays under it, drawn by the bubble (AttachmentGroup's footer).
  *
- * The colours are the theme's roles, never fixed values: the accent is
- * `primary` — on my own `primaryContainer` balloon as on theirs — the bars not
- * yet played are the content colour (theirs) or the accent (mine) at low
- * alpha, and the quiet text is the content colour at 70 %, so dark mode and
- * dynamic colour follow by themselves.
+ * The colours are the theme's roles: the accent is `primary` on theirs and
+ * white on my own blue balloon (`balloonAccent`, #261), the bars not yet
+ * played are the content colour (theirs) or the accent (mine) at low alpha,
+ * and the quiet text is the content colour at 70 %, so dark mode and dynamic
+ * colour follow by themselves.
  *
  * MediaPlayer rather than ExoPlayer, as before: `setDataSource(context, uri,
  * headers)` carries the Authorization header the stream needs.
@@ -113,6 +113,9 @@ import me.nettrash.familyconnect.ui.chat.LocalPlaybackCoordinator
 import me.nettrash.familyconnect.ui.chat.LocalRecordingGate
 import me.nettrash.familyconnect.ui.chat.PlaybackCoordinator
 import me.nettrash.familyconnect.ui.chat.VoiceSpeed
+import me.nettrash.familyconnect.ui.chat.balloonAccent
+import me.nettrash.familyconnect.ui.chat.onBalloonAccent
+import me.nettrash.familyconnect.ui.chat.quietInk
 
 /** The numbers a voice bubble is drawn at (the approved design). */
 object VoiceDrawing {
@@ -218,7 +221,7 @@ fun VoicePlayDisc(
     dimmed: Boolean = false,
     dimmedReason: String? = null,
 ) {
-    val accent = MaterialTheme.colorScheme.primary
+    val accent = balloonAccent()
     val label = stringResource(if (playing) R.string.s_pause else R.string.s_play)
     Box(
         modifier = modifier
@@ -241,7 +244,7 @@ fun VoicePlayDisc(
             Icon(
                 imageVector = if (playing) Icons.Filled.Pause else Icons.Filled.PlayArrow,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.onPrimary,
+                tint = onBalloonAccent(),
                 modifier = Modifier.size(disc * 0.55f),
             )
         }
@@ -251,7 +254,7 @@ fun VoicePlayDisc(
 /** The waveform's colours on this balloon: accent played, a quiet tone not yet. */
 @Composable
 fun waveformInactive(isMine: Boolean): Color =
-    if (isMine) MaterialTheme.colorScheme.primary.copy(alpha = 0.38f) else LocalContentColor.current.copy(alpha = 0.28f)
+    if (isMine) balloonAccent().copy(alpha = 0.42f) else LocalContentColor.current.copy(alpha = 0.28f)
 
 /** m:ss, as the timer and every length read. */
 private fun clock(ms: Long): String {
@@ -275,7 +278,7 @@ internal fun VoiceMessageRow(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val ink = LocalContentColor.current
-    val accent = MaterialTheme.colorScheme.primary
+    val accent = balloonAccent()
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
 
     val coordinator = LocalPlaybackCoordinator.current ?: remember { PlaybackCoordinator() }
@@ -372,7 +375,7 @@ internal fun VoiceMessageRow(
     val moved = isPlaying || underway || positionMs > 0L
     val shownMs = if (moved) positionMs else totalMs
     val inactive = waveformInactive(isMine)
-    val quiet = ink.copy(alpha = 0.7f)
+    val quiet = quietInk(0.7f, ink)
 
     val playWord = stringResource(if (isPlaying) R.string.s_pause else R.string.s_play)
     Row(
@@ -493,7 +496,7 @@ internal fun VoiceMessageRow(
  */
 @Composable
 fun VoiceSpeedChip(speed: Float, onStep: () -> Unit, modifier: Modifier = Modifier) {
-    val accent = MaterialTheme.colorScheme.primary
+    val accent = balloonAccent()
     val name = stringResource(VoiceBubbleRules.speedLabel(speed))
     val label = stringResource(R.string.s_playback_speed_a11y, name)
     // Small to the eye; Compose widens the touch to the 48-unit minimum by
