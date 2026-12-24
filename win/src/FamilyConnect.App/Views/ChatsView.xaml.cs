@@ -175,6 +175,12 @@ public sealed partial class ChatsView : UserControl
 
     /// <summary>Takes the last thing said to a screen reader off the hidden status line a moment later.</summary>
     private DispatcherQueueTimer? statusClear;
+    /// <summary>
+    /// Takes the drop outline down a moment after a DragLeave that no DragEnter or DragOver followed (#259, w12). The leave is
+    /// raised too as the pointer crosses from one message to the next, and hiding at once made the outline flicker; a drag that
+    /// left the pane, or was given up with Esc, has nothing after it.
+    /// </summary>
+    private DispatcherQueueTimer? dropOutlineHide;
 
     /// <summary>A recording stopped to ask "Delete this recording?", while the question is up: an interruption keeps it.</summary>
     private AskedRecording? asking;
@@ -646,8 +652,16 @@ public sealed partial class ChatsView : UserControl
             }
         };
         OpenPollsButton.Click += (_, _) => _ = ShowOpenPollsAsync();
-        ComposerPanel.DragOver += OnDragOver;
-        ComposerPanel.Drop += OnDrop;
+        // The whole conversation takes a drop, outlined while files are over it (#259, w12). Only the composer card did, with
+        // nothing drawn, so a photo dragged over the messages met the "not allowed" cursor.
+        ConversationPane.DragEnter += OnDragOver;
+        ConversationPane.DragOver += OnDragOver;
+        ConversationPane.DragLeave += OnDragLeave;
+        ConversationPane.Drop += OnDrop;
+        dropOutlineHide = DispatcherQueue.CreateTimer();
+        dropOutlineHide.Interval = TimeSpan.FromMilliseconds(120);
+        dropOutlineHide.IsRepeating = false;
+        dropOutlineHide.Tick += (_, _) => DropOutline.Visibility = Visibility.Collapsed;
         BannerCancel.Click += (_, _) => EndComposerMode(clear: editing is not null);
         ComposerBox.PreviewKeyDown += OnComposerKey;
         ComposerBox.TextCompositionStarted += (_, _) => composerComposing = true;
@@ -11328,21 +11342,35 @@ public sealed partial class ChatsView : UserControl
         if (open is not null && e.DataView.Contains(StandardDataFormats.StorageItems))
         {
             e.AcceptedOperation = DataPackageOperation.Copy;
+            // Said beside the pointer, as Explorer's own "Copy" is, and the conversation outlined (w12).
+            e.DragUIOverride.Caption = services.Say.Get("Attach");
+            dropOutlineHide?.Stop();
+            DropOutline.Visibility = Visibility.Visible;
         }
     }
 
+    private void OnDragLeave(object sender, DragEventArgs e) => dropOutlineHide?.Start();
+
     private async void OnDrop(object sender, DragEventArgs e)
     {
+        dropOutlineHide?.Stop();
+        DropOutline.Visibility = Visibility.Collapsed;
         if (open is not { } chat || !e.DataView.Contains(StandardDataFormats.StorageItems))
         {
             return;
         }
+        // Dropped on the conversation: anything said about it is said there, not in an open thread's panel.
+        actingInThread = false;
         List<StorageFile> files;
+        bool onlyFolders;
         var deferral = e.GetDeferral();
         try
         {
-            // A dropped FOLDER is not a file, and is left where it is.
-            files = (await e.DataView.GetStorageItemsAsync()).OfType<StorageFile>().ToList();
+            // A dropped FOLDER is not a file, and is left where it is — said, when it is all there was (w12): a drop that did
+            // nothing at all looked like a drop that had not been seen.
+            var items = await e.DataView.GetStorageItemsAsync();
+            files = items.OfType<StorageFile>().ToList();
+            onlyFolders = files.Count == 0 && items.OfType<StorageFolder>().Any();
         }
         catch (Exception exception)
         {
@@ -11352,6 +11380,11 @@ public sealed partial class ChatsView : UserControl
         finally
         {
             deferral.Complete();
+        }
+        if (onlyFolders)
+        {
+            ShowNote(services.Say.Get("Folders can't be added. Drop the files inside them instead."));
+            return;
         }
         await IngestAsync(chat, Staging(chat.ChatId), files);
     }

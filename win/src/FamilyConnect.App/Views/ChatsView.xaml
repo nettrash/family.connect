@@ -64,8 +64,11 @@
 
         <Border Grid.Column="1" Width="1" Background="{ThemeResource DividerStrokeColorDefaultBrush}" />
 
-        <!-- One conversation: who it is with, the messages, and the composer as a card at the foot. -->
-        <Grid x:Name="ConversationPane" Grid.Column="2">
+        <!--
+            One conversation: who it is with, the messages, and the composer as a card at the foot. The whole of it takes a dropped
+            file (#259, w12), as the web and the Mac do; the transparent ground is what makes its empty space a target at all.
+        -->
+        <Grid x:Name="ConversationPane" Grid.Column="2" AllowDrop="True" Background="Transparent">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="*" />
@@ -171,7 +174,6 @@
                     Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
                     BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
                     BorderThickness="1"
-                    AllowDrop="True"
                     Visibility="Collapsed">
                     <Grid ColumnSpacing="6" RowSpacing="6">
                         <Grid.ColumnDefinitions>
@@ -325,6 +327,17 @@
                     </Grid>
                 </Border>
             </StackPanel>
+            <!-- Over everything while files are dragged over the conversation: the target is the whole of it (OnDragOver). -->
+            <Border
+                x:Name="DropOutline"
+                Grid.RowSpan="3"
+                Margin="4"
+                CornerRadius="8"
+                BorderThickness="2"
+                BorderBrush="{ThemeResource AccentFillColorDefaultBrush}"
+                IsHitTestVisible="False"
+                AutomationProperties.AccessibilityView="Raw"
+                Visibility="Collapsed" />
         </Grid>
 
         <!--

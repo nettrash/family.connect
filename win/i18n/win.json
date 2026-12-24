@@ -377,6 +377,16 @@
       "sr-Latn": "Traži se tvoja lokacija…",
       "zh-Hans": "正在获取你的位置…"
     },
+    "Folders can't be added. Drop the files inside them instead.": {
+      "de": "Ordner können nicht hinzugefügt werden. Zieh stattdessen die Dateien darin hierher.",
+      "es": "No se pueden añadir carpetas. Suelta en su lugar los archivos que contienen.",
+      "fr": "Impossible d’ajouter des dossiers. Dépose plutôt les fichiers qu’ils contiennent.",
+      "ja": "フォルダーは追加できません。代わりに中のファイルをドロップしてください。",
+      "ru": "Папки добавить нельзя. Перетащи вместо них файлы, которые в них лежат.",
+      "sr": "Фасцикле не могу да се додају. Превуци уместо тога датотеке из њих.",
+      "sr-Latn": "Fascikle ne mogu da se dodaju. Prevuci umesto toga datoteke iz njih.",
+      "zh-Hans": "无法添加文件夹。请改为拖放其中的文件。"
+    },
     "Jump to the newest message": {
       "de": "Zur neuesten Nachricht springen",
       "es": "Ir al mensaje más reciente",
