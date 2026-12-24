@@ -185,6 +185,15 @@ fun startDestinationFor(status: FamilyStatus): String = when (status) {
 fun inFamilyUi(status: FamilyStatus?): Boolean =
     status != null && startDestinationFor(status) == Routes.CHAT_LIST
 
+/**
+ * Whether a chat opened from outside the list — a notification, a share, a
+ * call-back, a name on the Board — is selected in the tablet's right-hand
+ * pane rather than pushed full-screen (#258, a15). Never with a call screen
+ * in the stack: reaching the pane unwinds the stack, and that would pop the
+ * screen of a call that goes on. Pure — pinned by unit tests.
+ */
+fun opensInPane(twoPane: Boolean, callScreenInStack: Boolean): Boolean = twoPane && !callScreenInStack
+
 /** What a push tap does, given the session status NOW. */
 enum class PendingRouteGate {
     /** No status yet: keep the tap until there is one. */
@@ -259,10 +268,16 @@ fun AppNavHost(
     val twoPane = isTwoPaneWindow()
     var paneRequest by rememberSaveable { mutableStateOf<Long?>(null) }
     val openChat: (Long) -> Unit = { chatId ->
+        // Never unwound past the call screen: the call goes on, and with its
+        // screen popped the only way back to it would be the notification.
+        // A chat opened during a call is pushed over it, as on a phone.
+        val onCall = runCatching { navController.getBackStackEntry(Routes.CALL) }.isSuccess
         // popBackStack answers false when there is nothing to pop, so the
         // list already on top is asked about first.
         val onList = navController.currentBackStackEntry?.destination?.route == Routes.CHAT_LIST
-        if (twoPane && (onList || navController.popBackStack(Routes.CHAT_LIST, inclusive = false))) {
+        if (opensInPane(twoPane, callScreenInStack = onCall) &&
+            (onList || navController.popBackStack(Routes.CHAT_LIST, inclusive = false))
+        ) {
             paneRequest = chatId
         } else {
             navController.navigate(Routes.chat(chatId))

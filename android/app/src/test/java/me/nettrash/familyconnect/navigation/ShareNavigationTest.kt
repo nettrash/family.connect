@@ -68,4 +68,17 @@ class ShareNavigationTest {
             .isEqualTo(MainViewModel.ShareFlow.Preparing)
         assertThat(shownShareFlow(null, recorderOpen = false)).isNull()
     }
+
+    /**
+     * #258 (a15): with two panes a chat opened from outside the list is
+     * selected in the pane — except over a call, whose screen unwinding to
+     * the list would pop while the call goes on. A phone always pushes.
+     */
+    @Test
+    fun aChatOpensInThePaneOnlyWithTwoPanesAndNoCallScreen() {
+        assertThat(opensInPane(twoPane = true, callScreenInStack = false)).isTrue()
+        assertThat(opensInPane(twoPane = true, callScreenInStack = true)).isFalse()
+        assertThat(opensInPane(twoPane = false, callScreenInStack = false)).isFalse()
+        assertThat(opensInPane(twoPane = false, callScreenInStack = true)).isFalse()
+    }
 }
