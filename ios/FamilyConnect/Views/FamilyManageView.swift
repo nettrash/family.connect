@@ -226,6 +226,7 @@ struct FamilyManageView: View {
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         }
+                        .separatorStartsHere()
                         Spacer()
                         // 44pt targets on glyph-only buttons, and a label
                         // that says WHOSE request — two unlabelled icons
@@ -537,6 +538,7 @@ struct FamilyManageView: View {
                                 .foregroundStyle(.secondary)
                         }
                     }
+                    .separatorStartsHere()
                     Spacer()
                     if member.role == "owner" {
                         // The Mac's capsule, not a grey caption: the one

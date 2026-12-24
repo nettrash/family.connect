@@ -59,6 +59,9 @@ struct LocationAttachmentView: View {
         .onTapGesture(count: 2) { onDoubleTap() }
         .onTapGesture { if let coordinate { open(coordinate) } }
         .onLongPressGesture { onLongPress() }
+        #if os(iOS)
+        .onSecondaryClick { onLongPress() }
+        #endif
         .accessibilityElement(children: .combine)
         .accessibilityLabel(accessibilityText)
         .accessibilityAddTraits(.isButton)
@@ -132,9 +135,11 @@ struct LocationAttachmentView: View {
         return "\(latitude), \(longitude) · ±\(accuracy) m"
     }
 
+    /// The place's name alone (i23): five-decimal coordinates read aloud
+    /// are ten digit-by-digit numbers nobody can use, and Open in Maps —
+    /// the card's action — says where it is.
     private var accessibilityText: String {
-        let name = attachment.name?.isEmpty == false ? attachment.name! : String(localized: "Location")
-        return "\(name). \(coordinateLine)"
+        attachment.name?.isEmpty == false ? attachment.name! : String(localized: "Location")
     }
 
     /// Hand off to the system map app.

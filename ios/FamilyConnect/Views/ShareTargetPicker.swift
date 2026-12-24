@@ -73,6 +73,7 @@ struct ShareTargetPicker: View {
                                 .flatMap { avatarVersions[$0] } ?? 0)
                         Text(chat.title)
                             .foregroundStyle(.primary)
+                            .separatorStartsHere()
                         Spacer(minLength: 0)
                     }
                 }

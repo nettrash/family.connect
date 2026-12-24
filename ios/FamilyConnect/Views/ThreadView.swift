@@ -166,7 +166,7 @@ struct ThreadView: View {
                 .navigationTitle("Thread")
                 .inlineNavigationTitle()
                 .toolbar {
-                    ToolbarItem(placement: .cancellationAction) {
+                    ToolbarItem(placement: .confirmationAction) {
                         Button("Done") { dismiss() }
                             .keyboardShortcut(.cancelAction)
                     }
@@ -944,9 +944,7 @@ struct ThreadView: View {
                 if let localID = menuID,
                    let message = rows.first(where: { $0.localID == localID }),
                    let anchor = anchors[localID] {
-                    Color.black.opacity(0.2)
-                        .ignoresSafeArea()
-                        .onTapGesture { dismissMenu() }
+                    MenuScrim(anchor: anchor) { dismissMenu() }
                         .transition(.opacity)
                     let rect = proxy[anchor]
                     if message.state == .failed {

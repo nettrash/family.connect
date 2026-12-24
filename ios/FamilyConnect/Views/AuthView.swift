@@ -115,15 +115,20 @@ struct AuthView: View {
                     Button {
                         submit()
                     } label: {
-                        if model.isWorking {
-                            HStack {
-                                ProgressView()
-                                Text(model.mode == .login ? "Logging in…" : "Creating account…")
+                        Group {
+                            if model.isWorking {
+                                HStack {
+                                    ProgressView()
+                                        .tint(.white)
+                                    Text(model.mode == .login ? "Logging in…" : "Creating account…")
+                                }
+                            } else {
+                                Text(model.mode == .login ? "Log In" : "Create Account")
                             }
-                        } else {
-                            Text(model.mode == .login ? "Log In" : "Create Account")
                         }
+                        .frame(maxWidth: .infinity)
                     }
+                    .primaryFormButton()
                     .disabled(!model.canSubmit)
                 }
 

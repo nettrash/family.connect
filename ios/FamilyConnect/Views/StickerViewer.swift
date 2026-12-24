@@ -62,7 +62,7 @@ struct StickerViewer: View {
             .navigationTitle("Sticker")
             .inlineNavigationTitle()
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
+                ToolbarItem(placement: .confirmationAction) {
                     Button("Done") { dismiss() }
                         .keyboardShortcut(.cancelAction)
                 }

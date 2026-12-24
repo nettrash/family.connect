@@ -170,6 +170,22 @@ nonisolated enum BoardWall {
     static func size(visible: CGSize) -> CGSize {
         CGSize(width: visible.width, height: height(visible: visible.height))
     }
+
+    /// The wall on a screen that turns: as tall in landscape as it is in
+    /// portrait (#256, i19).
+    ///
+    /// A note is a fixed size and its place is a fraction of the wall, so a
+    /// wall measured from a landscape phone's height — about 350pt of
+    /// window, a 560pt wall — put the notes that sat apart in portrait,
+    /// 1.6 × 750pt, at less than half the distance, on top of each other.
+    /// Measured from the window's LONGER side, turning the phone changes
+    /// the wall's width and nothing else. The Mac keeps `size(visible:)`:
+    /// a window that is wider than tall is how every Mac wall is looked at.
+    static func sizeForTurningScreen(visible: CGSize) -> CGSize {
+        CGSize(
+            width: visible.width,
+            height: max(height(visible: max(visible.width, visible.height)), visible.height))
+    }
 }
 
 /// How much of a task list a STICKER draws (docs/protocol.md, "Board").

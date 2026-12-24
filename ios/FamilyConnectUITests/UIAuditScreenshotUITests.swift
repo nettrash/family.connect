@@ -185,7 +185,8 @@ final class UIAuditScreenshotUITests: XCTestCase {
             _ = familyRow(app).waitForExistence(timeout: 20)
             if tapFirst(app, ["Board"]) {
                 _ = app.staticTexts["Bins go out Tuesday"].waitForExistence(timeout: 10)
-                if tapFirst(app, ["New Note", "Add Note", "Add"]) {
+                // The board's "+" is a menu since #256: open it, then Add Note.
+                if tapFirst(app, ["Add"]), tapFirst(app, ["Add Note"]) {
                     sleep(2); capture("43-new-note-portrait")
                 }
             }

@@ -1043,6 +1043,8 @@ struct MessageBubbleView: View {
             .onLongPressGesture {
                 onLongPress()
             }
+            // A trackpad's right-click opens the same menu (i21).
+            .onSecondaryClick { onLongPress() }
             // VoiceOver's way to the same menu (#137): a long press is a
             // gesture, and a bare gesture is invisible to VoiceOver (the
             // ZZAXProbe lesson on the quote and the chips). The action

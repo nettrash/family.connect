@@ -537,10 +537,12 @@ private struct MacChatRow: View {
                         .lineLimit(ChatRules.isFamilyOrGroup(chat.kind) ? 2 : 1)
                     Spacer(minLength: 0)
                     if let date = chat.lastMessageDate {
-                        // Relative, and short: a sidebar column is narrow
-                        // and "yesterday" is what the eye is looking for,
-                        // not a timestamp.
-                        Text(date, format: .relative(presentation: .numeric, unitsStyle: .narrow))
+                        // Short: a sidebar column is narrow and "Yesterday"
+                        // is what the eye is looking for. The clock, the
+                        // word, the weekday or the date, as Messages does,
+                        // and redrawn at midnight — the relative "5m" was
+                        // drawn once and stayed (#256).
+                        ChatRowTimeText(date: date, compact: true)
                             .font(.caption2)
                             .foregroundStyle(.tertiary)
                             .lineLimit(1)

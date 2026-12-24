@@ -125,6 +125,7 @@ struct NewChatView: View {
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
+                .separatorStartsHere()
                 Spacer()
                 if member.role == "owner" {
                     Text("Owner")

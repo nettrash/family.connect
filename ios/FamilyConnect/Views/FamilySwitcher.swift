@@ -44,20 +44,21 @@ struct FamilySwitcherMenuContent: View {
     var body: some View {
         Section("Families") {
             ForEach(entries) { entry in
-                Button {
-                    session.switchFamily(to: entry.id)
-                } label: {
-                    if entry.isCurrent {
-                        Label {
-                            entryText(entry)
-                        } icon: {
-                            Image(systemName: "checkmark")
-                        }
-                    } else {
-                        entryText(entry)
-                    }
+                // A Toggle, not a Button with a checkmark drawn in: a menu
+                // draws a Toggle's tick itself and SAYS it — VoiceOver
+                // reads the current family as selected, where the drawn
+                // tick was silent and every family sounded alike (i23).
+                // Choosing the ticked one again does nothing.
+                Toggle(isOn: Binding(
+                    get: { entry.isCurrent },
+                    set: { on in if on { session.switchFamily(to: entry.id) } })
+                ) {
+                    entryText(entry)
                 }
-                .accessibilityLabel(Text("\(entry.name), \(entry.unread) unread"))
+                // No "0 unread" read after every family that has none.
+                .accessibilityLabel(entry.unread > 0
+                    ? Text("\(entry.name), \(entry.unread) unread")
+                    : Text(verbatim: entry.name))
             }
             ForEach(session.pendingJoinRequests, id: \.familyID) { request in
                 // A request still with its owner: shown, not switchable.

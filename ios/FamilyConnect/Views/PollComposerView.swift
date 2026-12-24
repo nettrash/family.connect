@@ -128,9 +128,10 @@ struct PollComposerView: View {
                             } label: {
                                 Image(systemName: "minus.circle.fill")
                                     .foregroundStyle(.secondary)
+                                    .minimumTapTarget()
                             }
                             .buttonStyle(.plain)
-                            .accessibilityLabel("Remove option")
+                            .accessibilityLabel("Remove Option")
                         }
                     }
                 }

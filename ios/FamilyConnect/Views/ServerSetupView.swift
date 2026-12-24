@@ -78,15 +78,20 @@ struct ServerSetupView: View {
                     Button {
                         connect()
                     } label: {
-                        if model.isProbing {
-                            HStack {
-                                ProgressView()
-                                Text("Checking…")
+                        Group {
+                            if model.isProbing {
+                                HStack {
+                                    ProgressView()
+                                        .tint(.white)
+                                    Text("Checking…")
+                                }
+                            } else {
+                                Text("Connect")
                             }
-                        } else {
-                            Text("Connect")
                         }
+                        .frame(maxWidth: .infinity)
                     }
+                    .primaryFormButton()
                     .disabled(model.isProbing || model.urlText.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
             }

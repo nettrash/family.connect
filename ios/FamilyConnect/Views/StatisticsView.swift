@@ -75,16 +75,16 @@ struct StatisticsView: View {
     private func content(_ stats: FamilyStatsDTO) -> some View {
         Form {
             Section("The family") {
-                LabeledContent("Members", value: "\(stats.totals.members)")
-                LabeledContent("Messages", value: "\(stats.totals.messages)")
-                LabeledContent("Board notes", value: "\(stats.totals.boardNotes)")
+                LabeledContent("Members", value: stats.totals.members, format: .number)
+                LabeledContent("Messages", value: stats.totals.messages, format: .number)
+                LabeledContent("Board notes", value: stats.totals.boardNotes, format: .number)
             }
 
             Section("Attachments") {
-                LabeledContent("Photos", value: "\(stats.totals.attachments.photo)")
-                LabeledContent("Videos", value: "\(stats.totals.attachments.video)")
-                LabeledContent("Audio", value: "\(stats.totals.attachments.audio)")
-                LabeledContent("Files", value: "\(stats.totals.attachments.file)")
+                LabeledContent("Photos", value: stats.totals.attachments.photo, format: .number)
+                LabeledContent("Videos", value: stats.totals.attachments.video, format: .number)
+                LabeledContent("Audio", value: stats.totals.attachments.audio, format: .number)
+                LabeledContent("Files", value: stats.totals.attachments.file, format: .number)
                 LabeledContent("Sent", value: Self.bytes(stats.totals.attachments.bytes))
                 if let stored = stats.totals.attachments.storedBytes {
                     LabeledContent("On disk", value: Self.bytes(stored))
@@ -102,10 +102,11 @@ struct StatisticsView: View {
             if stats.totals.ai.questions > 0 || stats.totals.ai.images > 0
                 || stats.totals.ai.transcripts > 0 || stats.totals.ai.searches > 0 {
                 Section("Assistant") {
-                    LabeledContent("Questions", value: "\(stats.totals.ai.questions)")
+                    LabeledContent("Questions", value: stats.totals.ai.questions, format: .number)
                     LabeledContent(
                         "Tokens",
-                        value: "\(stats.totals.ai.promptTokens + stats.totals.ai.completionTokens)")
+                        value: stats.totals.ai.promptTokens + stats.totals.ai.completionTokens,
+                        format: .number)
                     // Its own row, next to the tokens rather than folded
                     // into them, because it is a different bill: an image
                     // model reports no tokens at all, so a family shown
@@ -115,7 +116,7 @@ struct StatisticsView: View {
                     // every server that has never drawn one reports —
                     // including every server that cannot.
                     if stats.totals.ai.images > 0 {
-                        LabeledContent("Pictures", value: "\(stats.totals.ai.images)")
+                        LabeledContent("Pictures", value: stats.totals.ai.images, format: .number)
                     }
                     // A third bill of its own: a speech model is paid by
                     // the length of the sound, not by tokens, so the count
@@ -123,7 +124,7 @@ struct StatisticsView: View {
                     // statistics"). Hidden at zero, which is every server
                     // that has never been asked — and every one that can't.
                     if stats.totals.ai.transcripts > 0 {
-                        LabeledContent("Recordings as text", value: "\(stats.totals.ai.transcripts)")
+                        LabeledContent("Recordings as text", value: stats.totals.ai.transcripts, format: .number)
                         LabeledContent(
                             "Recording time",
                             value: Self.duration(milliseconds: stats.totals.ai.transcriptDurationMS))
@@ -133,7 +134,7 @@ struct StatisticsView: View {
                     // Wikipedia are free and not counted. Hidden at zero,
                     // which is every server that cannot look things up.
                     if stats.totals.ai.searches > 0 {
-                        LabeledContent("Web searches", value: "\(stats.totals.ai.searches)")
+                        LabeledContent("Web searches", value: stats.totals.ai.searches, format: .number)
                     }
                 }
             }
@@ -161,7 +162,7 @@ struct StatisticsView: View {
                             Text(member.displayName)
                                 .font(.body.weight(.medium))
                             Spacer()
-                            Text("\(member.messages)")
+                            Text(member.messages, format: .number)
                                 .font(.body.monospacedDigit())
                         }
                         Text(Self.summary(for: member))

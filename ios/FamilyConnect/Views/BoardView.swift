@@ -128,8 +128,9 @@ struct BoardView: View {
                 // (docs/protocol.md, "Board"): a wall the size of the
                 // window is a wall that fills up. The fractions are read
                 // against the WALL, so nothing moves relative to anything
-                // else — the bottom of it is simply below the fold.
-                let wall = BoardWall.size(visible: geometry.size)
+                // else — the bottom of it is simply below the fold. As tall
+                // in landscape as in portrait (see sizeForTurningScreen).
+                let wall = BoardWall.sizeForTurningScreen(visible: geometry.size)
                 ScrollView(.vertical) {
                 ZStack(alignment: .topLeading) {
                     BoardGround()
@@ -220,37 +221,35 @@ struct BoardView: View {
                     Button("Done") { dismiss() }
                         .keyboardShortcut(.cancelAction)
                 }
+                // ONE "+" with the four things a wall takes, named (i19):
+                // four bare glyphs side by side said nothing until each was
+                // tried. The Mac's four labels, in the Mac's order.
                 ToolbarItem(placement: .topBarLeading) {
-                    Button {
-                        editing = newEventDraft()
+                    Menu {
+                        Button {
+                            editing = newTextDraft()
+                        } label: {
+                            Label("Add Note", systemImage: "note.text.badge.plus")
+                        }
+                        Button {
+                            editing = newEventDraft()
+                        } label: {
+                            Label("Add Event", systemImage: "calendar.badge.plus")
+                        }
+                        Button {
+                            editing = newListDraft()
+                        } label: {
+                            Label("Add List", systemImage: "checklist")
+                        }
+                        Button {
+                            pickedPhoto = nil
+                            showPhotoPicker = true
+                        } label: {
+                            Label("Pin a Photo", systemImage: "photo.badge.plus")
+                        }
+                        .disabled(pinning)
                     } label: {
-                        Image(systemName: "calendar.badge.plus")
-                    }
-                    .accessibilityLabel("Add Event")
-                }
-                ToolbarItem(placement: .topBarLeading) {
-                    Button {
-                        editing = newListDraft()
-                    } label: {
-                        Image(systemName: "checklist")
-                    }
-                    .accessibilityLabel("Add a task list")
-                }
-                ToolbarItem(placement: .topBarLeading) {
-                    Button {
-                        pickedPhoto = nil
-                        showPhotoPicker = true
-                    } label: {
-                        Image(systemName: "photo.badge.plus")
-                    }
-                    .disabled(pinning)
-                    .accessibilityLabel("Pin a photo")
-                }
-                ToolbarItem(placement: .topBarLeading) {
-                    Button {
-                        editing = newTextDraft()
-                    } label: {
-                        Label("Add Note", systemImage: "plus")
+                        Label("Add", systemImage: "plus")
                     }
                 }
             }

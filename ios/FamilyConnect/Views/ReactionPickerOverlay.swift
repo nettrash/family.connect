@@ -40,6 +40,38 @@ nonisolated struct BubbleAnchorKey: PreferenceKey {
     }
 }
 
+/// The dimmed layer under a floating menu — with the pressed message LEFT
+/// OUT of it (i24), so the one bubble the menu is about stays as bright as
+/// it was while everything around it dims. Covering it too, as one flat
+/// wash did, dimmed the very message being acted on.
+///
+/// The hole is the bubble's anchor resolved in the scrim's OWN geometry,
+/// after it has spread under the bars, so no safe-area arithmetic can put
+/// it a bar's height off. Its corner is the balloon's tight one: the
+/// bigger corners leave a sliver of undimmed wallpaper rather than a dark
+/// corner on the bubble. A tap anywhere — the bubble included — still
+/// closes the menu, as it did.
+struct MenuScrim: View {
+    let anchor: Anchor<CGRect>
+    let onTap: () -> Void
+
+    var body: some View {
+        GeometryReader { proxy in
+            Path { path in
+                path.addRect(CGRect(origin: .zero, size: proxy.size))
+                path.addRoundedRect(
+                    in: proxy[anchor],
+                    cornerSize: CGSize(width: 5, height: 5),
+                    style: .continuous)
+            }
+            .fill(Color.black.opacity(0.2), style: FillStyle(eoFill: true))
+        }
+        .contentShape(Rectangle())
+        .ignoresSafeArea()
+        .onTapGesture(perform: onTap)
+    }
+}
+
 /// Where the floating panels go against a pressed bubble — the
 /// conversation's and the thread's, which must not drift apart (#211).
 @MainActor

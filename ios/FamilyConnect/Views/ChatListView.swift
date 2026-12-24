@@ -1017,12 +1017,13 @@ struct ChatRowView: View {
                     .foregroundStyle(.secondary)
                     .lineLimit(2)
             }
+            .separatorStartsHere()
 
             Spacer(minLength: 4)
 
             VStack(alignment: .trailing, spacing: 4) {
                 if let date = chat.lastMessageDate {
-                    Text(date, format: .relative(presentation: .named))
+                    ChatRowTimeText(date: date)
                         .font(.caption2)
                         .foregroundStyle(.secondary)
                 }
@@ -1072,12 +1073,11 @@ struct ChatRowView: View {
                         .lineLimit(titleLines)
                     Spacer(minLength: 0)
                     if let date = chat.lastMessageDate {
-                        // NUMERIC and narrow, not the phone's named style:
-                        // "5m" fits beside a name in a sidebar where
-                        // "5 minutes ago" wraps to two lines and shoves
-                        // the title into an ellipsis. The Mac's choice,
-                        // for the Mac's reason.
-                        Text(date, format: .relative(presentation: .numeric, unitsStyle: .narrow))
+                        // COMPACT: an abbreviated weekday ("Tue") fits
+                        // beside a name in a sidebar where a whole one
+                        // wraps and shoves the title into an ellipsis.
+                        // The Mac's choice, for the Mac's reason.
+                        ChatRowTimeText(date: date, compact: true)
                             .font(.caption)
                             .foregroundStyle(.tertiary)
                             .lineLimit(1)
@@ -1094,6 +1094,17 @@ struct ChatRowView: View {
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                     Spacer(minLength: 0)
+                    // The "@" mark, as on the phone's row (i13): the
+                    // sidebar showed the count alone.
+                    if chat.hasUnreadMention {
+                        Text(verbatim: "@")
+                            .font(.caption2.bold())
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 5)
+                            .padding(.vertical, 1)
+                            .background(.tint, in: Capsule())
+                            .accessibilityLabel(Text("Mentions you"))
+                    }
                     if chat.unreadCount > 0 {
                         Text("\(chat.unreadCount)")
                             .font(.caption2.weight(.semibold).monospacedDigit())
@@ -1105,6 +1116,7 @@ struct ChatRowView: View {
                     }
                 }
             }
+            .separatorStartsHere()
         }
         .padding(.vertical, 3)
         .accessibilityElement(children: .combine)

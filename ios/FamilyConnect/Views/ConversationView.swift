@@ -2760,8 +2760,10 @@ struct ConversationView: View {
             .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
             if case .hint = line {
-                Button("Dismiss") { voiceHint = nil }
-                    .font(.caption)
+                Button { voiceHint = nil } label: {
+                    Text("Dismiss").minimumTapTarget()
+                }
+                .font(.caption)
             }
         }
         .padding(.horizontal, 12)
@@ -3103,26 +3105,34 @@ struct ConversationView: View {
                    composerNotice == AudioRecorder.message(for: .microphoneDenied)
                     || composerNotice == AttachmentExport.Outcome.photosDenied.message,
                    let settings = URL(string: UIApplication.openSettingsURLString) {
-                    Button("Open Settings") {
+                    Button {
                         UIApplication.shared.open(settings)
+                    } label: {
+                        Text("Open Settings").minimumTapTarget()
                     }
                     .font(.caption)
                 }
-                Button("Dismiss") {
+                Button {
                     composerNotice = nil
                     noticeOpensSettings = false
+                } label: {
+                    Text("Dismiss").minimumTapTarget()
                 }
                 .font(.caption)
             } else if case .failed = mediaState {
-                Button("Dismiss") { mediaState = .idle }
-                    .font(.caption)
+                Button { mediaState = .idle } label: {
+                    Text("Dismiss").minimumTapTarget()
+                }
+                .font(.caption)
             } else if mediaState == .preparing, !preparations.isEmpty {
                 // The way out of a transcode: a long clip picked by mistake
                 // should not have to be encoded to the end to be got rid of.
                 // (Not on a location fix, which says "Preparing…" too and
                 // has its own timeout — there is no preparation to stop.)
-                Button("Cancel") { cancelPreparations() }
-                    .font(.caption)
+                Button { cancelPreparations() } label: {
+                    Text("Cancel").minimumTapTarget()
+                }
+                .font(.caption)
             }
         }
         .padding(.horizontal, 12)
@@ -3632,9 +3642,7 @@ struct ConversationView: View {
                 if let localID = reactionPickerID,
                    let message = messages.first(where: { $0.localID == localID }),
                    let anchor = anchors[localID] {
-                    Color.black.opacity(0.2)
-                        .ignoresSafeArea()
-                        .onTapGesture { dismissReactionPicker() }
+                    MenuScrim(anchor: anchor) { dismissReactionPicker() }
                         .transition(.opacity)
 
                     let rect = proxy[anchor]
