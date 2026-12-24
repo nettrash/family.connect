@@ -96,8 +96,9 @@ YYYY-MM-DD          v1.4.0
                     "No messages yet"; and a picture that will not load
                     says so and can be tried again. On Android, Back
                     during a call puts the app in the background, a camera
-                    capture survives rotation, and Settings dialogs stay
-                    open until their request ends. On the Mac, Remove from
+                    capture survives rotation, a message's long-press menu
+                    stays on the screen, and Settings dialogs stay open
+                    until their request ends. On the Mac, Remove from
                     Family asks first, Family is a window, New Chat is ⌘N
                     and the Board ⇧⌘B. Windows shows Connecting… instead
                     of a blank window at launch and reaches more of its
