@@ -508,8 +508,8 @@ class ChatViewModelTest {
         // Same emoji order as the chips (first seen), names in reaction
         // order within each emoji.
         assertThat(details).containsExactly(
-            ReactionDetail(emoji = "❤️", names = listOf("Anna", "Cleo")),
-            ReactionDetail(emoji = "👍", names = listOf("Ben")),
+            ReactionDetail(emoji = "❤️", names = listOf("Anna", "Cleo"), userIds = listOf(11L, 13L)),
+            ReactionDetail(emoji = "👍", names = listOf("Ben"), userIds = listOf(12L)),
         ).inOrder()
     }
 
@@ -528,7 +528,7 @@ class ChatViewModelTest {
         // "You" replaces my roster name and leads its group; the others
         // keep their order.
         assertThat(details).containsExactly(
-            ReactionDetail(emoji = "😂", names = listOf("You", "Anna", "Ben")),
+            ReactionDetail(emoji = "😂", names = listOf("You", "Anna", "Ben"), userIds = listOf(ME, 11L, 12L)),
         )
     }
 
@@ -547,24 +547,39 @@ class ChatViewModelTest {
         )
 
         assertThat(details).containsExactly(
-            ReactionDetail(emoji = "❤️", names = listOf("Anna", "Ben")),
-            ReactionDetail(emoji = "👍", names = listOf("You", "Cleo")),
-            ReactionDetail(emoji = "😮", names = listOf("Dan")),
+            ReactionDetail(emoji = "❤️", names = listOf("Anna", "Ben"), userIds = listOf(11L, 12L)),
+            ReactionDetail(emoji = "👍", names = listOf("You", "Cleo"), userIds = listOf(ME, 13L)),
+            ReactionDetail(emoji = "😮", names = listOf("Dan"), userIds = listOf(14L)),
         ).inOrder()
     }
 
     @Test
-    fun reactionDetailsFallBackToMemberIdForUnknownReactors() {
+    fun reactionDetailsCallSomebodyWhoHasLeftSomeone() {
         val details = buildReactionDetails(
             reactions = listOf(ReactionDto(99L, "❤️")),
             names = emptyMap(), // roster does not know user 99
             myUserId = ME,
         )
 
-        // Same fallback the sender-name label uses.
+        // Same fallback the sender-name label, quotes and typing use
+        // (#258, a16) — not "Member 99".
         assertThat(details).containsExactly(
-            ReactionDetail(emoji = "❤️", names = listOf("Member 99")),
+            ReactionDetail(emoji = "❤️", names = listOf("Someone"), userIds = listOf(99L)),
         )
+    }
+
+    @Test
+    fun reactionDetailsKeepTwoPeopleWhoHaveLeftApart() {
+        val details = buildReactionDetails(
+            reactions = listOf(ReactionDto(98L, "❤️"), ReactionDto(99L, "❤️")),
+            names = emptyMap(),
+            myUserId = ME,
+        )
+
+        // Both read "Someone"; the ids still tell them apart, so each keeps
+        // their own face (#258, a16).
+        assertThat(details.single().names).containsExactly("Someone", "Someone").inOrder()
+        assertThat(details.single().userIds).containsExactly(98L, 99L).inOrder()
     }
 
     @Test

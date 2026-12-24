@@ -360,7 +360,6 @@
     <string name="s_read">Прочитано</string>
     <string name="s_you">Ты</string>
     <string name="s_someone">Кто-то</string>
-    <string name="s_member_n">Участник %1$d</string>
     <string name="s_written_by">Автор: %1$s</string>
     <string name="s_new_note">Новая заметка</string>
     <string name="s_note_from">Заметка от %1$s: %2$s</string>

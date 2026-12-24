@@ -327,7 +327,6 @@
     <string name="s_read">既読</string>
     <string name="s_you">あなた</string>
     <string name="s_someone">だれか</string>
-    <string name="s_member_n">メンバー %1$d</string>
     <string name="s_written_by">書いた人: %1$s</string>
     <string name="s_new_note">新しいメモ</string>
     <string name="s_note_from">%1$sのメモ: %2$s</string>

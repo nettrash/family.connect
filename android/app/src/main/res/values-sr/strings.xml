@@ -327,7 +327,6 @@
     <string name="s_read">Прочитано</string>
     <string name="s_you">Ти</string>
     <string name="s_someone">Неко</string>
-    <string name="s_member_n">Члан %1$d</string>
     <string name="s_written_by">Аутор: %1$s</string>
     <string name="s_new_note">Нова белешка</string>
     <string name="s_note_from">Белешка од %1$s: %2$s</string>

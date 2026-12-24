@@ -68,6 +68,7 @@ import androidx.compose.material.icons.filled.MicOff
 import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material.icons.filled.VideocamOff
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
+import androidx.compose.material.icons.automirrored.outlined.VolumeUp
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
@@ -88,6 +89,11 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -607,21 +613,25 @@ private fun ActiveControls(
             size = buttonSize,
             onClick = onHangUp,
         )
+        // A switch, not an action: its label never changes, so on or off
+        // was only the colour (a18). TalkBack now hears the state, and the
+        // icon fills when it is on.
         RoundButton(
-            icon = Icons.AutoMirrored.Filled.VolumeUp,
+            icon = if (isSpeaker) Icons.AutoMirrored.Filled.VolumeUp else Icons.AutoMirrored.Outlined.VolumeUp,
             label = stringResource(R.string.s_speaker),
             container = if (isSpeaker) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
             content = if (isSpeaker) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.weight(1f),
             labelColor = captionColor,
             size = buttonSize,
+            isOn = isSpeaker,
             onClick = onToggleSpeaker,
         )
     }
 }
 
 @Composable
-private fun RoundButton(
+internal fun RoundButton(
     icon: ImageVector,
     label: String,
     container: Color,
@@ -631,6 +641,12 @@ private fun RoundButton(
     /** The caption under the disc — Unspecified (onSurface) on the ground, white over video. */
     labelColor: Color = Color.Unspecified,
     size: Int = 72,
+    /**
+     * Set for a disc that is a switch whose label stays the same (Speaker):
+     * TalkBack then reads it as a switch, on or off (a18). Null for an
+     * action, whose label already says what it does (Mute / Unmute).
+     */
+    isOn: Boolean? = null,
     onClick: () -> Unit,
 ) {
     Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
@@ -642,7 +658,18 @@ private fun RoundButton(
         ) {
             FilledIconButton(
                 onClick = onClick,
-                modifier = Modifier.size(size.dp),
+                modifier = Modifier
+                    .size(size.dp)
+                    .then(
+                        if (isOn == null) {
+                            Modifier
+                        } else {
+                            Modifier.semantics {
+                                role = Role.Switch
+                                toggleableState = ToggleableState(isOn)
+                            }
+                        },
+                    ),
                 colors = IconButtonDefaults.filledIconButtonColors(
                     containerColor = container,
                     contentColor = content,

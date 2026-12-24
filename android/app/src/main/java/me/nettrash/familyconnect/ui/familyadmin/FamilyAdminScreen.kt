@@ -15,6 +15,7 @@
 package me.nettrash.familyconnect.ui.familyadmin
 
 import android.content.ClipData
+import android.os.Build
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
@@ -354,7 +355,11 @@ fun FamilyAdminScreen(
                                     clipboard.setClipEntry(
                                         ClipData.newPlainText(inviteLabel, code).toClipEntry(),
                                     )
-                                    snackbarHostState.showSnackbar(copiedMessage)
+                                    // Android 13+ confirms a copy itself;
+                                    // ours as well said it twice (a25).
+                                    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+                                        snackbarHostState.showSnackbar(copiedMessage)
+                                    }
                                 }
                             },
                             enabled = state.inviteCode != null,

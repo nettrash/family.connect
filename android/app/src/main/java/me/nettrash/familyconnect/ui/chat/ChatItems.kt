@@ -90,6 +90,12 @@ data class ReactionDetail(
     val emoji: String,
     /** Reaction order, except my own entry renders as "You" and leads. */
     val names: List<String>,
+    /**
+     * Who each of [names] is, in the same order: the row's avatar is keyed
+     * by this, never by a name. Two people who have left the family are
+     * both "Someone", and two members may share a name (#258, a16).
+     */
+    val userIds: List<Long>,
 )
 
 /**
@@ -97,8 +103,9 @@ data class ReactionDetail(
  * who-reacted popup (chip long-press). Emojis appear in FIRST-SEEN order
  * — the same order buildReactionChips renders the chips — and within an
  * emoji names keep reaction order, except my own entry, which shows as
- * "You" and moves to the front. Unknown user ids fall back to
- * "Member <id>", matching the sender-name fallback in the bubble.
+ * "You" and moves to the front. A user id the roster does not know —
+ * somebody who has left — falls back to "Someone", as the bubble's sender
+ * name, quotes and typing do (#258, a16).
  */
 fun buildReactionDetails(
     reactions: List<ReactionDto>,
@@ -111,7 +118,7 @@ fun buildReactionDetails(
      * keep the pure tests pinning the ordering rules unchanged.
      */
     youLabel: String = "You",
-    memberFallback: (Long) -> String = { "Member $it" },
+    memberFallback: (Long) -> String = { "Someone" },
     /**
      * Everybody the reader has blocked. A chip keeps its COUNT and drops
      * the blocked reactor from this list: integers are not presence, and a
@@ -122,20 +129,22 @@ fun buildReactionDetails(
     blockedUserIds: Set<Long> = emptySet(),
 ): List<ReactionDetail> {
     if (reactions.isEmpty()) return emptyList()
-    val othersByEmoji = LinkedHashMap<String, MutableList<String>>()
+    val othersByEmoji = LinkedHashMap<String, MutableList<Long>>()
     val mine = HashSet<String>()
     for (reaction in reactions) {
         val others = othersByEmoji.getOrPut(reaction.emoji) { mutableListOf() }
         if (reaction.userId == myUserId) {
             mine += reaction.emoji
         } else if (!BlockedMessageRule.isHidden(reaction.userId, myUserId, blockedUserIds)) {
-            others += names[reaction.userId] ?: memberFallback(reaction.userId)
+            others += reaction.userId
         }
     }
     return othersByEmoji.map { (emoji, others) ->
+        val otherNames = others.map { names[it] ?: memberFallback(it) }
         ReactionDetail(
             emoji = emoji,
-            names = if (emoji in mine) listOf(youLabel) + others else others,
+            names = if (emoji in mine) listOf(youLabel) + otherNames else otherNames,
+            userIds = if (emoji in mine) listOf(myUserId) + others else others,
         )
     }
 }

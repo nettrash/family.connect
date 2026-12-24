@@ -755,13 +755,30 @@ fun ChatScreen(
             if (isVideo) captureVideo.launch(uri) else takePicture.launch(uri)
         }
     }
+    // A permission Android will not ask for again (a19): after the second
+    // refusal every tap was answered by the system at once, and a toast was
+    // all anybody saw. Refused for good, the same line comes in a dialog with
+    // Open settings, the way voice and round-video recording already offer
+    // it. Android tells "for good" apart only after an answer: no rationale
+    // to show for any of the permissions asked (the microphone's rule below).
+    var refusedForGood by rememberSaveable { mutableStateOf<Int?>(null) }
+    val refused: (Int, Array<String>) -> Unit = { message, permissions ->
+        val activity = context.findActivity()
+        val forGood = activity != null &&
+            permissions.none { ActivityCompat.shouldShowRequestPermissionRationale(activity, it) }
+        if (forGood) {
+            refusedForGood = message
+        } else {
+            Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+        }
+    }
     val capturePermission = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission(),
     ) { granted ->
         if (granted) {
             launchCapture(pendingCaptureIsVideo)
         } else {
-            Toast.makeText(context, R.string.e_camera_permission, Toast.LENGTH_LONG).show()
+            refused(R.string.e_camera_permission, arrayOf(Manifest.permission.CAMERA))
         }
     }
     val startCapture: (Boolean) -> Unit = { isVideo ->
@@ -923,7 +940,7 @@ fun ChatScreen(
         if (granted) {
             placeCall(false)
         } else {
-            Toast.makeText(context, R.string.e_microphone_permission, Toast.LENGTH_LONG).show()
+            refused(R.string.e_microphone_permission, arrayOf(Manifest.permission.RECORD_AUDIO))
         }
     }
     val startCall: () -> Unit = {
@@ -937,12 +954,14 @@ fun ChatScreen(
         ActivityResultContracts.RequestMultiplePermissions(),
     ) { grants ->
         if (grants[Manifest.permission.RECORD_AUDIO] == true) {
+            // A toast still, refused for good or not: the call is placed,
+            // camera off, and its screen is about to cover this one.
             if (grants[Manifest.permission.CAMERA] != true) {
                 Toast.makeText(context, R.string.e_camera_permission, Toast.LENGTH_LONG).show()
             }
             placeCall(true)
         } else {
-            Toast.makeText(context, R.string.e_microphone_permission, Toast.LENGTH_LONG).show()
+            refused(R.string.e_microphone_permission, arrayOf(Manifest.permission.RECORD_AUDIO))
         }
     }
     val startVideoCall: () -> Unit = {
@@ -974,7 +993,7 @@ fun ChatScreen(
         if (grants.values.any { it }) {
             viewModel.shareLocation()
         } else {
-            Toast.makeText(context, R.string.e_location_permission, Toast.LENGTH_LONG).show()
+            refused(R.string.e_location_permission, LocationProvider.PERMISSIONS)
         }
     }
     val shareLocation: () -> Unit = {
@@ -2381,6 +2400,26 @@ fun ChatScreen(
             facts = ask.facts,
             onAgree = viewModel.transcripts::agreed,
             onDismiss = viewModel.transcripts::dismissed,
+        )
+    }
+
+    refusedForGood?.let { message ->
+        AlertDialog(
+            onDismissRequest = { refusedForGood = null },
+            text = { Text(stringResource(message)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    refusedForGood = null
+                    openAppSettings()
+                }) {
+                    Text(stringResource(R.string.s_open_settings))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { refusedForGood = null }) {
+                    Text(stringResource(R.string.s_not_now))
+                }
+            },
         )
     }
 
@@ -3853,7 +3892,9 @@ internal fun MessageBubble(
                 // run rather than in a gutter beside every bubble: the
                 // thread's layout — and the run-corner geometry above —
                 // stays exactly as it was. Same choice as iOS.
-                val senderName = item.senderName ?: stringResource(R.string.s_member_n, entity.senderId)
+                // "Someone" for a sender who has left, as quotes and typing
+                // say, rather than "Member 1234" (#258, a16).
+                val senderName = item.senderName ?: stringResource(R.string.s_someone)
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.padding(start = 4.dp, bottom = 2.dp),
@@ -4177,9 +4218,6 @@ private fun ReactionChipsRow(
     // Resolved lazily when the list opens — no per-frame decode of the
     // row's reactionsJson for every visible bubble.
     var details by remember { mutableStateOf<List<ReactionDetail>?>(null) }
-    // Reactor display name → user id, captured alongside details so each
-    // popup row can lead with that reactor's Avatar (hue keyed by id).
-    var reactorIds by remember { mutableStateOf<Map<String, Long>>(emptyMap()) }
     // Window-x of the row and of each chip, deliberately NOT snapshot
     // state: written on every placement, read only inside the long-press
     // handler, so scroll churn never invalidates composition. Feeds the
@@ -4194,21 +4232,11 @@ private fun ReactionChipsRow(
     // composable contexts. The same strings feed buildReactionDetails so
     // the popup rows and the avatar lookup agree on the labels.
     val youLabel = stringResource(R.string.s_you)
-    val memberTemplate = stringResource(R.string.s_member_n)
+    val someoneLabel = stringResource(R.string.s_someone)
     // Opening the list: decode the reactions once, resolve the names,
     // and point the menu at the chip that was pressed.
     val openDetails: (String) -> Unit = { emoji ->
         val reactions = ReactionsCodec.decode(item.entity.reactionsJson)
-        reactorIds = buildMap {
-            for (reaction in reactions) {
-                val name = if (reaction.userId == myUserId) {
-                    youLabel
-                } else {
-                    memberNames[reaction.userId] ?: memberTemplate.format(reaction.userId)
-                }
-                if (name !in this) put(name, reaction.userId)
-            }
-        }
         menuOffsetX = with(density) {
             ((chipLefts[emoji] ?: rowLeft[0]) - rowLeft[0]).toDp()
         }
@@ -4217,7 +4245,7 @@ private fun ReactionChipsRow(
             names = memberNames,
             myUserId = myUserId ?: -1L,
             youLabel = youLabel,
-            memberFallback = { memberTemplate.format(it) },
+            memberFallback = { someoneLabel },
             blockedUserIds = blockedUserIds,
         )
     }
@@ -4307,13 +4335,14 @@ private fun ReactionChipsRow(
                         .padding(horizontal = 16.dp, vertical = 6.dp),
                 ) {
                     // The row aggregates one emoji's reactors; its avatar is
-                    // the first (my "You" entry resolves to my real name so
-                    // the initials stay mine).
+                    // the first, found by id rather than by name (my "You"
+                    // entry resolves to my real name so the initials stay
+                    // mine).
                     val leadName = detail.names.firstOrNull() ?: "?"
-                    val leadId = reactorIds[leadName] ?: 0L
+                    val leadId = detail.userIds.firstOrNull() ?: 0L
                     Avatar(
-                        name = if (leadName == youLabel) {
-                            myUserId?.let { memberNames[it] } ?: leadName
+                        name = if (leadId == myUserId) {
+                            memberNames[leadId] ?: leadName
                         } else {
                             leadName
                         },

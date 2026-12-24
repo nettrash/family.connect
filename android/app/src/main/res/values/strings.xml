@@ -452,7 +452,6 @@
     <string name="s_read">Read</string>
     <string name="s_you">You</string>
     <string name="s_someone">Someone</string>
-    <string name="s_member_n">Member %1$d</string>
     <string name="s_written_by">Written by %1$s</string>
     <string name="s_new_note">New note</string>
     <string name="s_note_from">Note from %1$s: %2$s</string>
