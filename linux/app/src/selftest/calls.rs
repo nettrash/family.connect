@@ -49,6 +49,7 @@ use fc_core::text::string_catalog::StringCatalog;
 use fc_logic::calls::CallStage;
 use fc_logic::live_connection::Link;
 use fc_logic::notifications::Toast;
+use gst::prelude::*;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
@@ -71,6 +72,7 @@ const DIRECT_CHAT: i64 = 9001;
 /// suppression, a tone would not).
 const AUDIO_SOURCE: &str = "audiotestsrc is-live=true wave=ticks";
 const AUDIO_SINK: &str = "fakesink sync=true";
+const TONE_SINK: &str = "fakesink name=call-tone-output sync=true enable-last-sample=true";
 /// Alice's camera sends MJPEG, as many a `v4l2src` does: the call's camera path decodes it.
 const ALICE_CAMERA: &str = "videotestsrc is-live=true pattern=ball \
     ! video/x-raw,width=640,height=480,framerate=30/1 ! jpegenc";
@@ -471,6 +473,7 @@ fn route(from: i64, frame: &str) -> Vec<(To, String)> {
 #[derive(Default)]
 struct Relay {
     stop: Cell<bool>,
+    hold_ringback: Cell<bool>,
     /// "alice call_offer <id>", "bob call_end hangup <id>", … — what went across, in order.
     carried: RefCell<Vec<String>>,
 }
@@ -517,7 +520,8 @@ impl Relay {
             }
             for (destination, out) in routed {
                 match destination {
-                    To::Sender => from.send_frame(&out),
+                    To::Sender if !self.hold_ringback.get() => from.send_frame(&out),
+                    To::Sender => {}
                     To::Other => to.send_frame(&out),
                 }
             }
@@ -1034,12 +1038,12 @@ async fn director(h: &Harness) {
     let camera_before = shell.camera.get();
     shell.camera.install(camera.clone());
     shell.settings.set_string(keys::VIDEO_CAMERA, CAMERA_ID);
-    calls::use_devices(
+    let media = calls::use_devices(
         &shell,
         CallDevices {
             microphone: AUDIO_SOURCE.into(),
             speaker: AUDIO_SINK.into(),
-            ringer: AUDIO_SINK.into(),
+            ringer: TONE_SINK.into(),
             video_sink: "gtk4paintablesink".into(),
             camera: None,
         },
@@ -1137,6 +1141,15 @@ async fn director(h: &Harness) {
         declined(&director, world_a).await;
         video_call(&director, world_b, &camera).await;
         escape_declines(&director, world_b).await;
+        interruption_call(
+            &director,
+            world_a,
+            &alice_server,
+            &bob_server,
+            &relay,
+            &media,
+        )
+        .await;
         quit_in_a_call(&director, world_a, &bob, &relay).await;
     }
 
@@ -1166,6 +1179,94 @@ async fn director(h: &Harness) {
     );
     shell.camera.install(camera_before);
     installed.restore(&shell);
+}
+
+/// Fail an established call, then place another through the app's ordinary media path.
+async fn interruption_call(
+    d: &Director<'_>,
+    world: World,
+    alice_server: &FakeServer,
+    bob_server: &FakeServer,
+    relay: &Relay,
+    media: &calls::GstCallMedia,
+) {
+    let h = d.h;
+    calls::place(&d.shell, DIRECT_CHAT, world.bob, false);
+    let incoming = d.wait_bob(WAIT, |side| side.at(CallStage::Incoming)).await;
+    d.line.tell(json!({"do": "press", "disc": "accept"}));
+    let established = incoming
+        && d.wait_both(CALL_UP, |side| {
+            side.at(CallStage::Talking) && side.counts.audio_rtp_in > 10
+        })
+        .await;
+    h.check(
+        "interruption_call_established",
+        established,
+        "audio RTP on both peers",
+    );
+    let Some(call_id) = d.alice().call_id.filter(|_| established) else {
+        return;
+    };
+
+    let failed = json!({"type": "call_end", "call_id": call_id, "reason": "failed"}).to_string();
+    let failed_at = Instant::now();
+    alice_server.send_frame(&failed);
+    bob_server.send_frame(&failed);
+
+    let sample_at_sink = || {
+        let cue = media.interruption_pipeline()?;
+        if cue.current_state() != gst::State::Playing {
+            return None;
+        }
+        // A last sample comes from the running sink, after appsrc and audio conversion.
+        let sink = cue.by_name("call-tone-output")?;
+        let sample = sink.property::<Option<gst::Sample>>("last-sample")?;
+        let buffer = sample.buffer()?;
+        let duration = buffer.duration()?;
+        let data = buffer.map_readable().ok()?;
+        data.as_slice()
+            .iter()
+            .any(|&byte| byte != 0)
+            .then_some((cue, duration))
+    };
+    h.wait_until(Duration::from_millis(530), || sample_at_sink().is_some())
+        .await;
+    let observed = sample_at_sink();
+    h.check(
+        "interruption_audio_reaches_sink",
+        observed.is_some(),
+        "nonzero PCM reached the synchronized sink of the playing interruption pipeline",
+    );
+    if let Some((cue, duration)) = observed {
+        // Ringback can also replace the cue. Hold that frame so the caller must cancel from
+        // Inner::open while opening its new microphone pipeline.
+        relay.hold_ringback.set(true);
+        calls::place(&d.shell, DIRECT_CHAT, world.bob, false);
+        let opened = h
+            .wait_until(Duration::from_millis(530), || media.pipeline().is_some())
+            .await;
+        let elapsed = failed_at.elapsed();
+        let dialling = d.alice().at(CallStage::Dialling);
+        let stopped = cue.current_state() == gst::State::Null;
+        let cleared = media.interruption_pipeline().is_none();
+        relay.hold_ringback.set(false);
+        h.check(
+            "new_call_stops_interruption_audio",
+            opened && dialling && stopped && cleared && elapsed < Duration::from_nanos(duration.nseconds()),
+            format!("new microphone {opened}, dialling {dialling}, old pipeline NULL {stopped}, cue cleared {cleared}, observed after {} ms of {} ms", elapsed.as_millis(), duration.mseconds()),
+        );
+
+        // Cancel using the usual path once the replacement offer has reached its peer.
+        d.wait_bob(WAIT, |side| side.at(CallStage::Incoming)).await;
+        d.press(Role::HangUp).await;
+    } else {
+        h.check(
+            "new_call_stops_interruption_audio",
+            false,
+            "no playing cue to cancel",
+        );
+    }
+    d.settle("interruption_calls_settled").await;
 }
 
 /// Alice calls Bob (voice); Bob answers from his notification's action; mute; Bob hangs up.

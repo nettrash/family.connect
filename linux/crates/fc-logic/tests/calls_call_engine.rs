@@ -987,3 +987,112 @@ fn a_refusal_is_named_and_said() {
         "0:00"
     );
 }
+
+fn established_call(video: bool) -> Rig {
+    let rig = Rig::build();
+    rig.place(42, 9, video);
+    rig.hear(answer("call-1", "v=answer"));
+    rig.up();
+    assert_eq!(rig.call().stage, CallStage::Talking);
+    rig
+}
+
+fn interruption_count(rig: &Rig) -> usize {
+    rig.media
+        .log()
+        .iter()
+        .filter(|action| action.as_str() == "interruption cue")
+        .count()
+}
+
+#[test]
+fn established_local_failure_plays_once_with_the_existing_end_frame() {
+    let rig = established_call(false);
+    rig.media.fails_on_close.set(true);
+
+    rig.die();
+    rig.die();
+    rig.hear(end("call-1", "failed"));
+    rig.hear(end("call-1", "hangup"));
+
+    assert_eq!(interruption_count(&rig), 1);
+    assert_eq!(rig.types(), ["call_offer", "call_end"]);
+    assert_eq!(rig.last_reason().as_deref(), Some("failed"));
+}
+
+#[test]
+fn received_failure_plays_once_without_sending_anything() {
+    let rig = established_call(false);
+    rig.hear(end("stale", "failed"));
+    assert_eq!(interruption_count(&rig), 0);
+
+    rig.hear(end("call-1", "failed"));
+    rig.hear(refusal("peer_unreachable", "nobody", "call-1"));
+    rig.die();
+    rig.hear(end("call-1", "failed"));
+
+    assert_eq!(interruption_count(&rig), 1);
+    assert_eq!(rig.types(), ["call_offer"]);
+}
+
+#[test]
+fn either_hangup_winning_the_race_keeps_later_failures_silent() {
+    for local in [false, true] {
+        let rig = established_call(false);
+        if local {
+            rig.end();
+        } else {
+            rig.hear(end("call-1", "hangup"));
+        }
+        rig.die();
+        rig.hear(end("call-1", "failed"));
+        rig.hear(refusal("peer_unreachable", "nobody", "call-1"));
+
+        assert_eq!(interruption_count(&rig), 0);
+        if local {
+            assert_eq!(rig.types(), ["call_offer", "call_end"]);
+            assert_eq!(rig.last_reason().as_deref(), Some("hangup"));
+        } else {
+            assert_eq!(rig.types(), ["call_offer"]);
+        }
+    }
+}
+
+#[test]
+fn failed_setup_and_video_calls_have_no_interruption_cue() {
+    for remote in [false, true] {
+        for video in [false, true] {
+            let rig = if video {
+                established_call(true)
+            } else {
+                let rig = Rig::build();
+                rig.place(42, 9, false);
+                rig.hear(answer("call-1", "v=answer"));
+                assert_eq!(rig.call().stage, CallStage::Connecting);
+                rig
+            };
+            if remote {
+                rig.hear(end("call-1", "failed"));
+            } else {
+                rig.die();
+            }
+            assert_eq!(interruption_count(&rig), 0);
+        }
+    }
+}
+
+#[test]
+fn reconnection_and_stale_failure_leave_the_next_call_alone() {
+    let rig = established_call(false);
+    rig.up();
+    assert_eq!(rig.call().stage, CallStage::Talking);
+    assert_eq!(interruption_count(&rig), 0);
+
+    rig.hear(end("call-1", "failed"));
+    rig.place(42, 9, false);
+    rig.hear(end("call-1", "failed"));
+
+    assert_eq!(interruption_count(&rig), 1);
+    assert_eq!(rig.call().call_id, "call-2");
+    assert_eq!(rig.call().stage, CallStage::Dialling);
+}

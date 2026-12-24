@@ -363,6 +363,12 @@ impl GstCallMedia {
         self.inner.ringer.tone()
     }
 
+    /// The interruption output, for the GTK self-test to inspect at the sink.
+    #[allow(dead_code, reason = "the GTK self-test's")]
+    pub fn interruption_pipeline(&self) -> Option<gst::Pipeline> {
+        self.inner.ringer.interruption_pipeline()
+    }
+
     /// The current call's pipeline — for the self-test's and the harness's eyes only (its state,
     /// a weak reference that proves it was freed).
     #[allow(dead_code, reason = "tools/call-interop's")]
@@ -460,11 +466,25 @@ impl CallMedia for GstCallMedia {
     }
 
     fn stop_ringing(&self) {
-        self.inner.ringer.stop();
+        self.inner.ringer.stop_ringing();
     }
 
     fn close(&self) {
-        self.inner.ringer.stop();
+        self.inner.ringer.stop_ringing();
+        self.inner.release();
+    }
+
+    fn close_interrupted(&self) {
+        let device = self
+            .inner
+            .call
+            .borrow()
+            .as_ref()
+            .and_then(|call| pulse_sink(call.pipeline.upcast_ref()))
+            .and_then(|sink| sink.property::<Option<String>>("current-device"))
+            .filter(|name| !name.is_empty());
+        // Open the phone-role stream with the selected output before releasing call media.
+        self.inner.ringer.interrupt(device.as_deref());
         self.inner.release();
     }
 
@@ -504,6 +524,8 @@ impl Inner {
     }
 
     async fn open(self: Rc<Self>, video: bool) -> MediaGrant {
+        // Incoming calls already replaced the cue when they rang. Preserve their ring on answer.
+        self.ringer.stop_interruption();
         self.release();
         let serial = next_serial();
         let closing = Cancel::new();
@@ -1180,6 +1202,15 @@ fn launch_camera(description: &str) -> Option<CameraFeed> {
     Some(CameraFeed {
         source: source.upcast(),
         keep: Box::new(()),
+    })
+}
+
+/// The playback stream whose current device PulseAudio (including PipeWire Pulse) can report.
+pub(super) fn pulse_sink(bin: &gst::Bin) -> Option<gst::Element> {
+    bin.iterate_recurse().into_iter().flatten().find(|element| {
+        element
+            .factory()
+            .is_some_and(|factory| factory.name() == "pulsesink")
     })
 }
 
