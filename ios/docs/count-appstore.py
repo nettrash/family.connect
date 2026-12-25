@@ -38,6 +38,7 @@ STAND_INS = {
 FIELDS = [
     ("Subtitle", 30),
     ("Promotional Text", 170),
+    ("What's New in 1.4", 4000),
     ("What's New in 1.3", 4000),
     ("What's New in 1.2", 4000),
     ("What's New in 1.1", 4000),
@@ -50,6 +51,7 @@ FIELDS = [
     ("What to Test", 4000),
     ("macOS Subtitle", 30),
     ("macOS Promotional Text", 170),
+    ("macOS What's New in 1.4", 4000),
     ("macOS What's New in 1.3", 4000),
     ("macOS What's New in 1.2", 4000),
     ("macOS What's New in 1.1", 4000),

@@ -1015,6 +1015,12 @@ ring_timeout_secs = 45
 # # api_key / api_version may be given here too; omitted, they come from
 # # [ai]. Changing the deployment later re-embeds each family's facts the
 # # next time they are used.
+# #
+# # The consent screen names only [ai] processor, and says the family's
+# # facts are sent to it. An embeddings endpoint run by somebody else — a
+# # different company, or your own GPU host — must be covered by what
+# # processor says, e.g. "Microsoft — Azure OpenAI, and this server's own
+# # embeddings host".
 # [ai.embeddings]
 # deployment = "YOUR-EMBEDDINGS-DEPLOYMENT"
 # model = "text-embedding-3-small"

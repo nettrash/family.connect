@@ -30,6 +30,7 @@ GVariant target), and `date_culture` (a seam for CultureInfo/TimeZoneInfo: the s
 3. **No top-bar icon: closing the window QUITS** (the design's default; Settings says why).
 4. **Release: HELD** until the client is ready — `release-linux.yml` skips a tag unless
    `linux/packaging/release-ready` exists (added in the commit that finishes the client).
+   **Released since 1.4** (nettrash, 2026-12-22): the file is present.
 5. "Top Bar" as the settings group's name, and the app crate's dependencies of shell-design
    Appendix B with D-Bus through gio — decided by me as the design proposed (he left them to me).
 6. Still open for him: the support/privacy pages behind the `.deb`'s Homepage, and the AppStream

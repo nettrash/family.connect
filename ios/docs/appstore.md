@@ -1,11 +1,11 @@
 # App Store Connect — Family Connect
 
-Every text the App Store listing needs, written against the shipped feature set — 1.3 since
-2026-11-04 — and checked
+Every text the App Store listing needs, written against the shipped feature set — 1.4 since
+2026-12-22 — and checked
 line by line against the code. Fill every `[PLACEHOLDER]` before submission — they mark the demo
 accounts and support address, which live on the server and not in this repository.
 
-**1.3 goes out on three platforms: iPhone, iPad and Mac.** iPhone and iPad share this listing
+**1.4 goes out on three platforms: iPhone, iPad and Mac.** iPhone and iPad share this listing
 and one binary — the iPad screenshots ARE uploaded (the earlier decision to hold iPad was
 reversed, see the checklist) — and the Mac ships from the same target and bundle id with its own
 copy, screenshots and review notes in the macOS section at the end. Nothing in the iOS listing
@@ -52,7 +52,39 @@ at 75 characters, and the 25 freed are better spent on terms the listing carries
 
 A private messenger for one family. Messages, photos, voice notes and calls. Start on our server, move to your own whenever you like. No ads, no analytics, no tracking.
 
+## What's New in 1.4 (2026/4000 chars)
+
+YOUR FAMILY'S OWN ASSISTANT. Where your server offers it, the family's owner can now give the assistant instructions — its tone, what it is for, what it should not do — in Settings, under Manage Family, and every member can read them. The family can also keep facts for it to know. They are off until the owner turns on Use the family's facts, and the owner chooses who may add them. Family Facts lists each one with who added it and when; add one there, or with Add to Family Facts on a message of your own. Whoever added a fact, or the owner, can remove it.
+
+SAVE ANY ATTACHMENT. Every photo, video, recording and file can now be saved, from the viewer or the message's menu: Save to Photos for a photo or a video, Save to Files for anything. A file keeps its name, and anything else is named by its kind and when it was sent.
+
+REACTIONS. Choosing a reaction now has a search, by the emoji's names in every language the app speaks. The quick row adds the emoji you used last and up to three you use most, counted on your device.
+
+SHORTCUTS. The Shortcuts app now has Send a Message and Send an Attachment, to a member or the family chat, so a shortcut can send on a schedule. A send that fails shows in the chat with Retry.
+
+COPY IMAGE. In the photo viewer, Copy Image copies a received photo without downloading it again.
+
+WHEN A CALL DROPS. A voice call that drops, rather than one somebody ends, now plays three short falling notes once, so you hear that the call is gone even when you are not looking at the screen.
+
+SCREENS THAT SAY WHAT HAPPENED. A refused edit, block, report, vote or reaction now says why, in your language, and keeps what you typed. A board note that fails to save keeps its text, a reply in a thread that fails can be retried, and a chat or a board that could not be read says so, with Retry, instead of looking empty. With VoiceOver, a message's menu can now be reached. On iPad, a right-click with a trackpad opens a message's menu, and a message you long-press stays bright while the rest dims.
+
+*Per-platform in App Store Connect, so the Mac has its own further down. Written on 2026-12-22
+against what the `ios/` tree gained since the v1.3 tag, with #262 folded in — #166 the family's own
+assistant (`AssistantInstructionsSection`, the "Facts for the assistant" section of
+`FamilyAssistantSettings`, `FamilyFactsView`; Add to Family Facts on one's own messages only since
+#262), #182 `AttachmentViewer`'s Save menu and the message menu's Save to Photos / Save to Files,
+#120/#121 the reaction search and #135 the quick row, `Core/Shortcuts/MessageIntents.swift`,
+#139/#140 Copy Image, #232 the dropped-call cue (`CallInterruptionCue`), and the #137 rounds (#211,
+#221, #238, #252, and the iPad right-click and the long-press scrim from #256). The assistant is
+named for the first time, as "where your server offers it", because instructions and facts are what
+1.4 is about; the consent and what goes where stay in the review notes and the privacy policy. The
+cue joined on 2026-12-24; the review notes, 17 characters from full, leave it out, as a reviewer
+cannot make a call fail. Assumes 1.3 is what the App Store carries; if it never went out, paste the
+1.3 text below this one as well.*
+
 ## What's New in 1.3 (2295/4000 chars)
+
+*History: the 1.3 field, superseded by 1.4 above and kept as written — paste it only where the 1.4 note says to.*
 
 GROUPS. Start a chat for part of your family: New Chat, then New Group, give it a name and choose who is in it. Only its members see it, and it does what the family chat does — photos, polls, threads, stickers, voice and video messages. Whoever started it can rename it, add or remove people, or delete it; anyone can leave.
 
@@ -150,7 +182,7 @@ the reason the Description leaves the assistant out altogether: whether it is co
 live server is not known in this repository, and naming a feature the customer cannot see is
 worse than never mentioning it.*
 
-## Description (3991/4000 chars)
+## Description (3996/4000 chars)
 
 Family Connect is a private messenger for one family and nobody else — no feed, no discovery, no directory of users. The only people who can reach you are the ones your family's owner let in.
 
@@ -177,11 +209,17 @@ Day to day it works like any modern messenger:
 - Block anyone: their messages fold behind a row you can tap, their chat leaves your list, their calls never ring you
 - Eight languages, Serbian in both alphabets
 
-No ads, analytics, tracking or crash reporting. Its one piece of third-party code, Google's open-source WebRTC library (BSD), carries calls and nothing else.
+No ads, analytics, tracking or crash reporting. Third-party code is open source only: WebRTC for calls, and KaTeX, Mermaid and Graphviz for formulas and diagrams.
 
 And the honest limits. This is not end-to-end encryption, and we will not imply it is: messages and attachments travel encrypted to the server your family chose — plain http only for a server on your own network — and whoever runs it can read them. Calls are different: picture and sound go straight between the two devices wherever the network allows; where it does not, the call connects only if your server's operator runs a relay, which forwards it encrypted and cannot read it. Some things reach past your server: the map under a shared location and link previews, both switchable in Settings; a public STUN server, asked for your address when you place a call; and Apple's push service, which carries the message text into a notification unless your server's operator turns that off. There is no message search yet, and how long old messages are kept is the server operator's setting.
 
 If you want your family's conversations off big-tech servers — and, when you are ready, on hardware you own — this is what Family Connect is for.
+
+*1.4, 2026-12-22: one sentence changed. "Its one piece of third-party code, Google's open-source
+WebRTC library (BSD), carries calls and nothing else" had been untrue since 1.3, which bundles
+KaTeX (with mhchem), Mermaid and Viz.js in `ios/FamilyConnect/Rich/` to draw formulas and
+diagrams offline; the sentence now names them. The assistant stays out of the Description: only a
+server's operator can turn it on.*
 
 *1.3, 2026-11-04: groups, several families and the formulas, diagrams and graphs went into the
 list, paid for in wording only — "There is no vendor cloud" became "No vendor cloud", "the default
@@ -304,9 +342,9 @@ does not handle (there is no `PurchaseIntent` listener). Upload the images if yo
 both subscriptions out of the product page's promoted purchases until the app handles one — a
 promoted purchase that does nothing is a guideline 2.1 rejection waiting to happen.*
 
-## Notes for App Review (paste verbatim — 3984 as written, 3986 with the placeholders filled / 4000)
+## Notes for App Review (paste verbatim — 3954 as written, 3983 with the placeholders filled / 4000)
 
-DEMO SERVER: https://fc.nettrash.me — compiled in, nothing to configure.
+DEMO SERVER: https://fc.nettrash.me — compiled in, online throughout.
 
 DEMO ACCOUNTS.
 - Owner: [DEMO_USER] / [DEMO_PASS]. Owns the reviewer family; history seeded: photos, video, voice note, open poll, location, board notes, a thread, a 1:1 chat.
@@ -314,23 +352,32 @@ DEMO ACCOUNTS.
 - Expired subscription: [EXPIRED_USER] / [EXPIRED_PASS]. Its family's subscription has ended.
 - Invite code [INVITE_CODE]. Support [SUPPORT_EMAIL].
 
-NEW IN 1.3. Groups: Chats → New Chat → New Group. Several families: Settings → Family.
+NEW IN 1.4. Settings → Family → Manage Family: the assistant's instructions and facts. A photo's viewer or menu: Save to Photos or Files.
 
-SUBSCRIPTION (3.1.2). As [EXPIRED_USER], Renew (banner above the chats, or Settings) opens the purchase screen; buy either plan in Sandbox and the banner goes. A NEW family also needs one; older ones, the review family too, are free.
+SUBSCRIPTION (3.1.2). As [EXPIRED_USER], Renew (banner above the chats, or Settings) opens the purchase screen; buy either plan in Sandbox.
 
-WHAT IT IS. A client for a small open-source (MIT, Rust) chat server. On the device the app is named Family; the store record is Family Connect. Review uses the default server above, online throughout; "Change server…" is for a self-hosted one.
+WHAT IT IS. A client for an open-source (MIT, Rust) chat server, named Family on the device; "Change server…" is for a self-hosted one.
 
-CONTACT IS CONTAINED (guideline 1.2). No public feed, discovery, directory or user search — nothing is posted publicly. Registration is open (username, display name, password; no email, no phone), but an account in no family can start nothing: one-to-one chats, reports, blocks and calls are refused server-side unless both share a family. The only ways in are creating a family or presenting an 8-character invite code; a new family defaults to "Need approval", so the owner admits each member, may rotate the code, cap it, close joining or remove anyone.
+CONTACT IS CONTAINED (guideline 1.2). No public feed, discovery, directory or user search. Registration is open (username, name, password; no email or phone), but an account in no family can start nothing: one-to-one chats, reports, blocks and calls are refused server-side unless both share a family. The only ways in are creating a family or an 8-character invite code; a new family defaults to "Need approval", so the owner admits each member, may rotate the code, cap it, close joining or remove anyone.
 
-REPORT AND BLOCK. Long-press a message → "Safety" → "Report…" or "Block"; a person can also be reported or blocked from their Manage Family row the same way. Four fixed reasons. The moderator is the family owner: reports arrive in Settings → Family → Manage Family → Reports, and push them. A report naming the owner is never listed to them; that sheet shows the server's support contact instead — [SUPPORT_EMAIL], monitored by us.
+REPORT AND BLOCK. Long-press a message → "Safety" → "Report…" or "Block", or "Safety" on a member's row in Manage Family. Four fixed reasons. The moderator is the family owner: reports arrive in Manage Family → Reports, and push them. A report naming the owner is never listed to them: the Report sheet shows [SUPPORT_EMAIL], which we monitor.
 
-DELETE ACCOUNT (5.1.1(v)). Settings → last section, beside Log Out. It asks for the account password (a live session is not proof) and a confirmation, then runs at once, irreversibly. It erases the username (freeing it), display name, password, avatar, birthday, sessions and push tokens, and warns about a live subscription. One-to-one chats go for both people; family-chat messages, notes and reactions stay as "Deleted account". Ownership passes to the longest-standing member.
+DELETE ACCOUNT (5.1.1(v)). Settings → last section, beside Log Out. It asks for the password and a confirmation, then runs at once, irreversibly, erasing the username, display name, password, avatar, birthday and every token. It also flags a live subscription. One-to-one chats go for both people; family-chat messages, notes and reactions stay as "Deleted account". Ownership passes to the longest-standing member.
 
 NOT END-TO-END ENCRYPTED, and the app does not claim to be. Message text, photos, files and locations are readable by the chosen server's operator — on the default server, the developer. Call media (DTLS-SRTP) is peer to peer, or relayed by our server still encrypted.
 
-AI ASSISTANT — CONSENT (5.1.1(i), 5.1.2(i)). The optional assistant is the only feature sending anything to third parties: [AI_PROCESSOR], and the lookup services its screen names (web search, Open-Meteo, Wikipedia). Before a member's first message reaches it, that screen names each recipient and all that travels — the message; in the family chat only an @ai message, with the last 30 days / 200 messages (others' words, names, times) while history is on; a photo only when attached and allowed; a recording's sound only when its text is asked for (another member's only with the owner's switch and their consent); to lookups only the short query the assistant writes, after a second agreement. Nothing is sent until "I Agree", the server refuses (403) until then, and Settings → Assistant withdraws it. [DEMO_USER] has NOT agreed, so the screen appears on its first message; [DEMO_USER_2] has. Policy: nettrash.me/appstore/familyconnect/privacy.html
+AI ASSISTANT — CONSENT (5.1.1(i), 5.1.2(i)). The optional assistant is the only feature sending anything to third parties: [AI_PROCESSOR], and the lookup services its screen names (web search, Open-Meteo, Wikipedia). Before a member's first message reaches it, that screen names each recipient and all that travels — the message; in the family chat or a group only an @ai message, with the last 30 days / 200 messages (others' words, names, times) while history is on; a photo only when attached and allowed; a recording's sound only when its text is asked for (another member's only with the owner's switch and their consent); to lookups only the short query the assistant writes, after a second agreement. Every question also carries the owner's instructions. The screen now adds: "While the family owner has Use the family's facts turned on, the facts your family saved are also sent to [AI_PROCESSOR], and the ones closest to your question go with it." Off by default; each fact is embedded there once, each question too, and the 5 closest go with it. Nothing is sent until "I Agree", the server refuses (403) until then, and Settings → Assistant withdraws it, for the facts they added too. [DEMO_USER] has NOT agreed, so the screen appears on its first message; [DEMO_USER_2] has. Policy: nettrash.me/appstore/familyconnect/privacy.html
 
-LOCAL NETWORK PROMPT. With both devices on one Wi-Fi, iOS asks for Local Network permission as a call connects — please allow it, or a same-network call cannot connect. Please test calls on two real devices.
+LOCAL NETWORK PROMPT. On one Wi-Fi, iOS asks for Local Network access as a call connects; please allow it. Please test calls on two real devices.
+
+*DONE 2026-12-22 for 1.4 — NEW IN 1.3 became NEW IN 1.4, and the AI paragraph now says what 1.4
+sends: the owner's instructions with every question and, with the facts switch on, the facts —
+quoting the consent screen's line (#262) verbatim. Paid for in 1.3-only text and wording, never a
+guideline answer: SUBSCRIPTION lost "the banner goes" and the new-family sentence; WHAT IT IS lost
+the store-record sentence ("online throughout" moved to DEMO SERVER); CONTACT IS CONTAINED, REPORT
+AND BLOCK and DELETE ACCOUNT took the Mac block's shorter wording; LOCAL NETWORK PROMPT lost its
+reason, which the walkthrough keeps. `[AI_PROCESSOR]` now appears TWICE, so every character the
+real value has beyond the counter's 41-character stand-in costs two: re-run the counter with it.*
 
 *Before 1.1 is filed, rebuild the DEMO ACCOUNTS block above from master's copy. The 2.1(a)
 rejection of 1.0 build 121 (2026-09-21) was caused by demo DATA, not by a build: the member
@@ -399,16 +446,19 @@ first one-to-one chat, a report, a block — still requires a shared family.
    capture you start."* (The Camera item is hidden on a device with no camera, including the
    Simulator.) Up to ten attachments per message, 100 MB each; several photos draw as one stacked
    album card. Tapping it opens a full-screen viewer — swipe between items, pinch to zoom. Video
-   is streamed rather than downloaded, so a long clip starts almost at once. The viewer's Share
-   button hands off to the system share sheet, and choosing "Save Image" or "Save Video" *there*
-   is what raises the photo-library *add* prompt: *"Saving a photo or video from a chat puts it in
-   your library. Family never reads your library — the picker hands over only what you choose."*
-   The app has no save button of its own.
-5. **Voice message.** Attach menu → "Record Audio". First use raises the microphone prompt:
+   is streamed rather than downloaded, so a long clip starts almost at once. Since 1.4 the viewer
+   has a Save button of its own, and a message's menu the same two items: **Save to Photos** (a
+   photo or a video) and **Save to Files** (any attachment with a file). Save to Photos asks for
+   *add-only* photo-library access (`PHPhotoLibrary.requestAuthorization(for: .addOnly)`), which
+   raises the prompt: *"Saving a photo or video from a chat puts it in your library. Family never
+   reads your library — the picker hands over only what you choose."* Save to Files opens the
+   system's folder picker. The viewer's Share button hands off to the system share sheet, and
+   **Copy Image** copies a received photo from what the app already has.
+5. **Voice message.** Attach menu → "Record Voice Message". First use raises the microphone prompt:
    *"Voice calls and voice messages use the microphone, and a video you shoot in a chat records
    sound with it. Family never listens outside a call, a recording or the camera."* A strip in the
    composer shows elapsed time with Cancel and Stop; the sent note plays and scrubs inside the
-   bubble. There is deliberately no waveform.
+   bubble.
 6. **Poll.** Attach menu → the poll item, **in the family chat only**. The server refuses a poll
    in a one-to-one chat on purpose (`invalid_poll`), so its absence there is not a bug. Two to ten
    options, fixed once sent; anyone may vote and retract; the author may close it once, one way.
@@ -457,9 +507,12 @@ the chat list). Above the composer sits one line: "This goes to `[AI_PROCESSOR]`
 agreed to that yet." — with **Review…** on it. Tapping Send does the same thing as tapping
 Review…: it raises **The Assistant** screen rather than sending anything. That screen names the
 recipient verbatim and lists, in plain sentences, everything that travels: the message itself; in
-the family chat only a message saying `@ai`, and with it the last 30 days / 200 messages including
-other members' words, their display names and the times, while the owner has history switched on;
-a photograph only when one is attached and the family allows pictures; and that the answer comes
+the family chat or a group only a message saying `@ai`, and with it the last 30 days / 200
+messages including other members' words, their display names and the times, while the owner has
+history switched on; a photograph only when one is attached and the family allows pictures; where
+the server keeps the family's facts (the review server does), since 1.4, *"While the family owner
+has Use the family's facts turned on, the facts your family saved are also sent to
+`[AI_PROCESSOR]`, and the ones closest to your question go with it."*; and that the answer comes
 back as a message in that chat, where everyone in it can read it. It ends with the two facts a
 person needs to decide: this can be stopped at any time in Settings, and what has already been
 sent cannot be taken back. **Not Now** closes it with the typed message still in the composer.
@@ -484,6 +537,28 @@ that reason: there is no request shape in which one person agrees for another. T
 one level deeper, where it is easiest to miss: the history an `@ai` carries is filtered per
 sender, so a member who declined keeps their words out of somebody else's question too, and the
 model is told nothing about what was withheld.
+
+**The family's own assistant: instructions and facts (1.4).** Both appear only where the server
+offers them (`assistant.instructions` and `assistant.facts` on `GET /families/{id}`); the review
+server offers both. The owner writes **Instructions for the assistant**, up to 2,000 characters,
+in Settings → Family → Manage Family, and every member reads them under Family Members. Once
+written they go to `[AI_PROCESSOR]` as part of EVERY question asked in that family — the family
+chat, groups, direct chats with `@ai`, and each member's private assistant chat. The facts are
+short notes, up to 500 characters each, and are OFF until the owner turns on **Use the family's
+facts** in the same screen, beside **Who can add facts** ("Only me", the default, or "Every
+member"). **Family Facts** lists them for every member, with who added each and when. A fact is
+added there with **Add a Fact**, or with **Add to Family Facts** in the menu of one's OWN message,
+never someone else's, and adding one asks for the assistant consent above first. While the switch
+is on, each fact's text is embedded once, when it is saved (one saved while it was off, when it is
+turned on); the asking member's own words of each
+question are embedded to find the closest; and the five closest facts go with the question as
+background, never as instructions — only facts of the family the chat belongs to, and only while
+the member who added each one still agrees: **Stop Sending My Messages** takes their facts out of
+every question until they agree again, while the facts stay in the list. With the switch off,
+nothing about the facts leaves the server. Instructions, facts and their embeddings are stored
+sealed under the family's key, and nothing is trained on them. A fact goes when its author or the
+owner removes it, when the owner removes them all, when the family is deleted, or when its author
+deletes their account (in every family); leaving a family does not remove it.
 
 **The one thing consent is not asked for** is the daily greeting, which is a fixed instruction
 plus the star signs of stored birthdays — no name, no message, nothing anybody wrote.
@@ -524,9 +599,12 @@ admission, so there is no public surface to post to and no stranger to arrive fr
 ### Privacy and data
 
 The app is **not** end-to-end encrypted and does not claim to be. Messages, photos, files,
-locations and board notes are stored unencrypted in the PostgreSQL database and filesystem of
-whichever server the family chose. On the default server the operator holding that data is the
-developer; a family that self-hosts shares nothing with the developer at all.
+locations and board notes are stored in the PostgreSQL database and filesystem of whichever
+server the family chose. Since 1.3 (#59) that server seals them before they reach either, under
+keys its own key file unlocks, so a dump, a backup or a stolen disk opens nothing without that
+file — but the server reads everything it holds, and so can its operator. On the default server
+the operator holding that data is the developer; a family that self-hosts shares nothing with the
+developer at all.
 
 Transport is ordinary HTTPS to any public server. A server on the family's own LAN may be plain
 HTTP over that LAN — see ATS below.
@@ -549,6 +627,10 @@ Nothing about that link is sent to the server.
 There are no ads, no analytics, no tracking, and no crash-reporting or attribution SDKs; the
 privacy manifest declares no tracking and no tracking domains. The binary links exactly one
 third-party library, Google's open-source WebRTC (BSD-3), used solely as the call media engine.
+Since 1.3 the app also bundles open-source JavaScript — KaTeX with mhchem, Mermaid and Viz.js
+(Graphviz), in `ios/FamilyConnect/Rich/` — which draws formulas and diagrams in a web view that
+loads only the app's own files (its Content-Security-Policy is `default-src 'none'`, `self` for
+the rest), so nothing in a message is fetched from anywhere to draw it.
 
 Third-party destinations, which we would rather name than have found: Apple's MapKit is asked for
 tiles when a shared location is drawn (switchable off in Settings); a link preview is fetched by
@@ -562,8 +644,11 @@ the processor the operator named, and each member additionally gets a private as
 **Nothing reaches it before that member has agreed**, once, on a screen that names the recipient
 and everything that travels — see "The assistant, and the consent it asks for" above; the server
 refuses with `403 assistant_consent_required` until they have, and the agreement is withdrawable
-in Settings. Whether the assistant is enabled on `fc.nettrash.me` is on the checklist below, and
-the notes and App Privacy answers must match whichever it is.
+in Settings. The assistant has been on at `fc.nettrash.me` since 1.2, and so, since 1.4, are the
+family's own instructions and facts: the owner's instructions go with every question, and while
+the owner has the facts switched on the family's saved facts are embedded and the closest go with
+a question — "The family's own assistant: instructions and facts" above has what goes when, and
+how a member's own facts stop going.
 
 ### Background, push and network / ATS
 
@@ -589,10 +674,12 @@ restore it immediately.
 >   `[DEMO_USER]`, `[DEMO_PASS]`, `[DEMO_USER_2]`, `[DEMO_PASS_2]`, `[INVITE_CODE]`,
 >   `[SUPPORT_EMAIL]`. Re-count the pasted block afterwards: real values are longer than the
 >   placeholders and the field caps at 4,000 characters.
-> - **Resolve `[ai]` on the live server** — this is still unknown, and two sentences above and the
->   App Privacy answers both depend on it. If it is enabled, Azure OpenAI is a data destination and
->   `ai_history` defaults to `true`, so an `@ai` mention ships other members' words off the server.
->   If it is disabled, cut the assistant sentence rather than leave a feature half-explained.
+> - **`[ai]` on the live server: RESOLVED.** It has been on at `fc.nettrash.me` since 1.2, with
+>   Microsoft's Azure OpenAI as the processor the consent screen names, and `[ai.embeddings]` (the
+>   facts) is on for 1.4. `ai_history` defaults to `true`, so an `@ai` mention ships other
+>   members' words off the server — which the consent screen says, and the notes describe. If
+>   either section is ever switched off, cut its sentences rather than leave a feature
+>   half-explained.
 > - Confirm the rest of the live `config.toml`: `[calls] enabled` and `video_enabled` are on;
 >   `[calls] turn_urls` / `turn_secret` (whether coturn is deployed decides whether the relay
 >   sentence stays); `support_contact` is set to the monitored address — it is commented out by
@@ -659,11 +746,11 @@ Some of this cannot be tested alone. Real-time delivery, typing indicators, read
 
 The honest limits: no message search; no drag-and-drop into the composer, though Paste works; calls are strictly one to one, so there are no group calls; and this is not end-to-end encryption — messages and files are stored on the server your family chose, which during the beta is ours.
 
-If you were also sent the Mac build (macOS 14 or later), it is the same app with a sidebar and its own windows, but several things are iPhone-only: taking a photo inside a chat, the photo-library picker (the Mac gets a file panel instead), setting a profile picture, linking a member to a contact, and Leave Family. More importantly, a Mac is notified, and rings, only while the app is actually running: a Mac that is quit receives nothing. That is known — no need to spend time reproducing it.
+If you were also sent the Mac build (macOS 14 or later), it is the same app with a sidebar and its own windows, but several things are iPhone-only: taking a photo inside a chat, setting a profile picture, linking a member to a contact, and Leave Family. More importantly, a Mac rings only while the app is running: a Mac that is quit is told who wrote, never what, and is never rung. That is known — no need to spend time reproducing it.
 
 There are no ads, no analytics and no tracking in the app, so the only way we learn about a problem is you telling us. If anything is confusing, slow or broken, use TestFlight's "Send Beta Feedback" — a screenshot helps — or email us. Thank you for testing.
 
-*(3,847 characters of the 4,000 limit — 153 free, measured WITH the blank lines. Pairs with Feedback Email: set it to the support address. Still 1.0: it describes polls and the board but not threads, @mentions, the open-polls screen or the board's events and task lists.)*
+*(3,790 characters of the 4,000 limit — 210 free, measured WITH the blank lines; 1.4 took out the Mac paragraph's stale photo-picker and quit-Mac clauses. Pairs with Feedback Email: set it to the support address. Still 1.0: it describes polls and the board but not threads, @mentions, the open-polls screen or the board's events and task lists.)*
 
 *(Notification permission is asked for in-app, after the tester is in a family and the first sync finishes — never on the sign-in screen. On the Mac it can be asked earlier, at launch, if a session is already stored.)*
 
@@ -685,13 +772,13 @@ NOTIFICATIONS — TWO TESTERS. The prompt appears once you are in a family and t
 
 SHOULD NOT HAPPEN. No banner while you are looking at that chat; reading one clears its badge and its banners. The family chat never shows a double checkmark — read receipts are one-to-one only. Opening a chat or foregrounding the app must not by itself clear the unread count — the newest message has to be on screen, app frontmost. A birthday must never notify anybody. Nothing should ask for camera, microphone or location outside a call, a recording or a location share, and nothing should ever ask for Contacts. A voice call must never become a video call.
 
-DELIBERATE, DON'T REPORT. No message search. No drag-and-drop (Paste works). Polls are family chat only. Permission prompts stay English in every language.
+DELIBERATE, DON'T REPORT. No message search. No drag-and-drop (Paste works). Polls are family chat only.
 
 DELETE ACCOUNT — LAST, TWO TESTERS, ON AN ACCOUNT YOU CAN LOSE. Settings from the chat list, bottom, beside Log Out: password, then immediate and irreversible. Afterwards, with your partner: your one-to-one chat is gone for them too; your family-chat messages, board notes and reactions stay as "Deleted account".
 
-*(3,999 characters of the 4,000 limit, measured WITH the blank lines the field carries — the old figure of 3,991 left them out and hid the fact that it was 38 OVER, which a dozen tightenings on 2026-09-17 fixed. It also still describes 1.0: threads, @mentions, the open-polls screen and the board's events and task lists are untested by it. Both wants the same thing — a whole group has to go, and DELETE ACCOUNT is the candidate, since the review notes cover deletion more fully than a tester can.)*
+*(3,948 characters of the 4,000 limit since 1.4 dropped "Permission prompts stay English" — they are translated — measured WITH the blank lines the field carries; it was 3,999, and the old figure of 3,991 left them out and hid the fact that it was 38 OVER, which a dozen tightenings on 2026-09-17 fixed. It also still describes 1.0: threads, @mentions, the open-polls screen and the board's events and task lists are untested by it. Both wants the same thing — a whole group has to go, and DELETE ACCOUNT is the candidate, since the review notes cover deletion more fully than a tester can.)*
 
-*(Mac testers need three extra points, sent with the build rather than squeezed in here: it only banners and only rings while it is actually running; Settings is its own window, opened from the toolbar, the App menu or ⌘, (it was a sheet in 1.0); and they should be asked to confirm whether "Save a copy" in the attachment viewer really writes the file — the sandbox grant is `files.user-selected.read-only`, so a failure would be silent until the read-write entitlement lands.)*
+*(Mac testers need two extra points, sent with the build rather than squeezed in here: a quit Mac is notified, who wrote and never what, but rings only while the app is running; and Settings is its own window, opened from the toolbar, the App menu or ⌘, (it was a sheet in 1.0). A third, asking them to confirm that "Save a copy" really writes the file, is obsolete: Save… works since #8 and #183, under `files.user-selected.read-write`, and the Mac What to Test asks for it.)*
 
 ## Pre-submission checklist
 
@@ -704,7 +791,7 @@ Each item is tagged **[code]** (a change in this repository) or **[nettrash]** (
 - [x] **[code]** In-app account deletion, guideline 5.1.1(v). Shared `DeleteAccountView` on both platforms — the button sits beside Log Out (`SettingsView.swift:402`, `MacSettingsView.swift:131`), not under an "Account" submenu, because that is where people look for it. Password required, immediate, irreversible. What the server does is a **scrub, not a row deletion** (`handlers_auth.rs:321`): the account, password hash, avatar, birthday, direct chats and assistant thread go; family-chat messages, board notes, reactions and the member's own family-chat attachments stay, attributed to "Deleted account". Every sentence in this file that describes deletion must say that — "removes the account and its messages from the server" is the one wording that will not survive a reviewer testing it.
 - [x] **[code]** Privacy Policy and Support links ship in Settings on both platforms, pointing at `https://nettrash.me/appstore/familyconnect/privacy.html` and `.../support.html`. The pages themselves exist.
 - [x] **[code]** Report and Block ship on iOS, macOS and Android, with the owner's report inbox and the four fixed reasons (`spam`, `harassment`, `inappropriate`, `other`). **Reporting the ASSISTANT ships too, as of 2026-09-18** — "Report this reply…" on any assistant reply, in the private assistant chat and on an `@ai` answer alike, on all four clients. It is a separate path on purpose: the reply goes to the people who run the server and NOT to the family owner, because a private assistant thread belongs to its member alone and an owner can neither read it nor change what a model said (`docs/protocol.md`, "Reporting the assistant"; `POST /api/v1/reports/assistant`). Microsoft Store policy 11.16 is what asked for it; Apple has not, but it is the honest answer if a reviewer asks what happens when the AI says something wrong, and Google Play's generative-AI policy wants the same. It is NOT in the pasted App Review notes, which are at 3,990 and 3,999 of 4,000 characters — displacing a guideline answer for an unasked one would be the wrong trade. Together with member removal and the containment the product is built on — one family, membership an owner controls, no public feed, no discovery surface, no user directory, no way to reach a stranger — that is the guideline 1.2 answer. State it in that order everywhere it appears; never describe it as an absence.
-- [x] **[code]** Localisation is complete in nine languages (`de`, `en`, `es`, `fr`, `ja`, `ru`, `sr`, `sr-Latn`, `zh-Hans`): 501 keys in `Localizable.xcstrings`, 491 of them translatable, nothing missing and nothing flagged for review. The five `INFOPLIST_KEY_NS*UsageDescription` permission strings are outside that count and are English-only — see the open item below.
+- [x] **[code]** Localisation is complete in nine languages (`de`, `en`, `es`, `fr`, `ja`, `ru`, `sr`, `sr-Latn`, `zh-Hans`): 501 keys in `Localizable.xcstrings`, 491 of them translatable, nothing missing and nothing flagged for review. The five permission strings (`NS*UsageDescription`) are outside that count, in `InfoPlist.xcstrings`, and are translated into all nine as well, since 2026-09-02.
 - [x] **[code]** The iPhone 6.9" set is in `ios/docs/screenshots/iphone-6.9/` — **re-shot for 1.1 on 2026-09-16**, EIGHT shots at 1320x2868: `01-chats`, `02-family-chat`, `03-photos-and-poll`, `04-thread`, `05-open-polls`, `06-board`, `07-family`, `08-settings`. The 1.0 set's three later names (`04-board`, `05-family`, `06-settings`) are gone, because a directory holding two numbering schemes is how the wrong file gets uploaded (#55). `04`, `05` and the event and task cards in `06` are what 1.1 added. What they show comes from `server/scripts/seed-store-screenshots.sh`, which now seeds an eight-reply chain, two open polls, three direct chats, and an event dated to the NEXT SUNDAY at 1pm local — a card reading "Sunday lunch" at 8:56 PM on a Saturday is what a UTC offset produced. The album is still gradients: drop real images into `server/scripts/screenshot-photos/` (gitignored) and re-run to better it. The `ipad-13/` set beside it IS uploaded, and was re-shot on 2026-09-17 after the iPad decision was reversed: the same eight names at 2064x2752, the 13" portrait size App Store Connect asks for. Both sets come from the same harness and the same fixture; the only iPad-specific change it needed was that `back(in:)` must do nothing on a split view, where the first navigation-bar button is the sidebar TOGGLE and tapping it hides the Board button. Uploading is a separate, **[nettrash]**, step.
 - [x] **[code]** The capture runs on a **simulator this repo makes**, not one of yours: `xcrun simctl create "FC-Store-6.9" com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro-Max com.apple.CoreSimulator.SimRuntime.iOS-26-5`, then `defaults write com.apple.Preferences AppleKeyboards -array "en_US@sw=QWERTY;hw=Automatic"` inside it and a reboot. That is not hygiene, it is the fix for three failed runs: the shared iPhone simulator's keyboard was RUSSIAN, and while the username field forces an ASCII layout (`.literalTextEntry()`) the password field does not — so `typeText("password123")` put nothing but `123` into it. The server answered an honest 401, the screen said "Wrong username or password.", and the harness reported "no refusal" because it watched only for the other error string. It now types a secure field one character at a time and counts the bullets.
 - [x] **[code]** The Promotional Text, Description, Keywords, Notes for App Review and TestFlight sections above were rewritten in the same edit that produced this checklist, against the shipped feature set. Verifying that nothing stale survived elsewhere in the file is the first open item below, not a done one.
@@ -739,14 +826,26 @@ Each item is tagged **[code]** (a change in this repository) or **[nettrash]** (
 - [x] **[code]** `INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO` is set on all three app-target configurations — Debug, Release and **Release-nettrash**, the one that ships — so uploads stop parking in "Missing Compliance". Verified in the built bundles, not the setting: `ITSAppUsesNonExemptEncryption` reads `false` in both the iOS and macOS `Info.plist`, and is correctly ABSENT from the share extension, which Apple does not read it from. The answer's basis is recorded under **Export compliance** below.
 - [x] **[code]** DONE 2026-09-16. Fixed what the owner's report inbox shows for reported media. Two defects, one screen. First, the excerpt is frozen from `messages.body` (`handlers_report.rs:132-152`), and a photo, video or voice note sent without a caption **has an empty body** by design (`handlers_chat.rs:487`) — so the frozen excerpt is the empty string, and "inappropriate" is very often exactly that message. Second, `docs/protocol.md:123-128` promises `message_attachments` on a report, `SELECT_REPORT` (`handlers_report.rs:73`) does not select it and `report_from_row` does not emit it, so nothing fills the hole either: the owner gets a reason word and two names. Implement `message_attachments` as the protocol already specifies it — kind and name, no dimensions and no coordinates — or amend `protocol.md` first and accept the gap knowingly. This is precisely the path a reviewer probing guideline 1.2 will walk: report a photo, then look at what the moderator sees. **Implemented as the protocol already specified it**, so nothing here was amended: `ReportedAttachment` (kind and name, `name` serialised as null rather than omitted) on `models::Report`, hydrated for `create_report` and `list_reports` by one `carry()` query (`WHERE message_id = ANY($1) ORDER BY message_id, position, id`) — recomputed on every read, because retention takes those rows with the message, which is exactly why a client offers to open one only while `message_id` survives. Web and Windows were already drawing the field (`web/src/views/family.rs` `carried()`, `FamilyConsole.Carried`); iOS, macOS and Android now do too, with the chat-list preview's own wording and no new translation keys. Covered by `report_flow.rs::a_reported_photo_says_what_it_was_even_with_no_caption` (caption-less photo, a file's name, nothing leaked but kind and name, and a person report carrying no key at all), `models.rs::a_reported_photo_carries_its_kind_and_a_null_name`, `ReportCarriedTests` (7 cases, green on macOS) and `ReportCarriedTest` (Android, green).
 - [x] **[code]** DONE 2026-09-16, the server moved. Settled the resolve-a-report disagreement. `protocol.md:1562` promises `204` on a repeat resolve, explicitly because "a double tap and a retry after a timeout that actually worked are the same request twice and neither is an error"; `handlers_report.rs:299` returns `409 report_not_pending` and `report_flow.rs:92` locks it in. A literal double tap cannot reach it — both clients disable the button while the request is in flight and drop the row on success (`ReportInboxView.swift:98`, `MacFamilyView.swift:331`) — but an owner resolving from a second device, or retrying after a timeout that had actually worked, gets an error where the protocol promises success. Per the project rule, amend `protocol.md` first if the 409 is meant to stand. **The doc stood**: `resolve_report` now answers `204` for a report of the owner's own inbox that is already resolved — nothing written, the row lock released, `resolved_by` and `resolved_at` keeping the first answer — and keeps `409 report_not_pending` for everything OUTSIDE it: an unknown id, another family's report, or one naming the owner, still one answer for all three so the endpoint never confirms an id exists elsewhere. `report_flow.rs` asserts the 204 and that the row stays off the list.
-- [ ] **[code]** Resolve whether `[ai]` is enabled on fc.nettrash.me and write the answer into this file. Nothing in the repo can tell you: the whole section is commented out in `server/config.example.toml:262` and the live config is not here. Three separate answers branch on it — the App Privacy disclosure, the privacy policy text, and the age-rating judgement about unfiltered model output in a shared chat — so this file must not be filed with the question open. Whichever way it lands, the sentence that ships has to be true of the server as configured on the day of submission.
+- [x] **[code]** RESOLVED: `[ai]` has been on at fc.nettrash.me since 1.2, with Microsoft's Azure OpenAI as the processor, and `[ai.embeddings]` (the family's facts) is on for 1.4. The App Privacy disclosure, the review notes and the walkthrough are written for it being on; the age-rating judgement it gates is the item further down. If either section is ever switched off, the sentences that ship have to follow the server as configured on the day of submission.
 - [ ] **[code]** PARTLY DONE 2026-09-16 — the calls pair is corrected, the attachment sentence is not. Correct the stale sentences in the authoritative doc before any listing copy quotes it: `protocol.md:1315` ("one to one, voice only, and peer to peer") and its counterpart in `CallManager.swift:6` ("One call at a time, one to one, audio only, peer to peer"), both contradicted by `protocol.md:1481-1509` and the shipping code; and `protocol.md:1030-1032`, which reads as though dedup is the only reason an attachment survives deletion when in fact the member's own family-chat uploads always do. **Done:** "Voice calls" now reads "one to one, voice or video, and peer to peer", says the picture travels the same way, and `CallManager.swift`'s header says "voice OR VIDEO". **Still open:** the dedup sentence.
 - [x] **[code]** DONE 2026-09-16. Fixed the two in-repo files that made a false data-handling claim: `server/config.example.toml:255` and `server/src/ai.rs:3-8` both say nothing anybody else wrote is ever sent anywhere. That is true of a member's private assistant thread and false of the family chat: with `ai_history` defaulting to true, an `@ai` mention there sends other members' words to Azure OpenAI. Both comments are load-bearing — an operator reads them to decide whether to switch the section on. Both now split the two cases: a member's own assistant thread carries only that thread, while an `@ai` mention in the FAMILY CHAT carries recent family conversation — other members' words, display names and timestamps — for as long as `ai_history` is on, which is its default, with only the owner able to turn it off and no member asked first.
 - [ ] **[code]** Decide and act on the terms-of-service gap. There is no EULA or terms acceptance anywhere in the sign-up flow, and Apple names agreed terms with no tolerance for objectionable content as an explicit 1.2 requirement, alongside the reporting and blocking that already ship. Either build the acceptance step or record the decision not to, with reasoning, here.
-- [ ] **[code]** Decide whether to localise the five usage descriptions. They are English literals in `project.pbxproj:546-550`, and the nine `.lproj` directories carry only `AppIntentVocabulary.plist` — no `InfoPlist.strings` anywhere. A Russian or Japanese user gets an English camera prompt in an otherwise fully localised app. Not a rejection risk; a visible seam.
+- [x] **[code]** DONE 2026-09-02: the five usage descriptions are localised. `ios/FamilyConnect/InfoPlist.xcstrings` carries camera, microphone, location, local network and photo-library-add in all nine localisations, so a Russian or Japanese user gets the camera prompt in their own language. (The item used to say they were English literals in `project.pbxproj`.)
 - [ ] **[code]** Bring README.md into line, or at least stop it being load-bearing. It describes a text-only client on iOS and Android with no mention of macOS at all (`README.md:6`), documents no macOS archive procedure, and its archive snippet targets `generic/platform=iOS` only (`:69`). CHANGELOG is no longer the other half of this item: it now holds v0.1.0, v1.0.0 and v1.1.0 (the last added 2026-09-16) and IS usable as a source. README is what remains.
 
 ### Only nettrash can do these
+
+- [ ] **[nettrash]** **1.4 — App Store Connect.**
+  - Paste **What's New in 1.4** and the **Description** (both platforms; the Descriptions changed
+    in one sentence, the third-party code), and both **Notes for App Review** blocks — then
+    re-count them with the real `[AI_PROCESSOR]`, which now appears TWICE in each.
+  - On fc.nettrash.me before submitting: the review family should show the reviewer what NEW IN
+    1.4 points at — a line of instructions written, and Use the family's facts either on with a
+    fact or two saved, or left off on purpose. `[DEMO_USER]` stays un-consented, so the reviewer
+    meets the consent screen (and its facts line) on the first assistant message, and on the
+    first Add to Family Facts too.
+  - New screenshots are optional. The Mac set is still 1.1's, and its `05-family` shows Family as
+    the sheet it was until 1.4.
 
 - [ ] **[nettrash]** **1.3 — App Store Connect, 2026-11-04.**
   - Paste **What's New in 1.3** and the **Description** (both platforms; the Descriptions now list
@@ -765,17 +864,17 @@ Each item is tagged **[code]** (a change in this repository) or **[nettrash]** (
     on 2026-11-04; corrected the same evening, and the review screenshot re-shot after it. Worth a
     look at its other languages, which no shot shows.
 
-- [ ] **[nettrash]** Set `[ai] processor` in the live server config to the operator's own words for who answers — e.g. "Microsoft — Azure OpenAI (Sweden Central)". It is REQUIRED for the assistant to exist at all on a 1.1 server: a section with an endpoint, a deployment and a key but no `processor` behaves exactly like one that is switched off, the `assistant` object disappears from `GET /families/mine`, and every client stops offering the feature. Deploying the new server without it turns the assistant off for the whole family, silently.
+- [x] **[nettrash]** Set `[ai] processor` in the live server config to the operator's own words for who answers — e.g. "Microsoft — Azure OpenAI (Sweden Central)". DONE: the assistant is on at fc.nettrash.me, which it cannot be without one. It is REQUIRED for the assistant to exist at all on a 1.1 server: a section with an endpoint, a deployment and a key but no `processor` behaves exactly like one that is switched off, the `assistant` object disappears from `GET /families/mine`, and every client stops offering the feature. Deploying the new server without it turns the assistant off for the whole family, silently.
 - [ ] **[nettrash]** Replace `[AI_PROCESSOR]` in the notes above with that exact string, and check it is what the app actually shows on the consent screen — the app prints `assistant.processor` verbatim, so the two cannot be allowed to differ.
 - [ ] **[nettrash]** Leave `[DEMO_USER]` UN-consented and grant consent on `[DEMO_USER_2]`, so the reviewer sees both halves: `UPDATE users SET assistant_consent_at = NULL WHERE username = '[DEMO_USER]';`, or Settings → Assistant → Stop Sending My Messages on the demo phone, which is the same thing through the door a person uses.
 - [ ] **[nettrash]** Provision the reviewer family and two demo accounts on fc.nettrash.me by hand, seed the family chat and one 1:1 chat with history, and fill `[DEMO_USER]`, `[DEMO_PASS]`, `[DEMO_USER_2]`, `[DEMO_PASS_2]` and `[INVITE_CODE]`. The seeding scripts in the repo (`server/scripts/seed-{store-screenshots,album-uitest,scroll-uitest}.sh`) all build a local `127.0.0.1:8091` fixture for screenshots and UI tests; none of them touches the review server.
 - [ ] **[nettrash]** Set `[server] support_contact` in the live config and fill `[SUPPORT_EMAIL]`. It ships commented out at `config.example.toml:24` and is therefore unset by default, and it is the only escalation path the app draws for a report about the family owner — which is the answer Apple will want when it asks who moderates the moderator. Note that the app surfaces it in exactly one place, the report sheet, so if it is unset that sheet has no escalation line at all.
-- [ ] **[nettrash]** Read the live server's `config.toml` and write the answers into the review notes rather than assuming defaults. Six values matter and none of them is in this repo: is `[ai]` enabled (and `ai_history` left at its default true) — the one that gates three other answers; are `[calls] enabled` and `video_enabled` on, without which the reviewer never sees a call button; what is `retention_days` actually set to (the shipped default of 100 permanently deletes messages and their media server-side); is `stun_urls` still Google's public STUN (`config.example.toml:214`); do `turn_urls` and `turn_secret` actually point at the coturn 4.6.1 already deployed alongside the server, since an unconfigured `turn_urls` is empty by default and calls that cannot connect directly then simply fail; is `[push] include_message_body` still true (`:135`), which puts plaintext message bodies on lock screens via APNs and FCM. Confirm too that APNs credentials are installed, or push silently logs and never arrives.
+- [ ] **[nettrash]** Read the live server's `config.toml` and write the answers into the review notes rather than assuming defaults. Six values matter and none of them is in this repo: `[ai]` is answered (on since 1.2, `[ai.embeddings]` too for 1.4, `ai_history` at its default true); are `[calls] enabled` and `video_enabled` on, without which the reviewer never sees a call button; what is `retention_days` actually set to (the shipped default of 100 permanently deletes messages and their media server-side); is `stun_urls` still Google's public STUN (`config.example.toml:214`); do `turn_urls` and `turn_secret` actually point at the coturn 4.6.1 already deployed alongside the server, since an unconfigured `turn_urls` is empty by default and calls that cannot connect directly then simply fail; is `[push] include_message_body` still true (`:135`), which puts plaintext message bodies on lock screens via APNs and FCM. Confirm too that APNs credentials are installed, or push silently logs and never arrives.
 - [ ] **[nettrash]** In App Store Connect: paste the Support URL and Privacy Policy URL, enter the owner demo credentials in App Review Information, and upload the two screenshot sets.
 - [ ] **[nettrash]** Paid families (#89) in App Store Connect: `docs/operations.md` §9, steps 0 to 5, with the products, names and descriptions from **In-App Subscription — Family Hosting** above. The subscriptions go to review WITH the app version that sells them, and `[subscriptions] enabled` goes on at fc.nettrash.me when that version is SUBMITTED, not once it is out — App Review buys in Sandbox against that server and sees the subscription screen only while the switch is on.
 - [x] **[code]** DONE 2026-11-02, for 1.3 — the version that sells paid families. Both Notes for App Review blocks now carry NEW IN 1.3 (groups, several families) and a SUBSCRIPTION paragraph that sends the reviewer through a NEW account — Log Out → Register → "Create a family" — because an account that owns a family is never offered "New Family…" (`Families.offersNewFamily`), so `[DEMO_USER]` cannot reach the screen; DELETE ACCOUNT says it flags a live subscription, which it does. Both Descriptions gained the paragraph guideline 3.1.2(c) asks for: what is sold, that it renews until cancelled, and Apple's standard EULA as the Terms of Use link (a custom EULA filed under App Information → License Agreement would replace that link). "Create your family" became "start your family … or join one free". All of it was paid for by trimming wording, never a guideline answer; "stored there readable" became "whoever runs it can read them", which is also what is true since #59 encrypted the server's storage with keys the server holds. Two conditions keep the words true: the review family must exist BEFORE `[subscriptions] enabled` goes on, because a family made after is paid (`family-connect families plan <id> free` moves it back), and `[families] registration` must stay true. Still unwritten for 1.3: What's New, and a Description line for groups.
 - [x] **[nettrash]** Export compliance is answered: **NO**, decided 2026-08-31. The basis is written up under **Export compliance** below — read it before repeating the answer anywhere else, because the reason the sibling apps' answer does not simply transfer is the one fact that makes this non-trivial.
-- [ ] **[nettrash]** Complete the age-rating questionnaire. The honest inputs are: user-generated content yes, person-to-person messaging with media yes, both bounded to a single family whose membership an owner controls, with in-app reporting, blocking, an owner report inbox and member removal. Web access is restricted: there is no in-app browser — tapped links hand off to the system browser through `openURL` — though the app does fetch metadata from linked hosts for previews. No gambling, contests or ads. One purchase exists since #89: the optional Family Hosting subscription, sold only in this app and only while the server's `[subscriptions] enabled` is on. No parental controls and no age verification, since birthdays carry no year. The open judgement is the assistant: if `[ai]` is enabled it writes model output into the shared family chat, and whether that moves the rating is a policy call that cannot be made until the item above resolves.
+- [ ] **[nettrash]** Complete the age-rating questionnaire. The honest inputs are: user-generated content yes, person-to-person messaging with media yes, both bounded to a single family whose membership an owner controls, with in-app reporting, blocking, an owner report inbox and member removal. Web access is restricted: there is no in-app browser — tapped links hand off to the system browser through `openURL` — though the app does fetch metadata from linked hosts for previews. No gambling, contests or ads. One purchase exists since #89: the optional Family Hosting subscription, sold only in this app and only while the server's `[subscriptions] enabled` is on. No parental controls and no age verification, since birthdays carry no year. The open judgement is the assistant: `[ai]` is on at fc.nettrash.me, so it writes model output into the shared family chat, and whether that moves the rating is a policy call.
 - [x] **[nettrash]** DECIDED 2026-09-17: **iPad kept**, reversing the 2026-09-16 decision to drop it — and the reversal is the interesting half. The question put to you was: "`TARGETED_DEVICE_FAMILY` is 1,2 but there is no size-class adaptation anywhere — the iPad is a stretched iPhone. Either adapt the layout, or drop to 1 and drop the iPad screenshot slot." That claim was written on 2026-08-28 and was already two weeks stale when it was acted on: `5e66173` (#43, 2026-09-03) had given the iPad a `NavigationSplitView` — chat list as sidebar, conversation in the detail column, chosen by idiom — with adaptations in `BoardView`, `AttachmentView`, `AlbumStackView`, `CallVideoView` and `UnreadDivider`. Verified on 2026-09-17 by restoring 1,2 and shooting the 13" set: it is a genuine two-column iPad app. The lesson for this file: a claim about the CODE has to be re-read from the code before a release decision rests on it.
 - [ ] **[nettrash]** Decide which name leads the App Store record. The app's on-device display name is "Family"; the product and this document are called "Family Connect", and the Siri vocabulary teaches "Call Anna on Family".
 - [ ] **[nettrash]** Decide whether open registration on fc.nettrash.me is acceptable at launch. There is no invite gate, no email, no allowlist and no config switch, so any App Store customer can create an account and a family on his box. Family isolation bounds the exposure — a new account sees nobody and reaches nobody — but storage (100 MB per attachment), server load and his own position as the operator of record are real. A `[registration]` switch on the server is the obvious follow-up.
@@ -859,7 +958,7 @@ app does — only what paperwork accompanies it.
 
 ### App Privacy answers
 
-"Data Not Collected" is not defensible for this build and must not be filed. The store build is compiled with `FC_DEFAULT_SERVER_URL = https://fc.nettrash.me`, so a reviewer — and every customer who does not change the server — uploads their content to a server the developer administers, keyed to a persistent account, where message bodies are stored in readable form. Everything below is **collected, Linked to the User, used for App Functionality only, and never for tracking**.
+"Data Not Collected" is not defensible for this build and must not be filed. The store build is compiled with `FC_DEFAULT_SERVER_URL = https://fc.nettrash.me`, so a reviewer — and every customer who does not change the server — uploads their content to a server the developer administers, keyed to a persistent account, where message bodies are stored in a form the server can read. Everything below is **collected, Linked to the User, used for App Functionality only, and never for tracking**.
 
 `ios/FamilyConnect/PrivacyInfo.xcprivacy` now declares exactly this set and was verified in a built
 bundle. **The manifest and the console answers must stay identical** — a manifest that disagrees
@@ -868,8 +967,8 @@ array it replaced. The constant beside each bucket below is the one in the manif
 files the form, and each bucket's wording should be confirmed against the console's current
 labels rather than against this list.
 
-- **User Content.** Message bodies → `NSPrivacyCollectedDataTypeEmailsOrTextMessages` (plaintext
-  `TEXT` in PostgreSQL). Photos and videos → `NSPrivacyCollectedDataTypePhotosorVideos` — note
+- **User Content.** Message bodies → `NSPrivacyCollectedDataTypeEmailsOrTextMessages` (sealed
+  in PostgreSQL since 1.3, under keys the server holds, so the server reads them). Photos and videos → `NSPrivacyCollectedDataTypePhotosorVideos` — note
   Apple's irregular casing, the "or" is lowercase and capitalising it fails validation. Voice
   notes → `NSPrivacyCollectedDataTypeAudioData`. Arbitrary files, board notes, polls and votes,
   reactions, and the excerpt frozen onto a report → `NSPrivacyCollectedDataTypeOtherUserContent`.
@@ -913,29 +1012,39 @@ labels rather than against this list.
 - **Also not collected:** email address, phone number, physical address, health, fitness,
   financial, browsing history, search history, advertising data, crash and performance data.
   There is no analytics, no crash reporting, no attribution SDK and no IDFA anywhere in the
-  build; the only third-party binary is WebRTC, which carries call media.
+  build; the only third-party binary is WebRTC, which carries call media, and the only other
+  third-party code is the bundled JavaScript that draws formulas and diagrams offline (KaTeX,
+  Mermaid, Viz.js), which collects nothing.
 
-**Required-reason APIs** are declared in the same manifest, and one of them was previously wrong:
+**Required-reason APIs** are declared in the same manifest, and this list must name exactly its
+codes. Until 2026-12-22 it named the codes from before the ITMS-91055 rejection of 2026-09-04
+(`54BD.1`, `DDA9.1`) — following it would have brought that rejection back. The manifest
+(`ios/FamilyConnect/PrivacyInfo.xcprivacy`) and the corrected table under "Before the iOS archive
+is uploaded" are the authority; this is what they say:
 
-- `NSPrivacyAccessedAPICategoryUserDefaults` → **`54BD.1`**, defaults reachable only by this app
-  itself. It used to declare `CA92.1`, which is the **App Group** reason — the app reads and writes
-  `UserDefaults.standard` and shares no defaults suite with the Share Extension, which uses the App
-  Group container for files only. `CA92.1` described sharing that does not happen.
-- `NSPrivacyAccessedAPICategoryFileTimestamp` → **`DDA9.1`** (files in the app's own container or
-  temporary directory) and **`C617.1`** (a file the person selected through a picker or the macOS
-  open panel). Both paths reach the single `FileManager.attributesOfItem(atPath:)` call in
-  `MediaPrep.fileSize(of:)`, and the category is required for that API even though only `.size` is
-  read. This entry was **missing entirely**, which is an **ITMS-91053 rejection at upload**, before
-  a human ever opens the build. `3B52.1` is deliberately absent: it is the reason for a third-party
-  SDK acting on the app's behalf. **Do not "correct" `DDA9.1` to `C617.1` for the container case** —
-  issue #10 asks for exactly that and has the two codes the wrong way round; Apple's documentation
-  defines `DDA9.1` as the app container and `C617.1` as a user-selected file. Both are declared here
-  because both paths exist. Verified in the ARCHIVE binaries, where the selector appears once on iOS
+- `NSPrivacyAccessedAPICategoryUserDefaults` → **`CA92.1`**, defaults reachable only by this app
+  itself: the app reads and writes `UserDefaults.standard` and shares no defaults suite with the
+  Share Extension, which uses the App Group container for files only. NOT `1C8F.1`, which is the
+  App Group reason, and NOT `54BD.1`, which is an ACTIVE KEYBOARDS reason and is what the build was
+  rejected for.
+- `NSPrivacyAccessedAPICategoryFileTimestamp` → **`C617.1`** (files in the app's own container or
+  temporary directory — a recording just made, a compressed copy) and **`3B52.1`** (a file the
+  person selected through a picker or the macOS open panel). Both paths reach the single
+  `FileManager.attributesOfItem(atPath:)` call in `MediaPrep.fileSize(of:)`, and the category is
+  required for that API even though only `.size` is read. This entry was once **missing
+  entirely**, which is an **ITMS-91053 rejection at upload**, before a human ever opens the build.
+  `DDA9.1` is deliberately absent: it is for DISPLAYING a file's timestamp to the person, which
+  this app never does — it reads a size. `0A2A.1` is the third-party-SDK wrapper reason and may not
+  be declared by an app. Verified in the ARCHIVE binaries, where the selector appears once on iOS
   and twice on macOS; the simulator build shows none, so it cannot be used to check this.
+- The Share Extension has a manifest of its own, declaring `C617.1` alone (see the checklist).
+
+Read a code's meaning from Apple's JSON, pairing each code with the content object it sits in —
+the method under "Before the iOS archive is uploaded"; never from the order of the text.
 
 Two disclosures sit alongside the label rather than inside it, and the privacy policy has to carry them.
 
-First, the assistant. **If** `[ai]` is enabled on the live server, a single `@ai` mention in the family chat ships up to 30 days, 200 messages or 40,000 characters of the family transcript — other members' words, with display names and UTC timestamps — to the operator's Azure OpenAI resource, because `families.ai_history` defaults to true, only the owner can turn it off, and there is no in-app consent step. If it is disabled, say so explicitly in the review notes and drop the disclosure. Do not file either version until the open item above has resolved which it is.
+First, the assistant. `[ai]` has been on at the live server since 1.2. A single `@ai` mention in the family chat or a group ships up to 30 days, 200 messages or 40,000 characters of that chat's transcript — other members' words, with display names and UTC timestamps — to the operator's Azure OpenAI resource while `families.ai_history` is on, which is its default and which only the owner can turn off. Nothing goes until the asking member has agreed on the consent screen (in the app since build 119's rejection), and the history is filtered per sender, so a member who declined keeps their words out of others' questions. Since 1.4 every question also carries the owner's instructions for the assistant, and while the owner has Use the family's facts on, the family's saved facts are embedded and the five closest go with a question. The label needs no new type for either: they are Other User Content, already declared.
 
 Second, third-party destinations. Two are reached by default and cannot be switched off from the app: Apple and Google receive plaintext message bodies inside push payloads while `include_message_body` is true, and Google's public STUN server is the shipped default, so placing a call discloses the device's public address to it. Two more are on by default but are genuine user toggles in Settings (`SettingsView.swift:355/359`, `MacSettingsView.swift:97/101`): map previews fetch MapKit tiles from Apple, and link previews fetch metadata from whatever host a member linked to.
 
@@ -945,7 +1054,7 @@ macOS is one platform on one app record, sharing the bundle id `me.nettrash.Fami
 
 - [x] **[code]** The entitlement key spelling is FIXED (2026-08-31). `FamilyConnect-macOS.entitlements` now declares `com.apple.developer.aps-environment`, which is the spelling both Mac profiles actually grant — the development profile with "development", the store profile with "production"; neither ever granted the iOS key. Verified in the PRODUCT, not the source: a signed Debug build now shows `"com.apple.developer.aps-environment" => "development"` under `codesign -d --entitlements - --xml`. **This does not yet license Variant B of the Mac copy** — that still needs one real alert push seen arriving at a quit Mac.
 - [x] **[code]** "Save a copy" in the Mac attachment viewer is FIXED (2026-08-31, issue #8). The sandbox grant is now `com.apple.security.files.user-selected.read-write` — confirmed present in a signed build via `codesign -d --entitlements` — and the two `try?` calls that threw every failure away are a do/catch that raises an alert. The no-bytes path, which made the same button dead for a different reason, now says so too. **Still unverified by a click:** proving the write actually succeeds needs a signed, sandboxed run under the real bundle id, which shares preferences, Keychain and cache with the everyday app. One manual Save on your own build settles it.
-- [ ] **[code]** Set `ENABLE_HARDENED_RUNTIME`. It is absent from every configuration — optional for the Mac App Store, mandatory for Developer ID notarisation.
+- [x] **[code]** `ENABLE_HARDENED_RUNTIME` is SET, since 2026-09-02 (`9d606dfa`): `"ENABLE_HARDENED_RUNTIME[sdk=macosx*]" = YES` in all six configurations — the app's three and the Share Extension's three. Optional for the Mac App Store, mandatory for Developer ID notarisation.
 - [x] **[code]** Mac screenshots, SHOT 2026-09-17 and unattended from now on: six at 2560x1600 in `ios/docs/screenshots/mac/` — `01-family-chat`, `02-thread`, `03-open-polls`, `04-board`, `05-family`, `06-settings`. The 1.0 names `02-board`, `03-family` and `04-settings` are gone; two numberings in one directory is how the wrong file gets uploaded (#55). `ios/scripts/capture-mac-screenshot.sh start` then `shots` does the whole set, and there is nothing to click: the app takes `-v1.showScreen` (DEBUG-only, `MacScreenshotRoute.swift`) and the script relaunches it once per screen. What that replaced, and why, is worth keeping:
   - **Navigation could not be automated from a terminal at all.** Clicking or typing into another app needs Accessibility permission (System Events answers -25211 without it), and macOS 14+ refuses even cross-app ACTIVATION from a background process, so `NSRunningApplication.activate()` and `open -b` both no-op. A launch argument per screen needs neither.
   - **The capture does not need the window in front of anybody.** `screencapture -l <window id>` copies a window's backing store, in colour, on another Space — but a window that has NEVER been displayed has no backing store, and the result is a transparent frame that composites into a blank blue rectangle. One shot came out that way. `ios/scripts/mac-shot-usable.py` now refuses a frame with fewer than 24 distinct colours, and `shot` tries every candidate window rather than the first.
@@ -954,7 +1063,7 @@ macOS is one platform on one app record, sharing the bundle id `me.nettrash.Fami
   - **No Keychain, either.** An unsigned build reading a Keychain item raises the ACL dialog, and every rebuild is a new binary, so an earlier "Always Allow" does not carry. That dialog can open on a Space nobody is looking at, and `SecItemCopyMatching` then blocks in `applicationDidFinishLaunching`: the app comes up with NO WINDOW and nothing says why. `start` mints a token and hands it over with `-v1.sessionToken` (DEBUG-only).
   - Uploading is still a separate, **[nettrash]**, step.
 - [ ] **[nettrash]** Confirm in the console which App Store Connect fields are record-level (App Privacy, age rating) and which are per-platform (description, keywords, screenshots, what's new, submission), rather than assuming — an answer given for iOS may bind macOS.
-- [ ] **[nettrash]** When the Mac description is written, it must drop CallKit, PushKit, Siri, in-chat camera capture, the photo-library picker, contact linking, *setting* a profile picture, and Leave Family. None of those exist on macOS, and a Mac that is not running is never woken for a call by design. Note the distinction on avatars: `InitialsAvatar` resolves through `AvatarStore` on both platforms and the Mac draws real server avatars (`MacSettingsView.swift:36`, `MacChatView.swift:281`, `MacFamilyView.swift:407`) — what the Mac's Profile section lacks is the picker to upload one, offering only Birthday and Change Password.
+- [ ] **[nettrash]** When the Mac description is written, it must drop CallKit, PushKit, Siri, in-chat camera capture, contact linking, *setting* a profile picture, and Leave Family. None of those exist on macOS, and a Mac that is not running is never woken for a call by design. Note the distinction on avatars: `InitialsAvatar` resolves through `AvatarStore` on both platforms and the Mac draws real server avatars (`MacSettingsView.swift:36`, `MacChatView.swift:281`, `MacFamilyView.swift:407`) — what the Mac's Profile section lacks is the picker to upload one, offering only Birthday and Change Password.
 
 ## Confirm before publishing
 
@@ -968,7 +1077,7 @@ None of the following can be settled from this repository — each depends on th
 - *Push: the deployed server must have `[push.apns]` configured with a key valid for this bundle id, or the notifications bullet and the lock-screen ringing describe nothing the customer will see. That is also why the closed-app notification sentence is scoped to the default server — a family's own server cannot push to the App Store build.*
 - *A report about the owner escalates to the server's `support_contact`, which is commented out by default. If it is unset on fc.nettrash.me the app draws no escalation line at all, and that clause promises a path the customer cannot see. Set it before publishing.*
 - *Contact-card and Favourites calling is iOS-only and correct as written. Siri is deliberately not mentioned: whether a call intent reaches the app on a fresh device without a Siri authorisation step has not been verified on hardware.*
-- *The AI assistant is deliberately absent from this copy. The server ships it off by default and whether the deployed server has it configured is unknown here. If it is on, it needs a sentence of its own — and the privacy policy needs one about what an `@ai` mention in the family chat sends onward, and to whom.*
+- *The AI assistant has been on at fc.nettrash.me since 1.2. The Description still leaves it out, because only a server's operator can turn it on; since 1.4 What's New names the family's instructions and facts "where your server offers it". The privacy policy (nettrash-me repo) must say what an `@ai` mention, the owner's instructions and the facts send onward, and to whom.*
 - *No retention figure appears above on purpose: `retention_days` defaults to 100 days but the live value was not checked. iPad is not claimed either — but not claiming it does not opt out of it, because the target ships device family 1,2 and the App Store page will advertise iPad regardless. Either drop iPad from the target for this submission or open the app on one first; there is no size-class-adaptive layout, so an iPad shows a stretched iPhone screen.*
 
 ### Affecting the TestFlight texts
@@ -978,7 +1087,7 @@ None of the following can be settled from this repository — each depends on th
 - **TURN wiring — the relay sentence depends on it (issue #18).** coturn 4.6.1 is deployed and healthy on the box, but `handlers_call.rs` only emits a TURN entry when `[calls] turn_urls` is non-empty, and a `turn_secret` that does not byte-match coturn's `static-auth-secret` fails silently at allocate time. Check both. If `turn_urls` is empty the relay sentence is FALSE — with no relay a call that cannot connect directly simply fails (`config.rs`, `turn_urls`). Either wire TURN and place one real relayed call, or delete "Where a direct path is blocked, our relay carries the stream instead" from the beta description. Never restore an unconditional "the call never touches the server".
 - **APNs environment (issue #18) — this decides whether the NOTIFICATIONS group works at all.** If `[push.apns] environment` is "sandbox", every alert push to a TestFlight build returns BadDeviceToken, the server treats that as permanently dead and deletes the device row, and PushRegistrar only re-POSTs when the OS token changes — so the tester never gets another push without reinstalling. Confirm `environment = "production"` and `bundle_id = "me.nettrash.FamilyConnect"`, and send one real alert push and one VoIP push to a TestFlight build before inviting anybody.
 - **Mac push (issue #7) — the entitlement is FIXED as of 2026-08-31**, renamed to `com.apple.developer.aps-environment` and confirmed present in a signed build. The tester note saying a quit Mac receives nothing is therefore about the OLD build (100) and should be dropped from any build cut after this change — but only once one real push has been seen arriving, because the entitlement alone does not prove delivery. The "rings" half stays true either way: there is no PushKit on macOS and a Mac is never woken for a call.
-- **The AI assistant is not mentioned anywhere above, on purpose.** `[ai]` defaults to disabled and the clients hide `@ai` when the server reports no assistant, and whether it is configured on the live box is unknown here. Check it; if it is on, both texts need a paragraph — including that an `@ai` mention in the family chat sends other members' words to the operator's Azure OpenAI, and that `ai_history` defaults to on.
+- **The AI assistant is not mentioned anywhere above.** It has been on at fc.nettrash.me since 1.2, and the clients show `@ai` only where the server reports an assistant. Testers meet the consent screen in the app, which names the processor and everything that travels. Neither text has a paragraph for it; if one is added, it must say that an `@ai` mention in the family chat or a group sends other members' words to the operator's Azure OpenAI while `ai_history` is on (its default), and that since 1.4 the owner's instructions go with every question and, with the facts switch on, the closest of the family's facts.
 - **Retention.** The server sweeps messages *and their photos, videos, voice notes and files* older than `retention_days` (default 100). Check the live value; if it is not 0, testers should be told their history has an expiry date, because nothing in the app says so.
 - **Siri and Apple Watch.** The Contacts sentence deliberately claims only the contact card. No code requests Siri authorisation, and whether the call intents reach the app unprompted is unverified. Watch answering is standard CallKit behaviour but nothing here covers it — no entitlement, no test — and the shipping build logs and discards every `CXTransaction` error with no completion, so a refused `CXStartCallAction` leaves the in-app Hang Up dead. Verify on a real device and a paired Watch before either claim goes into the text.
 - **Voice/video wording.** `docs/protocol.md:1315` and `CallManager.swift:6` still say "voice only"/"audio only". Both are stale against `protocol.md:1481` and the shipping code; correct them in the authoritative doc before anything quotes it.
@@ -1029,7 +1138,39 @@ A private messenger for one family, native on the Mac: chats and groups in a sid
 *1.3, 2026-11-05: groups in, "voice notes" → "voice messages" (round video ones are messages
 too). Promotional text changes without a review, so this can be pasted before the version is.*
 
+### macOS What's New in 1.4 (2183/4000 chars)
+
+YOUR FAMILY'S OWN ASSISTANT. Where your server offers it, the family's owner can now give the assistant instructions — its tone, what it is for, what it should not do — in the Family window, and every member can read them there. The family can also keep facts for it to know. They are off until the owner turns on Use the family's facts, and the owner chooses who may add them. Family Facts lists each one with who added it and when; add one there, or with Add to Family Facts on a message of your own. Whoever added a fact, or the owner, can remove it.
+
+SAVE ANY ATTACHMENT. Every photo, video, recording and file can now be saved, from the viewer or the message's menu. Save… suggests a name — the file's own, or its kind and when it was sent — and then offers Show in Finder; Share… sends it on. In the viewer, ⌘S saves the picture.
+
+REACTIONS. Choosing a reaction now has a search, by the emoji's names in every language the app speaks. The quick row adds the emoji you used last and up to three you use most, counted on your Mac, and hovering over a reaction shows who reacted.
+
+SHORTCUTS. The Shortcuts app now has Send a Message and Send an Attachment, to a member or the family chat, so a shortcut can send on a schedule. A send that fails shows in the chat with Retry.
+
+COPY IMAGE. In the viewer, Copy Image copies a received photo without downloading it again.
+
+FAMILY IS A WINDOW. Family now opens in a window of its own that you can make larger, like the Board. New Chat is ⌘N and the Board ⇧⌘B, and Remove from Family asks first. Settings is in four panes, and a chat you open is ready to type into.
+
+WHEN A CALL DROPS. A voice call that drops, rather than one somebody ends, now plays three short falling notes once, so you hear that the call is gone even when you are not looking at the screen.
+
+SCREENS THAT SAY WHAT HAPPENED. A refused edit, block, report, vote or reaction now says why, in your language, and keeps what you typed. A board note that fails to save keeps its text, a chat or a board that could not be read says so, with Retry, instead of looking empty, and a thread's messages have the chat's menu.
+
+FIXED. Closing the main window could crash the app.
+
+*The Mac's own, written on 2026-12-22 with the iOS field: the same assistant, reactions, Shortcuts,
+Copy Image and dropped-call paragraphs (the cue added on 2026-12-24, as on iOS), with what the Mac
+does differently — instructions and facts in the Family window (`MacFamilyView`'s "Family Facts"
+section, Manage…), #183 Save… and Share… with Saved and Show in Finder (`MacAttachmentExport`),
+#134's hover over a reaction — and what only the Mac gained: #137 m13's Family window and m8's ⌘N /
+⇧⌘B (`MacFileCommands`, the Board scene's shortcut), #213's confirmed Remove from Family, #257's
+four Settings panes and a chat ready to type into, #149's crash on closing the main window. Nothing
+here may claim a quit Mac is rung. If 1.3 never went out on the Mac, paste the 1.3 text below this
+one as well.*
+
 ### macOS What's New in 1.3 (2308/4000 chars)
+
+*History: the 1.3 field, superseded by 1.4 above and kept as written — paste it only where the 1.4 note says to.*
 
 GROUPS. Start a chat for part of your family with New Group in the toolbar: give it a name and choose who is in it. Only its members see it, and it does what the family chat does — photos, polls, threads, stickers, voice and video messages. Whoever started it can rename it, add or remove people, or delete it; anyone can leave.
 
@@ -1113,7 +1254,7 @@ drew outside its window (#67). Both are fixed, and both are what a Mac customer 
 noticed. Nothing here may claim a quit Mac is notified or rung — see the variants in the Mac
 checklist below.*
 
-### macOS Description (3995/4000 chars)
+### macOS Description (4000/4000 chars)
 
 Family Connect is a private messenger for one family and nobody else — no feed, no discovery, no directory of users. The only people who can reach you are the ones your family's owner let in.
 
@@ -1140,11 +1281,16 @@ Day to day it works like any modern messenger:
 - Block anyone: their messages fold behind a row you can click, their chat leaves your list, their calls never reach you
 - Eight languages, Serbian in both alphabets
 
-No ads, analytics, tracking or crash reporting. Its one piece of third-party code, Google's open-source WebRTC library (BSD), carries calls and nothing else.
+No ads, analytics, tracking or crash reporting. Third-party code is open source only: WebRTC for calls, and KaTeX, Mermaid and Graphviz for formulas and diagrams.
 
 And the honest limits. A Mac rings for a call only while the app is running — closing the window leaves it listening in the menu bar — and a quit Mac's notifications say who wrote, never what. This is not end-to-end encryption, and we will not imply it is: messages and attachments travel encrypted to the server your family chose — plain http only for a server on your own network — and whoever runs it can read them. Calls are different: picture and sound go straight between the two devices wherever the network allows; where it does not, the call connects only if your server's operator runs a relay, which forwards it encrypted and cannot read it. Some things reach past your server: the map under a shared location and link previews, both switchable in Settings, and a public STUN server asked for your address on a call. There is no message search yet, and how long old messages are kept is the server operator's setting.
 
 If you want your family's conversations off big-tech servers — and, when you are ready, on hardware you own — this is what Family Connect is for.
+
+*1.4, 2026-12-22: the same one-sentence change as iOS — the third-party code now names KaTeX,
+Mermaid and Graphviz beside WebRTC — which lands this field on EXACTLY 4000: any later addition
+needs a cut first. "A window each for the board and a call" is still true, though since 1.4 the
+family has a window too; there was no room to say so.*
 
 *1.3, 2026-11-04: groups, several families and the formulas, diagrams and graphs went into the
 list, paid for in wording only — "There is no vendor cloud" became "No vendor cloud", "the default
@@ -1157,35 +1303,44 @@ chat,messenger,private,self-hosted,server,calls,video,voice,photos,relatives,gra
 
 *("family" and "connect" are left out for the same reason as on iOS — the app name carries them, and if the record is named "Family" rather than "Family Connect", "connect" belongs here in place of "desktop". The iOS list's "group" is dropped: on a Mac the search that matters is for a desktop messenger, and there are no group calls to index. "mac" is deliberately absent — every app in this store is a Mac app, so the word buys nothing. "kids" stays out on both platforms: a keyword implying a child audience invites a Guideline 1.3 and age-rating question this app cannot answer.)*
 
-## macOS — Notes for App Review (paste verbatim — 3967 as written, 3981 with the placeholders filled / 4000)
+## macOS — Notes for App Review (paste verbatim — 3943 as written, 3984 with the placeholders filled / 4000)
 
-DEMO SERVER: [DEMO_SERVER_URL] — compiled in; nothing to configure.
+DEMO SERVER: [DEMO_SERVER_URL] — compiled in, online throughout.
 
 DEMO ACCOUNTS.
-- Owner: [DEMO_USER] / [DEMO_PASS]. Owns the seeded reviewer family: photos, video, voice note, polls, location, board notes, a 1:1 chat.
-- Second: [DEMO_USER_2] / [DEMO_PASS_2], same family — on a second Mac for typing, read receipts and a call.
-- Expired subscription: [EXPIRED_USER] / [EXPIRED_PASS]. Its family's subscription has ended.
+- Owner: [DEMO_USER] / [DEMO_PASS]. Owns the seeded reviewer family, with a 1:1 chat.
+- Second: [DEMO_USER_2] / [DEMO_PASS_2], same family, on a second Mac: typing, receipts, a call.
+- Expired subscription: [EXPIRED_USER] / [EXPIRED_PASS].
 - Invite code [INVITE_CODE]. Support [SUPPORT_EMAIL].
 
-NEW IN 1.3. Groups: New Group in the toolbar. Several families: in Settings.
+NEW IN 1.4. Family (toolbar) is now a window, with the assistant's instructions and facts.
 
-SUBSCRIPTION (3.1.2). As [EXPIRED_USER], Renew (banner above the sidebar, or Settings) opens the purchase screen; buy either plan in Sandbox and the banner goes. A NEW family also needs one; older ones, the review family too, are free.
+SUBSCRIPTION (3.1.2). As [EXPIRED_USER], Renew (banner or Settings) opens the purchase screen; buy in Sandbox.
 
-WHAT IT IS. A native macOS 14+ build (named Family), not Catalyst; same app and bundle id as iOS. Its server is online throughout the review. Toolbar: Board, Family, Settings.
+WHAT IT IS. A native macOS 14+ build (named Family), not Catalyst; same app and bundle id as iOS.
 
 CONTACT IS CONTAINED (guideline 1.2). No public feed, discovery, directory or user search. Registration is open (username, name, password; no email or phone), but an account in no family can start nothing: one-to-one chats, reports, blocks and calls are refused server-side unless both share a family. The only ways in are creating a family or an 8-character invite code; a new family defaults to "Need approval", so the owner admits each member, may rotate the code, cap it, close joining or remove anyone.
 
-REPORT AND BLOCK. Right-click a message → "Safety", or "Safety" on a member's row in the Family sheet. Four fixed reasons. The moderator is the family owner: reports arrive in that sheet, under Reports, and push them. A report naming the owner is never listed to them: the sheet shows [SUPPORT_EMAIL], which we monitor.
+REPORT AND BLOCK. Right-click a message, or a member's row in the Family window → "Safety". Four fixed reasons. The moderator is the family owner: reports arrive there, under Reports, and push them. A report naming the owner is never listed to them: the Report sheet shows [SUPPORT_EMAIL], which we monitor.
 
-DELETE ACCOUNT (5.1.1(v)). Settings in the toolbar → last section, beside Log Out. It asks for the account password and a confirmation, then runs at once, irreversibly, erasing the username, display name, password, avatar, birthday and every token. It also flags a live subscription. One-to-one chats go for both people; family-chat messages, notes and reactions stay as "Deleted account".
+DELETE ACCOUNT (5.1.1(v)). Settings (toolbar) → last section, beside Log Out. It asks for the password and a confirmation, then runs at once, irreversibly, erasing the username, display name, password, avatar, birthday and every token; it flags a live subscription. One-to-one chats go for both people; family-chat messages, notes and reactions stay as "Deleted account".
 
-NOT END-TO-END ENCRYPTED, and the app does not claim to be. Message text, photos, files and locations are readable by the chosen server's operator — on the default server, the developer. Call media (DTLS-SRTP) is peer to peer, or relayed by our server still encrypted.
+NOT END-TO-END ENCRYPTED, nor claimed to be. Message text, photos, files and locations are readable by the chosen server's operator — on the default server, the developer. Call media (DTLS-SRTP) is peer to peer, or relayed by our server still encrypted.
 
 com.apple.security.network.server. Calls are peer to peer: WebRTC binds UDP sockets that receive the far side's ICE checks and media — inbound traffic the sandbox counts as serving, so network.client alone leaves calls unconnected. Nothing else uses it: no listening port, no embedded server, no Bonjour.
 
-AI ASSISTANT — CONSENT (5.1.1(i), 5.1.2(i)). The optional assistant is the only feature sending anything to third parties: [AI_PROCESSOR], and the lookup services its screen names (web search, Open-Meteo, Wikipedia). Before a member's first message reaches it, that screen names each recipient and all that travels — the message; in the family chat only an @ai message, with the last 30 days / 200 messages (others' words, names, times) while history is on; a photo only when attached and allowed; a recording's sound only when its text is asked for (another member's only with the owner's switch and their consent); to lookups only the short query the assistant writes, after a second agreement. Nothing is sent until "I Agree", the server refuses (403) until then, and Settings → Assistant withdraws it. [DEMO_USER] has NOT agreed, so it appears on its first message. Policy: nettrash.me/appstore/familyconnect/privacy.html
+AI ASSISTANT — CONSENT (5.1.1(i), 5.1.2(i)). The optional assistant is the only feature sending anything to third parties: [AI_PROCESSOR], and the lookup services its screen names (web search, Open-Meteo, Wikipedia). Before a member's first message reaches it, that screen names each recipient and all that travels — the message; in the family chat or a group only an @ai message, with the last 30 days / 200 messages (others' words, names, times) while history is on; a photo only when attached and allowed; a recording's sound only when its text is asked for (another member's only with the owner's switch and their consent); to lookups only the short query the assistant writes, after a second agreement. Every question also carries the owner's instructions. The screen now adds: "While the family owner has Use the family's facts turned on, the facts your family saved are also sent to [AI_PROCESSOR], and the ones closest to your question go with it." Off by default; each fact is embedded there once, each question too, and the 5 closest go with it. Nothing is sent until "I Agree", the server refuses (403) until then, and Settings → Assistant withdraws it, for the facts they added too. [DEMO_USER] has NOT agreed, so it appears on its first message. Policy: nettrash.me/appstore/familyconnect/privacy.html
 
-CALLS NEED THE APP RUNNING. Closing the main window leaves Family running in the menu bar. While it runs a call arrives as an alert; a quit Mac gets message notifications (who wrote, never what) but is never rung. On one Wi-Fi, allow Local Network access when macOS asks.
+CALLS NEED THE APP RUNNING. With its windows closed Family stays in the menu bar and still rings; a quit Mac gets message notifications but is never rung. On one Wi-Fi, allow Local Network access.
+
+*DONE 2026-12-22 for 1.4, as on iOS: NEW IN 1.4, the AI paragraph's instructions and facts with
+the consent line verbatim, and Family a window, not a sheet (#246), in NEW IN 1.4 and REPORT AND
+BLOCK. Paid for, never from a guideline answer or the network.server paragraph: the 1.3 lines
+(NEW IN 1.3, the subscription's banner and new-family sentences, the expired account's
+explanation), the owner's seeded-content list (the iOS checklist has it), WHAT IT IS's toolbar list,
+and shorter wording in DEMO ACCOUNTS, DELETE ACCOUNT, NOT END-TO-END and CALLS NEED THE APP
+RUNNING, which lost "who wrote, never what" (the Description keeps it). `[AI_PROCESSOR]` appears
+TWICE here too.*
 
 ## macOS — Reviewer walkthrough (supporting detail — not pasted into App Store Connect)
 
@@ -1204,9 +1359,11 @@ AppKit/SwiftUI app, not a stretched port.
 A `NavigationSplitView`: conversations in the sidebar, the selected thread in the detail pane,
 the family chat first. Right-click a conversation → **Open in New Window** gives that thread a
 window of its own, with the same toolbar call buttons. The window toolbar carries **Board**,
-**Family** and **Settings**, in that order, plus a **Return to Call** button that appears only
-while a call is in progress. Two more windows open on demand: the **Board** (one per family, so a
-single window) and the **attachment viewer**.
+**New Group**, **Family** and **Settings**, in that order, plus a **Return to Call** button that
+appears only while a call is in progress. More windows open on demand: the **Board** (one per
+family, so a single window; also Window ▸ Board, **⇧⌘B**), **Family** (a window of its own since
+1.4, #246 — it was a sheet that could not be resized) and the **attachment viewer**. The File
+menu has **New Chat ⌘N**, **New Group ⇧⌘N** and **New Window ⌥⌘N**.
 
 Three navigation facts worth stating before a reviewer hunts for them: **Settings is a window of
 its own** — the toolbar's Settings button, the App menu's **Settings…** item and **⌘,** all open
@@ -1214,8 +1371,9 @@ the same one, which is a 1.1 change (it was a sheet in 1.0, and every note in th
 those two doors were dead has been corrected; `FamilyConnectApp.swift`'s `Settings` scene, added
 2026-09-02, is what macOS builds the menu item from); **owner tools are not on the toolbar** —
 join requests, the invite code with Copy and Rotate, the join policy, the member cap, per-member
-birthday, password reset, remove from family and the Reports inbox are all sections of the
-**Family** sheet; and there is **no message search**, on either platform.
+birthday, password reset, remove from family, the Reports inbox and, for the owner, the
+assistant's instructions and facts switch are all sections of the **Family** window; and there is
+**no message search**, on either platform.
 
 ### Step by step
 
@@ -1226,17 +1384,21 @@ birthday, password reset, remove from family and the Reports inbox are all secti
    Keychain, the Mac asks at launch, before anything is on screen; a first run with no stored
    session waits and asks at the end of the first successful sync, in context. Both are the same
    alert/sound/badge request, and a refusal is remembered.
-3. **Media, through the file panel.** The paperclip menu offers **Attach a File…**, **Paste**,
-   **Record Audio**, **Location** and (in the family chat) **Poll**. "Attach a File…" is a plain
-   `NSOpenPanel` with no type restriction and multiple selection — the kind of each attachment is
-   decided from the file itself, which is why the Mac needs no separate "photo or video" door.
-   ⌘V works too; there is no drag and drop. Up to ten attachments a message, 100 MB each;
-   whatever is typed becomes their caption, and nothing leaves until Send. Several photos draw as
-   one album card: **click it once** to open the viewer window — the toolbar arrows and the ← →
-   keys page through it, and **Share…** hands off to the standard macOS share menu
-   (`NSSharingServicePicker`). Double-clicking a bubble adds a heart reaction rather than opening
-   anything. Please do not test **Save…** in that viewer — see the limitations below.
-4. **A voice message.** Paperclip → **Record Audio**. First use raises the microphone prompt:
+3. **Media, through the paperclip.** The paperclip menu offers, in three groups: **Photo or
+   Video…** (the system photo picker, straight from the Photos library, since 1.2), **File…** and
+   **Paste**; **Record Voice Message** and **Record Video Message**; and **Ask the Assistant**
+   (the family chat or a group, where the server has an assistant), **Location** and, in the
+   family chat or a group, **Poll…**. "File…" is a plain `NSOpenPanel` with no type restriction
+   and multiple selection — the kind of each attachment is decided from the file itself. ⌘V works
+   too, and so does dropping files from the Finder onto the window. Up to ten attachments a
+   message, 100 MB each; whatever is typed becomes their caption, and nothing leaves until Send.
+   Several photos draw as one album card: **click it once** to open the viewer window — the
+   toolbar arrows and the ← → keys page through it, **Copy Image** copies a received photo,
+   **Save…** (⌘S) opens a save panel with the name the app suggests and then offers **Show in
+   Finder**, and **Share…** hands off to the standard macOS share menu (`NSSharingServicePicker`).
+   A message's right-click menu has the same Save… and Share…. Double-clicking a bubble adds a
+   heart reaction rather than opening anything.
+4. **A voice message.** Paperclip → **Record Voice Message**. First use raises the microphone prompt:
    *"Voice calls and voice messages use the microphone, and a video you shoot in a chat records
    sound with it. Family never listens outside a call, a recording or the camera."* A strip in the
    composer shows elapsed time with Cancel and Stop; the sent note plays and scrubs inside the
@@ -1301,6 +1463,14 @@ the typed message stays in the field either way. The sheet is a fixed-size Mac s
 Mac sheet cannot be resized by the person reading it. Withdrawal is Settings (toolbar, or ⌘,)
 → **Assistant** → **Stop Sending My Messages**, beside the date they agreed.
 
+**Instructions and facts (1.4)** work as on iOS — read "The family's own assistant: instructions
+and facts" above for what goes where — and again only the doors differ. Everything is in the
+**Family** window (toolbar Family): the owner's **Instructions for the assistant** and **Facts
+for the assistant** sections (Use the family's facts, Who can add facts), a member's read-only
+view of the instructions, and, for everyone, a **Family Facts** section whose **Manage…** opens
+the list. **Add to Family Facts** is in the right-click menu of one's own message, in a chat and
+in a thread.
+
 Both apps share one account, so the answer follows the person and not the machine: agreeing on
 the iPhone means the Mac stops asking, and withdrawing on the Mac stops the iPhone at its next
 `/me` — which is step 1 of every resync, so within seconds rather than at the next launch.
@@ -1331,7 +1501,7 @@ reachable in exactly two places on the Mac:
   report naming the owner is stored, never listed to them and raises no push for them; the report
   sheet instead shows the server's published support contact, `[SUPPORT_EMAIL]` on the default
   server, monitored by us, and we can act on the account directly on that server.
-- **The owner's other levers**, all in the same Family sheet: approve each join, rotate the invite
+- **The owner's other levers**, all in the same Family window: approve each join, rotate the invite
   code (the old one stops working at once), cap the number of members, set the policy to "Nobody"
   so a valid code is answered exactly as an invalid one, or remove a member from the family.
 
@@ -1365,16 +1535,8 @@ is design and which half is not.
 
 ### Known Mac limitations we would rather state than have found
 
-- **"Save…" in the attachment viewer.** The sandbox grants only
-  `com.apple.security.files.user-selected.read-write` as of 2026-08-31 (it was read-only, which is
-  what made this dead),
-  and the copy is wrapped in `try?` — so a failure is silent. Do not put that button in a Mac
-  screenshot or a review note until it is fixed or removed, and verify it on a **signed** build.
-  **Share…** is unaffected: `NSSharingServicePicker` needs no entitlement.
-- **`ENABLE_HARDENED_RUNTIME` is unset** in every configuration. Optional for the Mac App Store,
-  mandatory for Developer ID notarisation.
-- **Not on macOS at all, and the Mac copy must never imply otherwise:** in-chat camera capture, a
-  photo-library picker, CallKit, PushKit, Siri, contact linking, calling from a contact card or
+- **Not on macOS at all, and the Mac copy must never imply otherwise:** in-chat camera capture
+  (the system camera; round video messages do use the camera), CallKit, PushKit, Siri, contact linking, calling from a contact card or
   Favourites, lock-screen ringing, Leave Family, and any way to *set* a profile picture — the Mac
   draws real avatars from the server, but its Profile section offers only Birthday and Change
   Password. Message search exists on neither platform.
@@ -1388,8 +1550,11 @@ is design and which half is not.
 > - Fix `com.apple.developer.aps-environment` in `FamilyConnect-macOS.entitlements`, then re-read
 >   the "PLEASE LEAVE THE APP OPEN" paragraph: the *ringing* half stays true either way, but the
 >   *messages* half changes from "not woken" to "woken", and the text must match the build.
-> - Fix or remove "Save…" in `MacAttachmentViewer.swift`, and confirm on a signed build.
-> - Set `ENABLE_HARDENED_RUNTIME`.
+> - DONE: "Save…" works — `files.user-selected.read-write` since 2026-08-31 (#8), failures
+>   raise an alert, and since 1.4 (#183) every attachment has Save… and Share…, in the viewer and
+>   in a message's menu. The two limitations that stood below (Save… silent, hardened runtime
+>   unset) are gone, and so is "Please do not test Save…" in step 3.
+> - DONE: `ENABLE_HARDENED_RUNTIME` is set for macOS in all six configurations since 2026-09-02.
 > - Provision the demo material on the live server and fill `[DEMO_SERVER_URL]`, `[DEMO_USER]`,
 >   `[DEMO_PASS]`, `[DEMO_USER_2]`, `[DEMO_PASS_2]`, `[INVITE_CODE]`, `[SUPPORT_EMAIL]`, then
 >   **re-count the block**: real values are longer than the placeholders, the current text is
@@ -1398,7 +1563,7 @@ is design and which half is not.
 >   them: `[calls] enabled` and `video_enabled` on; whether `turn_urls`/`turn_secret` are wired,
 >   since with `turn_urls` empty a call that cannot go direct simply fails and the relay clause is
 >   false; `support_contact` set, or the escalation line the Report sheet promises is drawn
->   nowhere; and whether `[ai]` is enabled, which the Mac inherits unchanged.
+>   nowhere. `[ai]` is answered — on since 1.2, the facts too for 1.4 — and the Mac inherits it.
 > - Mac screenshots are done: SIX at 2560x1600 in `ios/docs/screenshots/mac/`, re-shot for 1.1 on
 >   2026-09-17 by `ios/scripts/capture-mac-screenshot.sh start` then `shots`, which needs nobody to
 >   click anything. It captures one window by id and never a region of the screen. The vibrancy
@@ -1425,7 +1590,7 @@ In this build:
 - Polls in the family chat, a board of sticker notes anyone can drag, reactions, replies, and editing your own messages.
 - Sharing in from other apps: send photos or files to Family from any Mac share menu, pick the chat, and they wait there until you press Send.
 - Read receipts in one-to-one chats, unread counts, typing indicators, and history kept on the Mac, so it opens to your chats with no network.
-- Report and Block, under "Safety" in a message's menu and on a member's row in the Family sheet. The owner is the moderator and has a Reports inbox.
+- Report and Block, under "Safety" in a message's menu and on a member's row in the Family window. The owner is the moderator and has a Reports inbox.
 - New in 1.2: voice messages from the microphone in an empty message box, round video messages from the video button, a family sticker pack, the menu bar icon (close the window; Control-Option-Command-F brings it back), and Settings, Notifications.
 - Nine languages: English, German, Spanish, French, Japanese, Russian, Serbian in both scripts, and Simplified Chinese.
 
@@ -1437,19 +1602,21 @@ And this is not end-to-end encryption. Messages and files are stored on the serv
 
 No ads, no analytics, no tracking — so the only way we learn about a problem is you telling us. If anything is confusing, slow or broken, use TestFlight's "Send Beta Feedback" — a screenshot helps — or email us. Thank you for testing.
 
-*(3,973 characters of the 4,000 limit, measured WITH the blank lines the field carries. Rewritten for 1.1 on 2026-09-17: a New-in-1.1 bullet, the stale "⌘, and the Settings item do nothing" sentence gone (1.1 gave Settings a window), the menu-bar name corrected to Family — only the bundle in Applications is FamilyConnect — and a dozen sentences tightened to pay for it. As written above — i.e. with the shipped-today notification paragraph. The post-entitlement-fix variant in the checklist below brings it to 3,842. Pairs with Feedback Email — set it to the support address.)*
+*(3,650 characters of the 4,000 limit by `count-appstore.py` on 2026-12-22, when 1.4 changed "Family sheet" to "Family window". Rewritten for 1.1 on 2026-09-17: a New-in-1.1 bullet, the stale "⌘, and the Settings item do nothing" sentence gone (1.1 gave Settings a window), the menu-bar name corrected to Family — only the bundle in Applications is FamilyConnect — and a dozen sentences tightened to pay for it. As written above — i.e. with the shipped-today notification paragraph. The post-entitlement-fix variant in the checklist below brings it to 3,842. Pairs with Feedback Email — set it to the support address.)*
 
 *(macOS asks for notification permission earlier than iOS does: `MacAppDelegate.applicationDidFinishLaunching` calls `ensureRegistered()` at launch whenever a session token is already in the Keychain, so a returning tester sees the prompt before any family screen. That is why the What to Test text says so out loud.)*
 
 ### macOS — before this copy is filed
 
-- [ ] **[nettrash]** Resolve `[ai]` on fc.nettrash.me **before** filing either platform's copy.
-  The assistant is a visible control in the Mac build (`MacConversationView.swift:1291`, drawn only
-  when the server reports one configured), and neither Description mentions it. If it is ON, both
-  listings need a sentence for it, the privacy policy needs the Azure OpenAI flow, and the App
-  Privacy answers need revisiting — an `@ai` mention in the family chat sends other members'
-  recent transcript, because `families.ai_history` defaults to true. If it is OFF, say so in the
-  review notes: the server is open source and a reviewer can read `ai.rs`.
+- [x] **[nettrash]** `[ai]` on fc.nettrash.me is RESOLVED: on since 1.2, with `[ai.embeddings]`
+  (the family's facts) on for 1.4. The assistant is a visible control in the Mac build, drawn only
+  when the server reports one configured. Both review-notes blocks describe it and its consent;
+  since 1.4 both What's New fields name the instructions and facts "where your server offers
+  it", while the Descriptions still leave the assistant out. The privacy policy carries the Azure
+  OpenAI flow (it needs 1.4's instructions and facts, in the nettrash-me repo), and the App
+  Privacy answers need no new type: the instructions and facts are Other User Content. An `@ai`
+  mention in the family chat sends other members' recent transcript while
+  `families.ai_history` is on, its default.
 - [x] **[nettrash]** The `com.apple.developer.aps-environment` fix HAS landed and is verified in a signed binary, and on 2026-10-08 a real alert push was seen arriving at a QUIT Mac ("New message" — the Mac is pushed who, never what, since #84). The Mac copy now uses Variant B, rewritten for 1.2: the Description's honest limits, the Notes for App Review, the Beta App Description and What to Test all say a quit Mac is notified but never rung.
 - [x] **[code]** DONE 2026-09-17, by re-shooting rather than retouching: the whole Mac set was
   taken again for 1.1 and neither complaint survives. The grey material bars are gone — a sheet is
@@ -1471,13 +1638,13 @@ Attachments, windows and calls have the most moving parts. Groups are ALONE, TWO
 
 WINDOWS — ALONE. Right-click a conversation, "Open in New Window", then type in both: they must stay in step, and closing one must not disturb the other. Open the Board and the attachment viewer; page it with the arrow keys.
 
-SENDING THINGS — ALONE, last line needs a partner. Ten attachments of mixed kinds on one message, ⌘-clicked in the file panel. A voice note — Cancel as well as Stop. Then "Save a copy" in the viewer: pick a folder, look in it, and tell us whether the file is really there — the answer we most want. Edit a message; the "edited" marker must reach a machine that was closed.
+SENDING THINGS — ALONE, last line needs a partner. Ten attachments of mixed kinds on one message, ⌘-clicked in the file panel. A voice note — Cancel as well as Stop. Then Save… on an attachment, from the viewer or the message's menu: the name it suggests, the file where you pointed it, Show in Finder. Edit a message; the "edited" marker must reach a machine that was closed.
 
 CALLS — TWO MACHINES, both with the app running. Voice and video from a one-to-one chat: mute, camera on and off, hang up from each side. Then answer and immediately send the app to the back; decline. On shared Wi-Fi the first call asks for Local Network permission — accept it, then deny it on the second Mac. Denying the camera must not end a video call; the microphone is the one that does.
 
 LOSING THE NETWORK — ALONE. Wi-Fi off mid-send: a text bubble goes to Failed with click-to-retry — but an attachment never becomes a bubble; the composer says "Couldn't send that" and hands the files back. Cold start offline: cached chats open, not an error.
 
-SAFETY — TWO TESTERS. Report and Block: under "Safety" in a message's menu, and on a member's row in the Family sheet. Blocking hides their family-chat messages behind "Hidden — blocked member" (one click reveals), drops your direct chat, and stops calls both ways — but differently: yours to them is refused, theirs to you never reaches you at all. Anything that reaches you is the leak. Report a message, then edit it: Reports must still show the original. Report the owner — they must never see it.
+SAFETY — TWO TESTERS. Report and Block: under "Safety" in a message's menu, and on a member's row in the Family window. Blocking hides their family-chat messages behind "Hidden — blocked member" (one click reveals), drops your direct chat, and stops calls both ways — but differently: yours to them is refused, theirs to you never reaches you at all. Anything that reaches you is the leak. Report a message, then edit it: Reports must still show the original. Report the owner — they must never see it.
 
 NOTIFICATIONS — TWO TESTERS. The prompt can come at launch, before you join a family; expected here. With the app behind other windows, and again with it quit, have your partner message you: a banner should say who wrote, never what, click through to that chat, and the menu bar count rises. Same for a call, with Answer and Decline on the alert. Owners: a join request and a report each raise one.
 
@@ -1485,7 +1652,7 @@ MENU BAR — TWO TESTERS. Close the main window: the app stays as a menu bar ico
 
 SHOULD NOT HAPPEN. No banner for the chat whose window is frontmost; reading a chat clears its badge, its banners and the menu bar count. The family chat never shows a double checkmark — read receipts are one-to-one only. Bringing the app forward must not by itself clear an unread count. A birthday must never notify anybody. Nothing should ask for camera, microphone or location outside a call, a recording or a location share, and never for Contacts. A ring reaching a fully quit Mac is worth reporting.
 
-DELIBERATE, DON'T REPORT. A quit Mac never rings. No camera for photos in a chat (video messages use it). No profile picture to set, no message search, no group call, no Speaker button, no camera flip. Prompts stay English in every language.
+DELIBERATE, DON'T REPORT. A quit Mac never rings. No camera for photos in a chat (video messages use it). No profile picture to set, no message search, no group call, no Speaker button, no camera flip.
 
 DELETE ACCOUNT — LAST, ON AN ACCOUNT YOU CAN LOSE. Settings (⌘,), beside Log Out: password, then immediate and irreversible. Afterwards: your one-to-one chat is gone for your partner too; your family-chat messages, board notes and reactions stay as "Deleted account".
 
@@ -1508,12 +1675,12 @@ That takes the Description to 3,842 characters. In What to Test, the four depend
 Each item below is tagged **[code]** (a change in this repository) or **[nettrash]** (his App Store Connect account, his server, or his call), as in the iOS checklist.
 
 - [x] **[code]** The entitlement rename is DONE and verified in a signed binary (2026-08-31), and since 2026-10-08 the copy uses **Variant B** (see the item above). Kept for the record — it said, before the push was seen: the second half of Variant B's condition — one real alert push arriving at a quit Mac — has not been observed, and the entitlement is necessary but not sufficient (the server also has to hold APNs credentials that work for this bundle id on the macOS platform row). Send one, then switch.
-- [x] **[code]** "Save a copy" is fixed (issue #8): the read-write grant is in the signed binary and failures now surface as an alert instead of vanishing. The tester note asking whether Save really writes the file should become a plain "check Save a copy writes where you point it" once one manual save has been seen to work.
-- [ ] **[code]** Set `ENABLE_HARDENED_RUNTIME`. It is absent from every configuration in `project.pbxproj` — optional for a Mac App Store submission, mandatory the moment anything is distributed with Developer ID and notarised. Setting it now costs nothing and removes a surprise from a later direct-download build.
+- [x] **[code]** "Save a copy" is fixed (issue #8): the read-write grant is in the signed binary and failures now surface as an alert instead of vanishing. The tester note asking whether Save really writes the file should become a plain "check Save a copy writes where you point it" once one manual save has been seen to work. DONE for 1.4: What to Test now asks for Save…, its suggested name and Show in Finder (#183).
+- [x] **[code]** `ENABLE_HARDENED_RUNTIME` is SET: `"ENABLE_HARDENED_RUNTIME[sdk=macosx*]" = YES` in all six configurations of `project.pbxproj` (the app's and the Share Extension's) since 2026-09-02 — optional for a Mac App Store submission, mandatory the moment anything is distributed with Developer ID and notarised.
 - [ ] **[nettrash]** Upload the six Mac screenshots from `ios/docs/screenshots/mac/` — `01-family-chat.png`, `02-thread.png`, `03-open-polls.png`, `04-board.png`, `05-family.png`, `06-settings.png`, all 2560x1600. THE OLD ITEM'S WORRIES ARE GONE: the grey material bars are not in this set, and the invite code on screen is the disposable fixture's. What follows is the superseded text, kept only so nobody re-files it — `01-family-chat.png`, `02-board.png`, `03-family.png`, `04-settings.png`, all 2560×1600, which is one of the sizes App Store Connect accepts for Mac. Two carry a known cosmetic flaw and should be looked at before they go up: in `03-family.png` and `04-settings.png` the sheet's material bars render as flat grey, because the capture takes the window alone and a vibrancy material with no backdrop behind it has nothing to blur. That is a capture artefact, not a bug in the app, but it is what a customer sees on the product page — either re-shoot those two over a desktop backdrop, or accept them knowingly.
 - [ ] **[nettrash]** Confirm in App Store Connect which fields are **record-level** and which are **per-platform**, rather than assuming. macOS is a platform on the *same* app record, sharing the bundle id `me.nettrash.FamilyConnect` — never a second record and never a second bundle id. Description, keywords, screenshots, what's new and the submission itself are per-platform and must be written for the Mac; App Privacy and the age rating are record-level and were already filed from the iOS side, so an answer given there binds this one. Verify that split in the console before filling anything in, because a record-level field re-answered "for macOS" silently rewrites the iOS answer too.
 - [ ] **[nettrash]** Cut the Mac archive from the **FamilyConnect-nettrash** scheme (Release-nettrash), for the same reason as iOS: only that configuration compiles in `FC_DEFAULT_SERVER_URL = https://fc.nettrash.me`. A plain FamilyConnect/Release archive opens on the server screen instead, which falsifies "the build is already pointed at our server" in the first paragraph of the Beta App Description and the whole GETTING IN group.
-- [ ] **[code]** Before the Mac description is written, re-read the exclusion list: no CallKit, no PushKit, no Siri, no contact linking, no in-chat camera capture, no photo-library picker, no *setting* a profile picture, no Leave Family, no Settings scene, no message search. None of it exists on macOS, and none of the iOS listing copy is written to be true of this platform — the Mac description is a fresh text, not an edit of the iOS one.
+- [ ] **[code]** Before the Mac description is written, re-read the exclusion list: no CallKit, no PushKit, no Siri, no contact linking, no in-chat camera capture, no *setting* a profile picture, no Leave Family, no message search. (The list once said no photo-library picker and no Settings scene: the Mac has had Settings as a window since 1.1 and Photo or Video… since 1.2.) None of it exists on macOS, and none of the iOS listing copy is written to be true of this platform — the Mac description is a fresh text, not an edit of the iOS one.
 - [ ] **[nettrash]** Answer the `com.apple.security.network.server` query in Resolution Center with the reply written out below, and paste the entitlement paragraph — already in the macOS Notes for App Review above — into App Review Information. The automated message asks for both, and the review does not proceed until it is answered. Do not resubmit with the entitlement removed instead: calls stop connecting and nothing reports why.
 
 ### The `com.apple.security.network.server` query (2026-09-04)

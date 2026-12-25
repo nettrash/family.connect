@@ -1,12 +1,12 @@
 # Family Connect for Linux — the packages
 
-Family Connect 1.3.0 for Linux ships, per release, as six packages and a checksum file (issue #112):
+Family Connect 1.4.0 for Linux ships, per release, as six packages and a checksum file (issue #112):
 
 | | amd64 | arm64 |
 | --- | --- | --- |
-| Ubuntu 26.04 ("resolute") and later | `family-connect_1.3.0_amd64.deb` | `family-connect_1.3.0_arm64.deb` |
-| Fedora 44 and later | `family-connect-1.3.0-1.fc44.x86_64.rpm` | `family-connect-1.3.0-1.fc44.aarch64.rpm` |
-| any distribution with the libraries (§12) | `family-connect-1.3.0-linux-x86_64.tar.gz` | `family-connect-1.3.0-linux-aarch64.tar.gz` |
+| Ubuntu 26.04 ("resolute") and later | `family-connect_1.4.0_amd64.deb` | `family-connect_1.4.0_arm64.deb` |
+| Fedora 44 and later | `family-connect-1.4.0-1.fc44.x86_64.rpm` | `family-connect-1.4.0-1.fc44.aarch64.rpm` |
+| any distribution with the libraries (§12) | `family-connect-1.4.0-linux-x86_64.tar.gz` | `family-connect-1.4.0-linux-aarch64.tar.gz` |
 
 plus `SHA256SUMS`, attached to the tag's GitHub Release by `.github/workflows/release-linux.yml`
 (§13). The issue names Ubuntu Desktop 26.04, and that is what is verified; the `.rpm` is a
@@ -25,7 +25,7 @@ here. Facts were measured on 2026-10-28 in the images named below.
 | Tooling | `dpkg-deb --root-owner-group` plus `dpkg-shlibdeps` (`dpkg-dev`, in the dev image through `build-essential`); `rpmbuild` in Fedora; no debhelper, no fakeroot | md.linux's: no new tools, and `--root-owner-group` makes every entry root-owned |
 | Package name | `family-connect` — the binary, the `.deb`, the `.rpm`, the AppArmor profile, the doc folder | The workspace's binary crate; Debian names are lower case |
 | Desktop id | `me.nettrash.FamilyConnect` — the GTK application id, the `.desktop` name, the icon name, the AppStream id | GNOME matches windows to the launcher by `app_id`; the family's bundle ids are `me.nettrash.*` |
-| Version | `1.3.0`, from `linux/Cargo.toml`'s `[workspace.package]` (native: no Debian revision; the `.rpm` is `-1`) | The family's number: the release tag `v1.3` is the Linux client's 1.3.0 (§13) |
+| Version | `1.4.0`, from `linux/Cargo.toml`'s `[workspace.package]` (native: no Debian revision; the `.rpm` is `-1`) | The family's number: the release tag `v1.4` is the Linux client's 1.4.0 (§13) |
 | Architectures | `amd64` and `arm64`, each built natively on its own architecture (GitHub's `ubuntu-24.04` and `ubuntu-24.04-arm`; on an Apple-silicon Mac arm64 natively, amd64 under emulation) | One Dockerfile, two platforms; no cross toolchain |
 | Reproducible | pinned base image digests, an Ubuntu archive snapshot, `SOURCE_DATE_EPOCH` = HEAD's commit time, `--remap-path-prefix`, `cargo --locked`, normalised mtimes and modes, `gzip -9n`, one xz thread | Two builds of one commit give one SHA-256 (measured: §9.5) |
 | Sandbox | `/etc/apparmor.d/family-connect` grants `userns` (an unconfined profile), as Ubuntu does for every WebKitGTK app | Without it WebKit's bubblewrap cannot start on Ubuntu 24.04 and later (§7) |
@@ -133,7 +133,7 @@ A `desktop-application` component: id, CC0 metadata, `MIT` project licence, name
 description, the launchable desktop id, the stock icon, homepage/help (the support page, §10) and
 the repository, categories `Network`, `InstantMessaging`, `Chat`, `<provides><binary>`, OARS 1.1
 content rating, branding colours sampled from the icon (`#095CAF` light, `#0B4F9C` dark), and the
-release `1.3.0`. The copy follows the family's rules: no "no third-party dependencies", "zero
+release `1.4.0`. The copy follows the family's rules: no "no third-party dependencies", "zero
 permissions" or "no network", and no `<` or `>` in prose.
 
 **Content rating (OARS 1.1)** — nettrash should confirm: `social-chat` **intense** and `social-audio`
@@ -204,7 +204,7 @@ that the package's shape does not change when the shell adds one.
 
 ```
 Package: family-connect
-Version: 1.3.0
+Version: 1.4.0
 Architecture: amd64 | arm64
 Maintainer: nettrash <nettrash@nettrash.me>
 Installed-Size: <du of the staging tree in KiB, as dpkg-gencontrol counts>
@@ -331,9 +331,9 @@ nothing under `linux/` changed; reproducibility is per commit.
 ### 9.3 Checks before success (`--check-inside`, then `--lintian-inside`)
 
 In a fresh `fc-linux-ubuntu:$ARCH`: the checking tools first (`desktop-file-utils appstream
-apparmor gstreamer1.0-tools`), then `apt-get install ./family-connect_1.3.0_$ARCH.deb` resolving
+apparmor gstreamer1.0-tools`), then `apt-get install ./family-connect_1.4.0_$ARCH.deb` resolving
 every Depends from the live archive, with no `W:`/`E:` line; `ldd` resolves everything;
-`family-connect --version` prints `family-connect 1.3.0` (no display, no D-Bus: the option is
+`family-connect --version` prints `family-connect 1.4.0` (no display, no D-Bus: the option is
 answered before the application registers); the GStreamer elements (§8.1); postinst created
 `/etc/apparmor.d/local/family-connect` and `apparmor_parser` compiles the profile; the Recommends
 resolve;
@@ -407,7 +407,7 @@ KiB (amd64). dpkg-shlibdeps' libc6 floor is 2.34 on both.
 Once on amd64 and once on arm64 (a VM is fine), GNOME on Wayland, the user's own account; note the
 build's SHA-256.
 
-1. `sudo apt install ./family-connect_1.3.0_<arch>.deb` — dependencies resolve; no warning.
+1. `sudo apt install ./family-connect_1.4.0_<arch>.deb` — dependencies resolve; no warning.
 2. `sudo aa-status | grep -w family-connect` lists the profile; `/etc/apparmor.d/local/family-connect`
    exists.
 3. Family Connect is in the app grid with its icon at every zoom; Super, type "family" or "chat"
@@ -468,7 +468,9 @@ time and file times are still `SOURCE_DATE_EPOCH`.
 nothing unless `linux/packaging/release-ready` exists at the tag — its first step checks, and every
 later step and job is skipped (not failed, not annotated) when the file is absent. The file is added
 in the commit that finishes the Linux client; until then a family tag such as `v1.3` is safe, and
-`ci.yml` still builds all six packages as artifacts on every push.
+`ci.yml` still builds all six packages as artifacts on every push. **Released since 1.4**
+(nettrash, 2026-12-22): the file is present, so a `v1.4` tag builds and attaches the six packages
+and `SHA256SUMS`; deleting it holds the client back again.
 
 **Every push** that touches `linux/` or `web/text/` (or `.github/`, `docs/protocol.md`, which run
 every job) runs `ci.yml`'s `linux` job, once per architecture — amd64 on `ubuntu-24.04`, arm64 on

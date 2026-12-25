@@ -1,3 +1,190 @@
+YYYY-MM-DD          v1.4.0
+
+                    The family's own assistant — instructions from the
+                    owner and facts the family keeps for it — saving any
+                    attachment on every client, emoji search and your own
+                    emoji among the reactions, sending from Shortcuts on
+                    Apple devices, copying a received picture, a cue when
+                    a voice call drops, your own messages in solid blue on
+                    the web and Android, and a pass over every client's
+                    screens for failures that said nothing, screens that
+                    got stuck, and places a keyboard or a screen reader
+                    could not reach.
+
+                    THE FAMILY'S OWN ASSISTANT. The owner can give the
+                    assistant instructions for this family, up to 2,000
+                    characters, and the family can keep facts for it, up
+                    to 500 characters each. Every member reads the
+                    instructions, on the Family screen; the owner writes
+                    them in Settings. The facts are off until the owner
+                    turns on Use the family's facts, and the owner chooses
+                    who adds them: only the owner, or every member. A
+                    Family Facts screen lists them with who added each and
+                    when, and Add to Family Facts is in the menu of your
+                    own messages. A fact's author and the owner can remove
+                    it, and the owner can remove them all. Nothing is
+                    trained: each question takes the five facts closest to
+                    it as background, never as instructions, and only from
+                    the family of the chat it was asked in. The
+                    instructions, the facts and their embeddings are
+                    stored sealed under the family's key, no fact leaves
+                    the server while the switch is off or while the member
+                    who added it has stopped the assistant, adding a fact
+                    asks for the assistant consent first, and the consent
+                    screen says the family's facts are sent too. A family
+                    keeps at most 1,000 facts, a paid family 200. The
+                    controls show only where the server offers them: the
+                    instructions wherever it has an assistant, the facts
+                    only where it also has an embeddings deployment.
+
+                    SAVE ANY ATTACHMENT. Every attachment that is a file
+                    can now be saved, from the viewer and from the
+                    message's menu, under a name of its own: a file keeps
+                    its name, and anything else is named by its kind and
+                    when it was sent, like Photo 2026-12-15 08.00.12.jpg.
+                    On iPhone and iPad it is Save to Photos or Save to
+                    Files; on Android, Save to gallery, Save to… and Open
+                    with…; on the Mac and Windows, Save… (Save As… on
+                    Windows) and Share…, then Saved with Show in Finder or
+                    Show in folder; on Linux, Save… and Open file, then
+                    Show in Files; on the web, Download, and Share… where
+                    the browser can share files. ⌘S on the Mac and Ctrl+S
+                    on Windows and Linux save the picture in the viewer. A
+                    message with several attachments lists them, and a
+                    location, which has no file, offers none of these.
+
+                    REACTIONS. Choosing a reaction now has a search, by
+                    the emoji's names in all nine languages, from
+                    Unicode's CLDR 49; in Russian, ё finds е. The quick
+                    row keeps its six and adds the emoji you used last and
+                    up to three you use most, counted on the device. On
+                    the Mac, Windows and Linux, hovering over a reaction
+                    shows who reacted.
+
+                    SHORTCUTS. On iPhone, iPad and the Mac, Shortcuts has
+                    Send a Message and Send an Attachment, to a member or
+                    the family chat, with text and attachments as one
+                    message, so a Shortcut can send on a schedule. It goes
+                    through the app's own outbox: a send queued while the
+                    device sleeps still goes, and one that fails is a red
+                    bubble with Retry.
+
+                    COPY A PICTURE. Copy Image in the photo viewer, on
+                    every client, copies a received photo from what the
+                    app already has, without downloading it again. An
+                    animated picture does not offer it, and on Android it
+                    needs Android 9 or later.
+
+                    WHEN A CALL DROPS. On every client, a voice call that
+                    drops, rather than one somebody ends, plays three
+                    short falling notes once, so somebody not looking at
+                    the screen hears that the call is gone. A call that
+                    falters and comes back, a video call and a call that
+                    never connected stay silent, and on Android so does a
+                    call that is on hold.
+
+                    SCREENS THAT SAY WHAT HAPPENED. Every client's screens
+                    were gone through for failures that said nothing,
+                    screens that could stay stuck, and places a keyboard
+                    or a screen reader could not reach. A refused edit,
+                    block, report, vote or reaction now says why, in the
+                    app's words and language rather than the server's
+                    English, and keeps what was typed; a board note that
+                    fails to save keeps its text; a failed reply in a
+                    thread can be retried; a chat, a board or a sidebar
+                    that could not be read says so with Retry instead of
+                    "No messages yet"; and a picture that will not load
+                    says so and can be tried again. On Android, Back
+                    during a call puts the app in the background, a camera
+                    capture survives rotation, a message's long-press menu
+                    stays on the screen, and Settings dialogs stay open
+                    until their request ends. On the Mac, Remove from
+                    Family asks first, Family is a window, New Chat is ⌘N
+                    and the Board ⇧⌘B. Windows shows Connecting… instead
+                    of a blank window at launch and reaches more of its
+                    messages, media and board with the keyboard and
+                    Narrator; the message menus on iOS and Android reach
+                    VoiceOver and TalkBack users; Linux has a full
+                    Keyboard Shortcuts window. One spelling now names one
+                    action across the clients, in Title Case everywhere
+                    but Android.
+
+                    YOUR OWN MESSAGES. On the web and on Android your own
+                    messages are now solid blue with white words, in light
+                    and dark, as on iPhone, the Mac and Windows; on
+                    Android they no longer take their colour from the
+                    wallpaper. Every word in them, from links and quotes
+                    to the time and a poll's counts, stays readable on the
+                    blue.
+
+                    SMALLER THINGS. On an iPad with a trackpad, a
+                    right-click opens a message's menu, and a long-pressed
+                    message stays bright while the rest dims. The Mac's
+                    Settings are in four panes, and a chat you open is
+                    ready to type into. On an Android tablet, a chat
+                    opened from outside the list opens beside it, and
+                    somebody who has left the family is "Someone" rather
+                    than a number. Windows takes files dropped anywhere on
+                    the conversation. On Linux, text grows with Large
+                    Text, and the Family dialog and the chat keep the
+                    keyboard's and the reader's place when they redraw. On
+                    the web, Reduce Motion stills the spinners and the
+                    assistant's cursor, and "… is typing" no longer hides
+                    the end of the newest message.
+
+                    FIXED. On the Mac, closing the main window could crash
+                    the app. On the web, a round video could begin on a
+                    frame from before Record, and a second Accept while
+                    the microphone was being asked for answered the call
+                    twice.
+
+                    UPGRADING A SERVER. One thing to check first: a server
+                    whose [ai] timeout_secs is above 600 refuses to start
+                    under 1.4, even with the assistant switched off, until
+                    [ai] max_call_secs is set at least as high. Nothing
+                    else needs doing: migration 0062 runs at startup, the
+                    facts are sealed under the family keys the backups
+                    already cover, and the key file is unchanged.
+
+                    SERVER. One migration, applied at startup: 0062
+                    (family_assistant). New configuration:
+                    [ai.embeddings], an embeddings deployment of its own
+                    that takes only the endpoint, key and API version from
+                    [ai], with query_prefix, empty by default, put in
+                    front of each question and never in front of a fact;
+                    [ai] max_call_secs = 600, never below timeout_secs,
+                    which now limits how long the provider may send
+                    nothing rather than how long a whole answer takes, so
+                    a slow answer that keeps arriving is no longer cut
+                    off; [limits] max_assistant_facts = 1000; and
+                    [subscriptions] max_facts = 200. New routes: GET, POST
+                    and DELETE /families/{id}/assistant/facts and DELETE
+                    /families/{id}/assistant/facts/{fact_id}; PATCH
+                    /families/mine takes ai_instructions, ai_facts and
+                    ai_facts_editors, and GET /families/{id} says whether
+                    the server offers assistant.instructions and
+                    assistant.facts. Embedding tokens count toward a paid
+                    family's monthly allowance. A password hash now keeps
+                    its slot among max_password_hashes_in_flight until it
+                    ends, not until its client hangs up.
+
+                    OLD CLIENTS KEEP WORKING. A 1.3 client against a 1.4
+                    server shows none of the family's instructions or
+                    facts, but the assistant still follows them in every
+                    chat of that family. A 1.4 client against a 1.3 server
+                    finds no assistant.instructions or assistant.facts and
+                    shows neither.
+
+                    The server, web and Linux crates are 1.4.0, the
+                    Windows package 1.4, and the Apple and Android apps
+                    1.4. The Linux packages — .deb, .rpm and .tar.gz for
+                    amd64 and arm64, with SHA256SUMS — are now attached to
+                    the release by its tag
+                    (linux/packaging/release-ready). The Rust gates and
+                    the Windows fixtures are built with Rust 1.100.0, and
+                    Android with Kotlin 2.5.0, compileSdk 37.1 and target
+                    SDK 36.
+
 2026-11-05          v1.3.0
 
                     Groups for part of a family, one account in several

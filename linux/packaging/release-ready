@@ -1,0 +1,3 @@
+Present since 1.4 (nettrash, 2026-12-22): a v* tag builds the Linux packages and attaches them
+to the release. .github/workflows/release-linux.yml checks only that this file exists;
+delete it to hold the Linux client back again (linux/docs/packaging.md, §13).
